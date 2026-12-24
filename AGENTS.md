@@ -9,6 +9,7 @@ UI component library written once in Mitosis and compiled to Angular, React, Vue
 - Write original code. Never copy or closely adapt source code, styles or tests from other projects. Use public standards and official platform documentation as references.
 - Do not add third-party packages to what is delivered to applications. Development tools are allowed.
 - Keep test coverage at 100%, without excluding code to reach it.
+- Lint runs from the command line and on GitHub only. Do not add editor lint settings or extension recommendations.
 - Build only the components the maintainer asks for.
 - Commit, push or open pull requests only when the maintainer explicitly asks.
 - Never publish to npm without the maintainer's explicit approval.
