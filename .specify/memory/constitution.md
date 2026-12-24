@@ -28,16 +28,33 @@ is WCAG 2.2 level AA.
 ### IV. Verified Before Done
 
 A component is done only when `npm run build` and `npm run typecheck` pass and the behavior described
-in its spec has been verified. Anything not tested in a given framework MUST be stated.
+in its spec has been verified. Automated tests MUST cover 100% of the statements, branches, functions
+and lines written for the library, without excluding code to reach the target. Anything not tested in
+a given framework MUST be stated.
 
 **Rationale**: compiling without errors does not prove the generated code works inside an app.
 
 ### V. Simplicity
 
-Every component MUST address a need described in a spec. New runtime dependencies MUST be justified
-in the plan. Props and options without a planned use MUST NOT be added.
+Every component MUST address a need described in a spec that native elements do not meet. Props and options
+without a planned use MUST NOT be added.
 
 **Rationale**: every published public API has to be maintained across all frameworks.
+
+### VI. Light, Original and Dependency-Free
+
+Packages MUST NOT include or require third-party code at run time, other than the framework itself.
+Code, styles and tests MUST be original and MUST NOT be copied or closely adapted from other projects.
+Every component MUST have a size budget in its spec, enforced by automated checks.
+
+**Rationale**: users pay for every byte, and the project must own everything it publishes.
+
+### VII. Customizable by Design
+
+Every component MUST let developers change its appearance without editing library code or forcing
+styles, and be usable without its default appearance. Style settings and part names are public API.
+
+**Rationale**: a library that cannot match a product's identity gets replaced.
 
 ## Technical Constraints
 
@@ -61,6 +78,6 @@ This constitution supersedes all other project practices. Amendments are made th
 `/speckit-constitution`, with the reason described in the commit, and approved by the project
 maintainer. Its version follows SemVer: MAJOR for removing or redefining principles, MINOR for
 additions, PATCH for clarifications. Every plan and review MUST verify compliance, and exceptions
-MUST be justified in the plan. Day-to-day guidance lives in `CLAUDE.md`.
+MUST be justified in the plan. Day-to-day guidance lives in `AGENTS.md`.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-24
+**Version**: 1.2.0 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-24

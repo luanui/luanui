@@ -1,60 +1,101 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/luanui/luanui/main/assets/logo.png" alt="luanui logo" width="140">
-</p>
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/luanui/luanui/main/assets/logo.png" alt="luanui logo" width="140">
 
 # luanui
 
 **Write once, use in any framework.**
 
-> 🚧 Early days: the foundation is ready and the first components are on the way. No packages have been published to npm yet.
+Accessible, open source UI components for Angular, React, Vue, Svelte and Web Components.
 
-## What is luanui
+[![License: MIT](https://img.shields.io/badge/license-MIT-3b3bd8)](LICENSE)
+[![Built with Mitosis](https://img.shields.io/badge/built%20with-Mitosis-3b3bd8)](https://mitosis.builder.io/)
+![Status: in design](https://img.shields.io/badge/status-in%20design-f59e0b)
 
-luanui is an open source set of web components, such as buttons, inputs and dialogs, for building the interfaces of websites and applications.
+[Why luanui](#why-luanui) · [Components](#components) · [How it works](#how-it-works) · [Development](#development) · [Current spec](specs/001-date-time-inputs/spec.md)
 
-Each component is written once with [Mitosis](https://mitosis.builder.io/) and compiled to code for each framework: Angular, React, Vue, Svelte and Web Components. Angular users get an Angular component, React users get a React component, and they all come from the same source.
+</div>
 
-## Why it exists
+---
 
-Each framework usually has its own component library. If you work with more than one, you end up rebuilding the same button several times, and each version behaves a little differently. In luanui, a fix or improvement is made in one place and applies everywhere.
+> [!NOTE]
+> luanui is in its early days. The components below are specified but not built yet, and nothing has been published to npm.
+
+## Why luanui
+
+Every framework has its own component library. Work with more than one, and you end up rebuilding the same date picker again and again, each version behaving a little differently.
+
+luanui takes another path: **each component is written once and compiled to code for each framework.** Fix it in one place, and it is fixed everywhere.
+
+And it only builds what the browser does not. If a native element does the job, use the native element.
+
+|  |  |
+|---|---|
+| 🧩 **One source** | The same options, events and behavior in every framework |
+| ♿ **Accessible** | Designed for WCAG 2.2 AA, keyboards and screen readers |
+| 🎯 **Precise** | Values are never silently changed |
+| 🪶 **Lightweight** | A size budget for every component, and no third-party code at run time |
+| 🎨 **Customizable** | Restyle everything, one area or a single input, or start with no styles at all |
+| 🧪 **Tested** | 100% coverage, plus behavior tests in every framework |
+| 🔒 **Private** | No tracking and no external requests, so it works offline |
+| 💙 **Free** | MIT licensed, including for commercial use |
+
+These are the goals that guide the project. The first real-world use is a medical system, where clear forms and reliable values matter most.
+
+## Components
+
+The toolset grows as real projects need it, starting with one of the hardest parts of any form: dates.
+
+| Component | For | Status |
+|---|---|---|
+| **Date Input** | A calendar date, such as a date of birth | 📝 Specified |
+| **Date Time Input** | A date with a time, such as an appointment | 📝 Specified |
+| **Time Input** | A time of day, typed | 📝 Specified |
+| **Time Select** | A time of day, chosen from a dropdown | 📝 Specified |
+| **Date Range Input** | A period, as dates or as dates with time | 📝 Specified |
+| **Dropdown with autocomplete** | Choosing from large or remote lists | 💡 Planned |
+
+What the date inputs are designed to do:
+
+- **Type or pick.** Keep the calendar, replace it with your own or turn it off.
+- **Any format out.** ISO text, JavaScript `Date`, timestamp, ASP.NET types or your own function.
+- **Time zones made explicit.** Choose separately how values come in, are shown and go out, such as UTC in, local on screen, UTC out.
+- **Made for phones.** Touch wheels by default, or the calendar if you prefer.
+
+See the [full specification](specs/001-date-time-inputs/spec.md) for the details.
 
 ## How it works
 
+Components are written with [Mitosis](https://mitosis.builder.io/), which generates the code for each framework. The plan is to publish one package per framework, so you install only what you use:
+
 ```text
-                              ┌─→ @luanui/angular
-                              ├─→ @luanui/react
-src/button/button.lite.tsx ───┼─→ @luanui/vue
-        (Mitosis)             ├─→ @luanui/svelte
-                              └─→ @luanui/webcomponent
+                         ┌──▶  @luanui/angular
+                         ├──▶  @luanui/react
+  one Mitosis source ────┼──▶  @luanui/vue
+                         ├──▶  @luanui/svelte
+                         └──▶  @luanui/webcomponent
 ```
-
-The plan is to publish one package per framework, so each project installs only what it uses.
-
-## Principles
-
-- **Single source:** generated code is never edited by hand.
-- **Consistent:** the same props, events and behavior in every framework.
-- **Accessible:** works with a keyboard and a screen reader.
-- **Simple:** only what has a real use gets in.
-- **Free:** MIT licensed, including for commercial use.
-
-The full rules are in the [project constitution](.specify/memory/constitution.md).
 
 ## Development
 
 ```bash
+git clone https://github.com/luanui/luanui.git
+cd luanui
 npm install
 npm run build
 ```
 
-- `src/`: components in `.lite.tsx` files, exported from `src/index.ts`
-- `output/`: generated code for each framework (not versioned)
-- `mitosis.config.cjs`: target frameworks and options
+| Path | What it holds |
+|---|---|
+| `src/` | Components, as `.lite.tsx` files |
+| `output/` | Generated code for each framework, not versioned |
+| `specs/` | What each feature must do, written before the code |
+| `mitosis.config.cjs` | Target frameworks and options |
 
-### With AI
+### Spec first, code second
 
-The project uses [GitHub Spec Kit](https://github.com/github/spec-kit) with Claude Code: spec first, code second. Open Claude Code in the project folder and start with `/speckit-specify`. Guidance for the AI is in [CLAUDE.md](CLAUDE.md).
+luanui is developed with [GitHub Spec Kit](https://github.com/github/spec-kit) and Claude Code. Every new component starts as a spec, then becomes a plan, tasks and finally code. The [constitution](.specify/memory/constitution.md) holds the project rules, and [AGENTS.md](AGENTS.md) guides the AI.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) © luanui
