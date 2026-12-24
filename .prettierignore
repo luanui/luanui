@@ -1,0 +1,7 @@
+.claude/
+.specify/
+coverage/
+dist/
+output/
+package-lock.json
+*.md

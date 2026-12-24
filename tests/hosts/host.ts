@@ -1,0 +1,23 @@
+import type { DateInputChange, DateInputProps } from '../../src/date-input/types';
+
+export type Options = DateInputProps;
+
+/** The smallest application of a framework: keeps the options and gives back the value it receives. */
+export interface App {
+  set(options: Options): void | Promise<void>;
+  remove(): void;
+}
+
+export type Start = (container: HTMLElement, options: Options) => App | Promise<App>;
+
+/** Adds what every application does with the changes, before the listener of the test. */
+export function keepValue(options: Options, set: (value: string | null) => void): Options {
+  if (!options.onValueChange) return options;
+  return {
+    ...options,
+    onValueChange: (change: DateInputChange) => {
+      set(change.value);
+      options.onValueChange?.(change);
+    },
+  };
+}

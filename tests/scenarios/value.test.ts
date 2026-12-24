@@ -1,0 +1,106 @@
+import { expect, test, vi } from 'vitest';
+import { parseFormat, regionalFormat } from '../../src/core/format';
+import { inEveryTarget } from './run';
+
+inEveryTarget('value', (open) => {
+  test('the initial value is shown and sends no change', async () => {
+    const screen = await open({ value: '1990-05-10' });
+    expect(screen.field.value).toBe('10/05/1990');
+    expect(screen.changes).toEqual([]);
+  });
+
+  test('a new value from the application is shown and sends no change', async () => {
+    const screen = await open({ value: '1990-05-10' });
+    await screen.set({ value: '2000-02-29' });
+    expect(screen.field.value).toBe('29/02/2000');
+    await screen.set({ value: null });
+    expect(screen.field.value).toBe('');
+    await screen.set({ value: '2000-02-29' });
+    expect(screen.field.value).toBe('29/02/2000');
+    expect(screen.changes).toEqual([]);
+  });
+
+  test('a new value from the application replaces what is being typed', async () => {
+    const screen = await open();
+    await screen.press('24/1');
+    await screen.set({ value: '1990-05-10' });
+    expect(screen.field.value).toBe('10/05/1990');
+    expect(screen.root.hasAttribute('data-invalid')).toBe(false);
+  });
+
+  test('incomplete text is kept when the application gives the empty value back', async () => {
+    const screen = await open({ value: '2026-12-24' });
+    screen.select(10);
+    await screen.press('{Backspace}{Backspace}');
+    expect(screen.field.value).toBe('24/12/20');
+    await screen.set({ placeholder: 'Birth date' });
+    expect(screen.field.value).toBe('24/12/20');
+  });
+
+  test('each edit sends one change', async () => {
+    const screen = await open();
+    await screen.press('241');
+    expect(screen.changes.map((change) => change.text)).toEqual(['2', '24', '24/1']);
+  });
+
+  test('a value that is not a calendar date is reported and never shown', async () => {
+    const screen = await open({ value: '2026-12-24T00:00:00Z' });
+    expect(screen.field.value).toBe('');
+    expect(screen.root.hasAttribute('data-invalid')).toBe(true);
+    expect(screen.field.validationMessage).not.toBe('');
+    await screen.press('10051990');
+    expect(screen.last()?.value).toBe('1990-05-10');
+    expect(screen.root.hasAttribute('data-invalid')).toBe(false);
+  });
+
+  test('changing the format keeps the date', async () => {
+    const screen = await open({ value: '2026-12-24' });
+    await screen.set({ format: 'yyyy-MM-dd' });
+    expect(screen.field.value).toBe('2026-12-24');
+    expect(screen.field.placeholder).toBe('yyyy-MM-dd');
+    expect(screen.changes).toEqual([]);
+  });
+
+  test('changing a limit checks the date again without changing it', async () => {
+    const screen = await open({ value: '2026-12-24' });
+    await screen.set({ max: '2026-01-01' });
+    expect(screen.field.value).toBe('24/12/2026');
+    expect(screen.root.hasAttribute('data-invalid')).toBe(true);
+    await screen.set({ max: undefined });
+    expect(screen.root.hasAttribute('data-invalid')).toBe(false);
+  });
+
+  test('the application can refuse dates', async () => {
+    const screen = await open({ isUnavailable: (date) => date === '2026-12-25' });
+    await screen.press('25122026');
+    expect(screen.last()?.reason).toBe('unavailable');
+  });
+
+  test('without a format, the region of the device is followed', async () => {
+    const screen = await open({ format: undefined, value: '2026-12-24' });
+    const pattern = regionalFormat();
+    expect(parseFormat(pattern)).toHaveLength(3);
+    expect(screen.field.placeholder).toBe(pattern);
+    expect(screen.field.value).toHaveLength(pattern.length);
+  });
+
+  test('entering and leaving are reported and change nothing', async () => {
+    const onFocus = vi.fn();
+    const onBlur = vi.fn();
+    const screen = await open({ value: '2026-12-24', onFocus, onBlur });
+    screen.select(0);
+    await screen.leave();
+    expect(onFocus).toHaveBeenCalledTimes(1);
+    expect(onBlur).toHaveBeenCalledTimes(1);
+    expect(onFocus.mock.calls[0][0]).toBeInstanceOf(FocusEvent);
+    expect(onBlur.mock.calls[0][0]).toBeInstanceOf(FocusEvent);
+    expect(screen.changes).toEqual([]);
+  });
+
+  test('entering and leaving work without listeners', async () => {
+    const screen = await open({ onValueChange: undefined });
+    await screen.press('24');
+    await screen.leave();
+    expect(screen.field.value).toBe('24');
+  });
+});

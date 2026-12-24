@@ -7,7 +7,7 @@ UI component library written once in Mitosis and compiled to Angular, React, Vue
 - Write everything in the repository in English: code, comments, docs, specs, branch names and commit messages. In chat, reply in the user's language.
 - Do not build what the browser already provides, such as buttons, plain text inputs, checkboxes or dialogs. A component must add something the native element lacks.
 - Write original code. Never copy or closely adapt source code, styles or tests from other projects. Use public standards and official platform documentation as references.
-- Do not add third-party packages to what is delivered to applications. Development tools are allowed.
+- Do not add third-party packages to what is delivered to applications. Use as few development tools as possible, prefer MIT licensed ones, and record the reason for any other license in the feature plan.
 - Keep test coverage at 100%, without excluding code to reach it.
 - Lint runs from the command line and on GitHub only. Do not add editor lint settings or extension recommendations.
 - Build only the components the maintainer asks for.
@@ -17,14 +17,24 @@ UI component library written once in Mitosis and compiled to Angular, React, Vue
 
 ## Commands
 
-- `npm run build`: compiles `src/` to `output/<framework>/`
-- `npm run typecheck`: checks types
+- `npm run generate`: compiles `src/` to `output/<framework>/`
+- `npm run build`: generates, then writes `packages/<framework>/dist/`
+- `npm run typecheck`, `npm run lint`, `npm run format`
+- `npm test`: every scenario in the five targets and three browsers. Generate first
+- `npm run coverage`: requires 100%
+- `npm run size`: checks the size budgets
+- `npm run check`: everything above, as on GitHub
+- `npm run playground`: React page for manual checks
 
-On Windows, if PowerShell blocks `npm`, use `npm.cmd`. There are no automated tests, linting or npm packaging yet.
+On Windows, if PowerShell blocks `npm`, use `npm.cmd`. The tests need `npx playwright install` once.
 
 ## Structure
 
-- `src/<name>/<name>.lite.tsx`: components, exported from `src/index.ts`
+- `src/<name>/<name>.lite.tsx`: components, exported from `src/index.ts`. Their options are in `types.ts`
+- `src/core/`: logic in plain TypeScript, tested directly
+- `build/`: Mitosis plugins, packaging and size
+- `packages/<framework>/`: what will be published. `dist/` is generated
+- `tests/scenarios/`: behavior, run in every target through `tests/hosts/`
 - `output/`: generated code, do not edit or version
 - `overrides/<framework>/`: replaces a file from `src/` for a single framework (create only if needed)
 - `specs/`: specs created by Spec Kit
@@ -41,6 +51,11 @@ New component or public API change: `/speckit-specify` → `/speckit-plan` → `
 - Do not use `props` or function calls in the initial value of `useStore`. Use a getter or `onMount`.
 - Do not define `async` methods in `useStore`. Use promises or an immediately invoked async function inside the method.
 - Do not give a local variable the same name as a state property.
+- Do not give a state property the same name as a prop.
+- Do not pass `props` whole to a function. Pass the fields.
+- Do not call imported functions in the markup. Use a getter.
+- In `onUpdate`, a `ref` may still be empty.
+- Import types with a separate `import type`.
 
 After building, read the generated code in `output/`: some of these mistakes do not raise an error.
 Reference: https://mitosis.builder.io/docs/gotchas/

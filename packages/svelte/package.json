@@ -1,0 +1,27 @@
+{
+  "name": "@luanui/svelte",
+  "version": "0.0.0",
+  "private": true,
+  "description": "luanui components for Svelte.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/luanui/luanui.git",
+    "directory": "packages/svelte"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "svelte": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "peerDependencies": {
+    "svelte": "^5.0.0"
+  }
+}

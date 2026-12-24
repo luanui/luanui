@@ -1,3 +1,6 @@
+const angularPlugin = require('./build/angular-plugin.cjs');
+const webComponentPlugin = require('./build/web-component-plugin.cjs');
+
 /** @type {import('@builder.io/mitosis').MitosisConfig} */
 module.exports = {
   files: 'src/**',
@@ -6,5 +9,9 @@ module.exports = {
   commonOptions: {
     typescript: true,
   },
-  options: {},
+  options: {
+    // Angular rejects the default, which declares components in modules. See research R2.
+    angular: { standalone: true, plugins: [angularPlugin] },
+    webcomponent: { plugins: [webComponentPlugin] },
+  },
 };

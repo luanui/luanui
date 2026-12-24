@@ -1,0 +1,81 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  browserEvent,
+  erasesForward,
+  followReset,
+  isOn,
+  type Link,
+  showReason,
+  stopFollowing,
+} from '../../src/core/field';
+
+test('isOn accepts an option written without a value', () => {
+  expect([true, '', 'true'].map(isOn)).toEqual([true, true, true]);
+  expect([false, undefined, null].map(isOn)).toEqual([false, false, false]);
+});
+
+test('browserEvent takes the original event out of a wrapper', () => {
+  const event = new Event('focus');
+  expect(browserEvent(event)).toBe(event);
+  expect(browserEvent({ nativeEvent: event } as unknown as Event)).toBe(event);
+});
+
+test('erasesForward recognizes the Delete key', () => {
+  const input = (inputType: string) => new InputEvent('input', { inputType });
+  expect(erasesForward(input('deleteContentForward'))).toBe(true);
+  expect(erasesForward(input('deleteContentBackward'))).toBe(false);
+});
+
+test('showReason writes and removes the message, and accepts a missing field', () => {
+  const field = document.createElement('input');
+  showReason(field, 'impossible');
+  expect(field.validationMessage).toBe('This date does not exist.');
+  showReason(field, '');
+  expect(field.validationMessage).toBe('');
+  expect(() => showReason(undefined, 'impossible')).not.toThrow();
+});
+
+describe('followReset', () => {
+  let form: HTMLFormElement;
+  let field: HTMLInputElement;
+  let link: Link;
+  const onInput = vi.fn();
+  const wait = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+  beforeEach(() => {
+    onInput.mockClear();
+    link = {};
+    form = document.createElement('form');
+    field = document.createElement('input');
+    field.addEventListener('input', onInput);
+    form.append(field);
+    document.body.replaceChildren(form);
+    followReset(link, field, '1990-05-10');
+  });
+
+  test('gives the initial value back as an edit', async () => {
+    form.reset();
+    await wait();
+    expect(field.value).toBe('1990-05-10');
+    expect(onInput).toHaveBeenCalledTimes(1);
+  });
+
+  test('ignores a prevented reset and the reset of another form', async () => {
+    form.addEventListener('reset', (event) => event.preventDefault());
+    form.reset();
+    const other = document.createElement('form');
+    document.body.append(other);
+    other.reset();
+    await wait();
+    expect(onInput).not.toHaveBeenCalled();
+  });
+
+  test('stops when asked, even with a reset in progress', async () => {
+    form.reset();
+    stopFollowing(link);
+    stopFollowing(link);
+    form.reset();
+    await wait();
+    expect(onInput).not.toHaveBeenCalled();
+  });
+});

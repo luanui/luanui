@@ -1,0 +1,26 @@
+{
+  "name": "@luanui/react",
+  "version": "0.0.0",
+  "private": true,
+  "description": "luanui components for React.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/luanui/luanui.git",
+    "directory": "packages/react"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "peerDependencies": {
+    "react": ">=19"
+  }
+}

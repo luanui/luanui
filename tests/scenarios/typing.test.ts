@@ -1,0 +1,117 @@
+import { expect, test } from 'vitest';
+import { inEveryTarget } from './run';
+
+// The eight acceptance scenarios of User Story 1, followed by the rest of the entry behavior.
+inEveryTarget('typing', (open) => {
+  test('1. separators are added and the date is delivered', async () => {
+    const screen = await open();
+    await screen.press('24122026');
+    expect(screen.field.value).toBe('24/12/2026');
+    expect(screen.last()).toEqual({ value: '2026-12-24', reason: null, text: '24/12/2026' });
+  });
+
+  test('2. the cursor stays where a digit was replaced', async () => {
+    const screen = await open({ value: '2026-12-24' });
+    screen.select(3, 5);
+    await screen.press('0');
+    expect(screen.field.value).toBe('24/0/2026');
+    expect(screen.field.selectionStart).toBe(4);
+    await screen.press('5');
+    expect(screen.field.value).toBe('24/05/2026');
+    expect(screen.field.selectionStart).toBe(5);
+    expect(screen.last()?.value).toBe('2026-05-24');
+  });
+
+  test('3. a date that does not exist is kept and reported', async () => {
+    const screen = await open();
+    await screen.press('30/02/2026');
+    expect(screen.field.value).toBe('30/02/2026');
+    expect(screen.last()).toEqual({ value: null, reason: 'impossible', text: '30/02/2026' });
+    expect(screen.root.hasAttribute('data-invalid')).toBe(true);
+  });
+
+  test('4. erasing part of a date removes the value', async () => {
+    const screen = await open({ value: '2026-12-24' });
+    screen.select(10);
+    await screen.press('{Backspace}');
+    expect(screen.field.value).toBe('24/12/202');
+    expect(screen.last()).toEqual({ value: null, reason: 'incomplete', text: '24/12/202' });
+    await screen.press('5');
+    expect(screen.last()?.value).toBe('2025-12-24');
+  });
+
+  test('5. a date after the maximum is kept and reported', async () => {
+    const screen = await open({ max: '2026-12-24' });
+    await screen.press('25122026');
+    expect(screen.field.value).toBe('25/12/2026');
+    expect(screen.last()).toEqual({ value: null, reason: 'after-max', text: '25/12/2026' });
+  });
+
+  test('6. the international format can be pasted', async () => {
+    const screen = await open();
+    await screen.paste('2026-12-24');
+    expect(screen.field.value).toBe('24/12/2026');
+    expect(screen.last()?.value).toBe('2026-12-24');
+  });
+
+  test('7. there is no picker', async () => {
+    const screen = await open();
+    const content = screen.root.innerHTML;
+    await screen.press('{ArrowDown}');
+    await screen.press('{Enter}');
+    expect(screen.root.querySelector('button')).toBeNull();
+    expect(screen.root.innerHTML).toBe(content);
+  });
+
+  test('8. a two-digit year is incomplete and no century is guessed', async () => {
+    const screen = await open();
+    await screen.press('24/12/26');
+    expect(screen.last()).toEqual({ value: null, reason: 'incomplete', text: '24/12/26' });
+    expect(screen.root.hasAttribute('data-invalid')).toBe(false);
+    await screen.leave();
+    expect(screen.field.value).toBe('24/12/26');
+    expect(screen.root.hasAttribute('data-invalid')).toBe(true);
+  });
+
+  test('a separator completes a day or month with one digit', async () => {
+    const screen = await open();
+    await screen.press('1/5/1990');
+    expect(screen.field.value).toBe('01/05/1990');
+    expect(screen.last()?.value).toBe('1990-05-01');
+  });
+
+  test('Backspace and Delete skip the separators', async () => {
+    const screen = await open({ value: '2026-12-24' });
+    screen.select(3);
+    await screen.press('{Backspace}');
+    expect(screen.field.value).toBe('2/12/2026');
+    expect(screen.field.selectionStart).toBe(1);
+    await screen.press('{Delete}');
+    expect(screen.field.value).toBe('2/2/2026');
+    expect(screen.field.selectionStart).toBe(2);
+  });
+
+  test('letters are ignored and send no change', async () => {
+    const screen = await open({ value: '2026-12-24' });
+    screen.select(4);
+    await screen.press('x');
+    expect(screen.field.value).toBe('24/12/2026');
+    expect(screen.field.selectionStart).toBe(4);
+    expect(screen.changes).toEqual([]);
+  });
+
+  test('clearing gives an empty value without a reason', async () => {
+    const screen = await open({ value: '2026-12-24' });
+    screen.select(0, 10);
+    await screen.press('{Delete}');
+    expect(screen.field.value).toBe('');
+    expect(screen.changes).toEqual([{ value: null, reason: null, text: '' }]);
+  });
+
+  test('two-digit years follow the rule of the application', async () => {
+    const resolveYear = (year: number) => (year > 26 ? 1900 : 2000) + year;
+    const screen = await open({ format: 'dd/MM/yy', resolveYear });
+    await screen.press('100590');
+    expect(screen.last()?.value).toBe('1990-05-10');
+  });
+});
