@@ -511,6 +511,13 @@ with the wheels.
   a dropdown, with the same behavior as Time Input and Time Select. When the available times depend on the date, the
   list MUST follow the chosen date.
 
+#### Third-party tools
+
+- **FR-075**: The project MUST use as few third-party packages as possible, including development tools. A package MAY be
+  added only when the browser, the tools already in use or a small amount of original code do not solve the problem. MIT
+  licensed packages MUST be preferred, and the reason for any other license MUST be recorded in the plan. This does not
+  relax FR-059: nothing from third parties is delivered to applications.
+
 ### Key Entities
 
 - **Calendar date**: a year, month and day, with no time and no zone.

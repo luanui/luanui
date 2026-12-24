@@ -30,7 +30,7 @@ Names here become public API. Before 1.0.0 they may still change, and each chang
 | Event | Content | When |
 |-------|---------|------|
 | `onValueChange` | `{ value: string \| null, reason: Reason \| null, text: string }` | The user changed the text |
-| `onFocus`, `onBlur` | The browser event | Focus enters or leaves |
+| `onFocus`, `onBlur` | The browser event, also in React | Focus enters or leaves |
 
 `Reason` is `'incomplete' | 'impossible' | 'before-min' | 'after-max' | 'unavailable' | 'unreadable'`.
 
@@ -50,14 +50,19 @@ Text options may be set as HTML attributes in Web Components. Functions and `mes
 
 | Action | Result |
 |--------|--------|
-| Digit | Added at the cursor, with separators added as needed |
+| Digit | Added at the cursor, with separators added as needed. In a complete field, it takes the place of the next digit |
 | Separator after one digit | Completes the field with a zero, so `1/` becomes `01/` |
-| Backspace or Delete | Removes one digit and skips over separators |
+| Backspace or Delete | Removes one digit and skips over separators. The other fields keep their place |
 | Paste in the current format or as `yyyy-MM-dd` | Replaces the text |
 | Any other paste | Keeps the digits that fit and reports the result |
 | Any other character | Ignored |
 
 Completing `1/` as `01/` happens only because the user typed the separator, so it is not a silent correction.
+
+While the user is typing, `incomplete` is delivered to the application but is not shown as an error. It is shown when
+the user leaves the input. Every other reason is shown immediately.
+
+Resetting the form gives the initial value back and sends `onValueChange`, so the application does not keep the old one.
 
 ## Styles
 

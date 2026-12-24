@@ -7,8 +7,9 @@ already solve the problem.
 
 | Order | Components | Status |
 |-------|------------|--------|
-| 1 | Date Input, Date Time Input, Time Input, Time Select, Date Range Input | [Specified](../specs/001-date-time-inputs/spec.md), sprint 1 planned |
+| 1 | Date Input, Date Time Input, Time Input, Time Select, Date Range Input | [Specified](../specs/001-date-time-inputs/spec.md). Date Input in progress, waiting for the maintainer's test |
 | 2 | Lookup and Tag Input | [Draft](../specs/002-lookup-inputs/spec.md), waiting for review |
+| 3 | Masked Input, Number Input and Attachment Input | [Draft](../specs/003-data-entry-inputs/spec.md), waiting for review |
 
 ## Ideas
 
@@ -16,17 +17,14 @@ These are proposals. None of them is approved, specified or scheduled.
 
 | Component | For | What the browser lacks | Builds on |
 |-----------|-----|------------------------|-----------|
-| **Masked Input** | Documents, phone numbers, postal codes | Formatting while typing | Editing from Date Input |
-| **Measure Input** | Weight, height, temperature, blood pressure | Units, decimal comma, protection from accidental changes | Masked Input |
 | **Schedule** | Day and week views of appointments | No equivalent | Date and time core, Time Select |
-| **Data Table** | Lists of patients and appointments | Sorting, pagination, loading states | Lookup data loading |
 | **Toast** | "Saved" and error messages | No equivalent | Theme |
+| **Data Table** | Lists of patients and appointments | Sorting, pagination, loading states | Lookup data loading |
 | **Time Range** | Working hours, breaks | No equivalent | Time Input and Time Select |
-| **Attachment Input** | Exams and photos | Preview, progress, several files | Theme |
 | **Signature Input** | Consent forms | No equivalent | Theme |
 
-**Suggested order**: Masked Input, Measure Input and Toast are small and useful on almost every screen. Schedule is the
-largest and depends on the date components being stable.
+**Suggested order**: Schedule is the most valuable and the largest, and depends on the date components being stable. Toast
+is small and useful on almost every screen.
 
 ## Left to the Browser
 

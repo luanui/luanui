@@ -50,6 +50,8 @@ frameworks, and form integration.
   - A new value from the application is overwritten by the text already in the field.
   - Attribute names are matched partially, so `value` also sets `onValueChange`.
   - Options are not available as element properties, and the element name has no prefix.
+  - The start of the element uses the window instead of the element, and the generated index imports a class that is not
+    exported. Both were found during the implementation.
 - **Decision**: Write a small Mitosis code plugin and a helper of our own that correct these points. Each
   replacement fails the build if its pattern is not found.
 - **Rationale**: The prototype passed with it at a cost of about 0.1 KB. Failing loudly means a Mitosis update
@@ -86,6 +88,22 @@ frameworks, and form integration.
 - **Rationale**: One set of scenarios can run against every target in real browsers. These are development tools and
   are not delivered to applications.
 - **Alternatives considered**: Simulated browsers, which do not reproduce cursor position, focus or styles.
+
+### Licenses and lint
+
+- **Decision**: Every direct development tool is MIT licensed, except the ones below. None of them is delivered to
+  applications.
+
+  | Tool | License | Reason |
+  |------|---------|--------|
+  | TypeScript | Apache-2.0 | Required by Mitosis and Angular |
+  | Playwright | Apache-2.0 | Runs the tests in the three browser engines |
+  | RxJS and tslib | Apache-2.0 and 0BSD | Required by Angular |
+  | axe-core | MPL-2.0 | Accessibility rules that would not be reliable if rewritten. Used unchanged |
+
+- **Decision**: Do not use `@builder.io/eslint-plugin-mitosis`. It fails to load in ESLint 10, and in ESLint 9, which is
+  no longer supported, 5 of its 17 rules crash. The Mitosis limitations that matter are checked with ESLint's own
+  `no-restricted-syntax`, without another package.
 
 ## R7. Light DOM and native form behavior
 
