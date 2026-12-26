@@ -52,15 +52,8 @@ a {
   letter-spacing: -0.02em;
   text-decoration: none;
 }
-.brand span {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
+.brand img {
   border-radius: 0.625rem;
-  background: var(--lu-color-primary);
-  color: var(--lu-color-on-primary);
-  font-size: 0.875rem;
 }
 .tools {
   display: flex;

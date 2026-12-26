@@ -1,6 +1,8 @@
+/// <reference types="vite/client" />
 /** @jsxImportSource react */
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
+import logo from '../assets/logo.png';
 import '../src/styles/theme.css';
 import '../src/styles/date-input.css';
 import '../src/styles/picker.css';
@@ -87,8 +89,8 @@ function Site() {
           Menu
         </button>
         <a className="brand" href="#/">
-          <span aria-hidden="true">lu</span>
-          luanui
+          <img src={logo} alt="" width="32" height="32" />
+          LuanUI
         </a>
         <div className="tools">
           <div className="swatches" role="group" aria-label="Accent color">
@@ -159,4 +161,8 @@ function Site() {
   );
 }
 
+// The logo is also the icon of the tab.
+document.head.append(
+  Object.assign(document.createElement('link'), { rel: 'icon', type: 'image/png', href: logo }),
+);
 createRoot(document.getElementById('app')!).render(<Site />);
