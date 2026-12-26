@@ -15,3 +15,4 @@ Nothing has been published to npm yet.
 - Light and dark theme, sizes and style options.
 - `v-model` in Vue, and `ngModel` and reactive forms in Angular.
 - A site with documentation and a live demo.
+- Support for React 18 and 19 and for Angular 21 and 22.

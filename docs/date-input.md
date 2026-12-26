@@ -258,4 +258,11 @@ In the wheels, Up and Down turn one value, and Page Up and Page Down turn five.
 
 - Typing and wheels on a real Android or iPhone.
 - Use with a screen reader.
-- Versions of the frameworks older than the ones used in the tests.
+## Framework versions
+
+| Framework | Supported | Tested with |
+|-----------|-----------|-------------|
+| React | 18 and later | 18.3 and 19.3 |
+| Angular | 21 and later | 21.2 and 22.3 |
+| Vue | 3.5 and later | 3.5. Vue 2 is not supported |
+| Svelte | 5 | 5.63. Svelte 4 was not tested |

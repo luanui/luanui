@@ -1,6 +1,6 @@
 # Implementation Plan: Date Time Input
 
-**Spec**: [spec.md](./spec.md) (US2, US3, US5 and US6) | **Date**: 2026-12-26 | **Status**: Waiting for review
+**Spec**: [spec.md](./spec.md) (US2, US3, US5 and US6) | **Date**: 2026-12-26 | **Status**: Approved by the maintainer
 
 ## Summary
 
@@ -84,5 +84,5 @@ A date without a time is `incomplete`. Midnight is never assumed.
 ## Risks
 
 - **Clock changes** are where values go wrong. Step 1 comes first for that reason.
-- **Size**: the complete Date Input already uses 11 to 12.5 KB of its budget, so 14 KB leaves little room for the
+- **Size**: the complete Date Input already uses 11 to 12.5 KB, so 14 KB leaves little room for the
   Date Time Input. A larger budget needs the maintainer's approval.

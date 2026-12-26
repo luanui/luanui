@@ -2,24 +2,36 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { bundle, entries, root } from './bundle.mjs';
 
-/** Largest size of each component, from FR-063 of 001-date-time-inputs. */
-export const budgets = { DateInput: 9 * 1024 };
+/** What an application imports in each case of FR-063 of 001-date-time-inputs. */
+export const cases = {
+  'DateInput with typing only': {
+    budget: 9 * 1024,
+    names: ['DateInput'],
+    styles: ['theme', 'date-input'],
+  },
+  'DateInput, complete': {
+    budget: 13 * 1024,
+    names: ['DateInput', 'calendar', 'wheels', 'byDevice'],
+    styles: ['theme', 'date-input', 'picker', 'calendar', 'wheels'],
+  },
+};
 
-/** Stylesheets of what is measured, without comments and spare spaces. */
-const styles = ['theme', 'date-input']
-  .map((name) => readFileSync(`${root}src/styles/${name}.css`, 'utf8'))
-  .join('')
-  .replace(/\/\*[\s\S]*?\*\//g, '')
-  .replace(/\s+/g, ' ');
+/** Stylesheets without comments and spare spaces. */
+const read = (styles) =>
+  styles
+    .map((name) => readFileSync(`${root}src/styles/${name}.css`, 'utf8'))
+    .join('')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ');
 
 /** Compressed size, in bytes, of the code and styles an application adds to its own. */
-export async function measure(target) {
-  // Measures an application that only imports the input, so unused formats are left out.
-  const entry = `output/size/${target}.js`;
+export async function measure(target, { names, styles }) {
+  // Only what is imported, so unused formats and extras are left out.
+  const entry = `output/size/${target}-${names.length}.js`;
   mkdirSync(`${root}output/size`, { recursive: true });
-  writeFileSync(root + entry, `export { DateInput } from '../../${entries[target]}';\n`);
+  writeFileSync(root + entry, `export { ${names} } from '../../${entries[target]}';\n`);
   // Angular keeps code for development that a production build of the application removes.
   const define = { ngDevMode: 'false' };
   const code = await bundle(entry, { minify: true, define });
-  return gzipSync(code + styles).length;
+  return gzipSync(code + read(styles)).length;
 }

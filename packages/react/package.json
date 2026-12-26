@@ -28,6 +28,6 @@
     "*.css"
   ],
   "peerDependencies": {
-    "react": ">=19"
+    "react": ">=18"
   }
 }

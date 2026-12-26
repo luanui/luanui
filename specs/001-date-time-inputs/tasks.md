@@ -126,8 +126,8 @@ when their sprint is planned.
 - [x] T048 [P] Start CHANGELOG.md with the sprint 1 changes
 - [ ] T049 Test typing on a real Android phone with its default keyboard, and record the result in specs/001-date-time-inputs/reviews.md
 - [ ] T050 Review Date Input with a screen reader, and record the result in specs/001-date-time-inputs/reviews.md
-- [ ] T051 Check the previous major version of each framework, and record the supported versions in the package.json of each package in packages/
-- [ ] T052 Run the complete suite 20 times in a row and fix any intermittent failure in tests/
+- [x] T051 Check the previous major version of each framework, and record the supported versions in the package.json of each package in packages/
+- [x] T052 Run the complete suite 20 times in a row and fix any intermittent failure in tests/
 - [ ] T053 Complete every step in specs/001-date-time-inputs/quickstart.md, and update README.md and AGENTS.md with the real status and commands
 
 ---

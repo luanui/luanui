@@ -21,6 +21,7 @@ UI component library written once in Mitosis and compiled to Angular, React, Vue
 - `npm run build`: generates, then writes `packages/<framework>/dist/`
 - `npm run typecheck`, `npm run lint`, `npm run format`
 - `npm test`: every scenario in the five targets and three browsers. Generate first
+- `npm run test:zones`: the scenarios on a device set to each of six time zones
 - `npm run coverage`: requires 100%
 - `npm run size`: checks the size budgets
 - `npm run check`: everything above, as on GitHub
