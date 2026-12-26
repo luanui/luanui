@@ -1,0 +1,34 @@
+// Every component of the library. One with a path has its own page.
+export interface Component {
+  name: string;
+  about: string;
+  path?: string;
+}
+
+export const categories: { name: string; components: Component[] }[] = [
+  {
+    name: 'Date and time',
+    components: [
+      { name: 'Date Input', about: 'A date, such as a date of birth.', path: 'date-input' },
+      { name: 'Date Time Input', about: 'A date with a time, such as an appointment.' },
+      { name: 'Time Input', about: 'A time of day, typed.' },
+      { name: 'Time Select', about: 'A time of day, chosen from a list.' },
+      { name: 'Date Range Input', about: 'A period with a start and an end.' },
+    ],
+  },
+  {
+    name: 'Search and choose',
+    components: [
+      { name: 'Lookup', about: 'One record, found in a large or remote list.' },
+      { name: 'Tag Input', about: 'Several records or words, shown as tags.' },
+    ],
+  },
+  {
+    name: 'Data entry',
+    components: [
+      { name: 'Masked Input', about: 'Text with a fixed shape, such as a phone number.' },
+      { name: 'Number Input', about: 'An exact decimal number.' },
+      { name: 'Attachment Input', about: 'One or more files.' },
+    ],
+  },
+];

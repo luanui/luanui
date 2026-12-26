@@ -18,7 +18,8 @@
     "coverage": "vitest run --coverage",
     "size": "vitest run tests/build/size.test.ts",
     "check": "npm run typecheck && npm run lint && npm run build && npm test && npm run coverage",
-    "playground": "npm run generate && vite playground --open"
+    "playground": "npm run generate && vite playground --open",
+    "site": "npm run generate && vite build playground --base ./ --outDir ../dist/site --emptyOutDir"
   },
   "devDependencies": {
     "@builder.io/mitosis": "0.14.4",

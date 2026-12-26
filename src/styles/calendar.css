@@ -17,11 +17,24 @@
   .lu-calendar__months {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: 1rem;
   }
   .lu-calendar__grid {
     border-collapse: collapse;
+    margin-block: 0.5rem;
     text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  /* With one month, the lists above already name it. Screen readers still hear the caption. */
+  .lu-calendar__months > :only-child caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .lu-calendar__grid caption {
     padding: 0.5rem;
@@ -29,14 +42,17 @@
     text-transform: capitalize;
   }
   .lu-calendar__grid th {
+    padding-block: 0.25rem;
+    opacity: 0.65;
     font-size: 0.75rem;
-    font-weight: 500;
+    font-weight: 600;
     text-transform: capitalize;
   }
   .lu-calendar__grid td {
     padding: 1px;
   }
   .lu-calendar__day {
+    border-radius: 50% !important;
     width: var(--lu-calendar-day-size, 2.25rem);
     min-height: var(--lu-calendar-day-size, 2.25rem);
   }
@@ -48,7 +64,7 @@
     text-decoration: underline;
   }
   [aria-selected='true'] > .lu-calendar__day {
-    background: var(--lu-color-primary, #3b3bd8);
+    background: var(--lu-color-primary, #3b3bd8) !important;
     color: var(--lu-color-on-primary, #fff);
   }
   .lu-calendar__day[aria-disabled='true'] {

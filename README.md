@@ -19,7 +19,7 @@ Accessible, open source UI components for Angular, React, Vue, Svelte and Web Co
 ---
 
 > [!NOTE]
-> luanui is in its early days. The components below are specified but not built yet, and nothing has been published to npm.
+> luanui is in its early days. The Date Input works and can be tried in the playground (`npm run playground`); the other components are specified but not built, and nothing has been published to npm.
 
 ## Why luanui
 
@@ -83,6 +83,7 @@ git clone https://github.com/luanui/luanui.git
 cd luanui
 npm install
 npm run build
+npm run playground   # live demo and documentation
 ```
 
 | Path | What it holds |
