@@ -76,7 +76,9 @@ function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
           {rows.map((row, index) => (
             <tr key={index}>
               {row.map((cell, column) => (
-                <td key={column}>{cell}</td>
+                <td key={column} data-label={head[column]}>
+                  {cell}
+                </td>
               ))}
             </tr>
           ))}

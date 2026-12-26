@@ -1,3 +1,4 @@
+import { clearButton } from '../../src/addons/index';
 import { expect, test, vi } from 'vitest';
 import { parseFormat, regionalFormat } from '../../src/core/format';
 import { inEveryTarget } from './run';
@@ -122,3 +123,20 @@ inEveryTarget('limits that change', (open) => {
     expect(finished.at(-1)).toBe('2026-12-24');
   });
 });
+
+for (const [component, value] of [
+  ['DateInput', '2026-12-24'],
+  ['DateTimeInput', '2026-12-24T17:30:00Z'],
+] as const) {
+  inEveryTarget(
+    `the extras of a ${component} that starts with a value`,
+    (open) => {
+      test('are there from the start', async () => {
+        const screen = await open({ value, addons: [clearButton()] });
+        const clear = screen.root.querySelector<HTMLElement>('.lu-date-input__clear')!;
+        expect(clear.hidden).toBe(false);
+      });
+    },
+    component,
+  );
+}

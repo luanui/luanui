@@ -159,3 +159,32 @@ inEveryTarget(
   },
   'DateTimeInput',
 );
+
+inEveryTarget(
+  'a calendar with time on a short screen',
+  (open) => {
+    test('keeps the time and its button in sight', async () => {
+      const screen = await open({ value: '2026-12-10T12:15:00Z', picker: calendar() });
+      screen.root.querySelector<HTMLElement>('.lu-date-input__button')!.click();
+      await screen.settle();
+      const dialog = screen.root.querySelector('dialog')!;
+      dialog.style.maxHeight = '300px';
+      const shown = dialog.getBoundingClientRect();
+      for (const selector of ['.lu-time__field', '.lu-time__confirm']) {
+        const box = dialog.querySelector(selector)!.getBoundingClientRect();
+        expect(box.bottom, selector).toBeLessThanOrEqual(shown.bottom);
+      }
+    });
+  },
+  'DateTimeInput',
+);
+
+inEveryTarget('large text on a narrow screen', (open) => {
+  test('the input does not grow past a grid that holds it', async () => {
+    const screen = await open({});
+    const root = screen.field.parentElement!;
+    root.parentElement!.style.cssText = 'display: grid; width: 200px';
+    root.style.fontSize = '24px';
+    expect(root.getBoundingClientRect().width).toBeLessThanOrEqual(200);
+  });
+});

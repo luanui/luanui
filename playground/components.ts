@@ -23,7 +23,7 @@ export const categories: { name: string; components: Component[] }[] = [
   {
     name: 'Search and choose',
     components: [
-      { name: 'Lookup', about: 'One record, found in a large or remote list.' },
+      { name: 'Lookup', about: 'A select with search, loaded from a list or from the database.' },
       { name: 'Tag Input', about: 'Several records or words, shown as tags.' },
     ],
   },

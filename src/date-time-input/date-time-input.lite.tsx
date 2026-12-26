@@ -292,8 +292,10 @@ export default function DateTimeInput(props: DateTimeInputProps) {
         if (props.onError) props.onError(error);
       }
       const wall = moment === null ? '' : wallOf(moment, state.screenZone);
-      state.text = wall ? writeDateTime(wall, fields) : '';
-      noteShown(state.link, wall, state.text);
+      // Kept in a variable, because React would still give the previous text here
+      const written = wall ? writeDateTime(wall, fields) : '';
+      state.text = written;
+      noteShown(state.link, wall, written);
       state.reason = problem || '';
       state.submitted = formText(
         output,

@@ -2,6 +2,7 @@
 import { type FormEvent, useMemo, useRef, useState } from 'react';
 import {
   arrowKeys,
+  byDevice,
   aspNetDateTime,
   aspNetDateTimeOffset,
   aspNetJson,
@@ -29,7 +30,7 @@ const outputs = {
   dotNetTicks,
   dateParts,
 };
-const pickers = ['calendar', 'two months', 'wheels', 'none'];
+const pickers = ['by device', 'calendar', 'two months', 'wheels', 'none'];
 const languages = ['auto', 'en-US', 'pt-BR', 'es-ES'];
 const displays = ['typing', 'medium', 'full'] as const;
 const sizes = ['small', 'medium', 'large'] as const;
@@ -37,7 +38,7 @@ const century = (year: number) => (year > 30 ? 1900 : 2000) + year;
 const empty: DateInputChange = { value: null, reason: null, text: '' };
 
 const initial = {
-  picker: 'calendar',
+  picker: 'by device',
   language: 'auto',
   output: 'ISO text',
   display: 'typing',
@@ -63,7 +64,9 @@ function snippet(set: Settings): string {
   if (set.min) lines.push(`min="${set.min}"`);
   if (set.max) lines.push(`max="${set.max}"`);
   const footer = set.shortcuts ? 'renderFooter: dayShortcuts([0, 7, 15, 30])' : '';
-  if (set.picker === 'wheels') lines.push('picker={wheels()}');
+  if (set.picker === 'by device') {
+    lines.push(`picker={byDevice(wheels(), calendar(${footer ? `{ ${footer} }` : ''}))}`);
+  } else if (set.picker === 'wheels') lines.push('picker={wheels()}');
   else if (set.picker !== 'none') {
     const options = [set.picker === 'two months' ? 'months: 2' : '', footer].filter(Boolean);
     lines.push(`picker={calendar(${options.length ? `{ ${options.join(', ')} }` : ''})}`);
@@ -87,6 +90,8 @@ export function Demo() {
   const picker = useMemo(() => {
     const renderFooter = set.shortcuts ? dayShortcuts([0, 7, 15, 30]) : undefined;
     return {
+      // Wheels on a phone and the calendar elsewhere.
+      'by device': byDevice(wheels(), calendar({ renderFooter })),
       calendar: calendar({ renderFooter }),
       'two months': calendar({ months: 2, renderFooter }),
       wheels: wheels(),

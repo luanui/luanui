@@ -296,6 +296,10 @@ by the developer. In each one, filter, choose, cancel and check the value delive
 
 #### Display
 
+- **FR-041**: Developers MUST be able to choose, for each instance, between two modes. In the **select** mode, the closed
+  input looks and works like a select, and the search field is at the top of the list it opens. In the **lookup** mode, the
+  user types in the input itself and the list appears under it. Both modes MUST share the data, search, choice, sub-search
+  and accessibility rules, and only deliver a record chosen from the list.
 - **FR-024**: Lists MUST remain responsive with 10,000 records given directly.
 - **FR-025**: On phones, the search MUST take the full screen by default, and developers MUST be able to turn it off.
 - **FR-026**: Developers MUST be able to replace the entire list while keeping search, choice and accessibility.
@@ -329,7 +333,10 @@ by the developer. In each one, filter, choose, cancel and check the value delive
 - **FR-036**: Developers MUST be able to use a different search function in the sub-search, and to open it already filled in.
 - **FR-037**: Developers MUST be able to decide whether the text and filters are remembered while the screen is open. They MUST
   NOT be saved after it closes.
-- **FR-038**: Developers MUST be able to add their own actions to the list and the sub-search, such as "New patient".
+- **FR-038**: Developers MUST be able to add their own buttons beside the input, in the list and in the sub-search, such as
+  "New patient" or "Open record", each with its own action. An action MUST receive the text typed and the current choice, and
+  MUST be able to search again, choose a record and close the list. Buttons MUST have an accessible name, work with the
+  keyboard, and be possible to show or disable according to the choice. In Tag Input, the same applies.
 - **FR-039**: The application MUST be notified when the sub-search opens, closes and changes filters, and MUST be able to prevent
   it from opening or closing.
 - **FR-040**: The modal window MUST use the browser's own dialog, keep focus inside while open and return it when closed.
@@ -374,4 +381,6 @@ by the developer. In each one, filter, choose, cancel and check the value delive
   delay of 250 milliseconds and 20 records per part.
 - The list behavior created for Time Select in 001-date-time-inputs is reused.
 - "Dropdown DB" in the original request became Lookup, and "multitag" became Tag Input.
+- The acceptance scenarios describe the lookup mode. Those of the select mode are still to be written, and the maintainer
+  has not chosen which mode is the default.
 - Size budgets are initial targets, to be checked in the plan of this feature.

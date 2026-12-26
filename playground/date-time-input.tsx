@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import {
   arrowKeys,
+  byDevice,
   calendar,
   clearButton,
   DateTimeInput,
@@ -18,11 +19,12 @@ export const dateTimeInputSections = [
 
 const zones = ['UTC', 'local', 'America/Sao_Paulo', 'America/New_York', 'Asia/Tokyo'];
 const initial = {
-  picker: 'calendar',
+  picker: 'by device',
   language: 'auto',
   display: 'local',
   output: 'UTC',
   step: '1',
+  showZone: false,
 };
 
 function Demo() {
@@ -30,12 +32,22 @@ function Demo() {
   const [change, setChange] = useState<DateTimeInputChange | null>(null);
   const [value, setValue] = useState<string | null>('2026-12-24T17:30:00Z');
   const picker = useMemo(
-    () => ({ calendar: calendar(), wheels: wheels(), none: undefined })[set.picker],
+    () =>
+      ({
+        'by device': byDevice(wheels(), calendar()),
+        calendar: calendar(),
+        wheels: wheels(),
+        none: undefined,
+      })[set.picker],
     [set.picker],
   );
   const addons = useMemo(() => [clearButton(), arrowKeys()], []);
 
-  const select = (name: keyof typeof initial, label: string, list: string[]) => (
+  const select = (
+    name: Exclude<keyof typeof initial, 'showZone'>,
+    label: string,
+    list: string[],
+  ) => (
     <label>
       {label}
       <select
@@ -54,7 +66,10 @@ function Demo() {
     set.display !== 'local' && `displayZone="${set.display}"`,
     set.output !== 'UTC' && `outputZone="${set.output}"`,
     set.step !== '1' && `step={${set.step}}`,
-    set.picker !== 'none' && `picker={${set.picker}()}`,
+    set.picker === 'by device'
+      ? 'picker={byDevice(wheels(), calendar())}'
+      : set.picker !== 'none' && `picker={${set.picker}()}`,
+    set.showZone && 'showZone',
     'onChange={({ value, zone }) => save(value, zone)}',
   ].filter(Boolean);
 
@@ -71,7 +86,7 @@ function Demo() {
               displayZone={set.display}
               outputZone={set.output}
               step={Number(set.step)}
-              showZone
+              showZone={set.showZone}
               picker={picker}
               addons={addons}
               onValueChange={(next) => {
@@ -82,11 +97,19 @@ function Demo() {
           </form>
         </div>
         <fieldset className="controls" aria-label="Options">
-          {select('picker', 'picker', ['calendar', 'wheels', 'none'])}
+          {select('picker', 'picker', ['by device', 'calendar', 'wheels', 'none'])}
           {select('language', 'language', ['auto', 'en-US', 'pt-BR', 'es-ES'])}
           {select('display', 'shown in', zones)}
           {select('output', 'delivered in', zones)}
           {select('step', 'minutes step', ['1', '5', '15', '30'])}
+          <label>
+            showZone
+            <input
+              type="checkbox"
+              checked={set.showZone}
+              onChange={(event) => setSet({ ...set, showZone: event.target.checked })}
+            />
+          </label>
         </fieldset>
       </div>
       <div className="results">
@@ -153,7 +176,9 @@ function Table({ head, rows }: { head: string[]; rows: string[][] }) {
           {rows.map((row) => (
             <tr key={row[0]}>
               {row.map((cell, column) => (
-                <td key={column}>{cell}</td>
+                <td key={column} data-label={head[column]}>
+                  {cell}
+                </td>
               ))}
             </tr>
           ))}

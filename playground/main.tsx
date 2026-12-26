@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 /** @jsxImportSource react */
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import logo from '../assets/logo.png';
 import '../src/styles/theme.css';
@@ -13,6 +13,7 @@ import { categories } from './components';
 import { DateInputPage, dateInputSections } from './date-input';
 import { DateTimeInputPage, dateTimeInputSections } from './date-time-input';
 import { Home } from './home';
+import { pathOf } from './paths';
 
 const pages = {
   'date-input': { title: 'Date Input', sections: dateInputSections, Page: DateInputPage },
@@ -38,12 +39,52 @@ const homeSections = [
   ['theming', 'Theming'],
 ];
 
-// Pages are told apart by the hash, so any static host serves them: #/page/section
-const onHash = (notify: () => void) => {
-  addEventListener('hashchange', notify);
-  return () => removeEventListener('hashchange', notify);
-};
+// Addresses are `<base>/<page>/`. The section is kept in the history, not in the address.
+interface Place {
+  page: string;
+  section: string;
+}
 
+const read = (): Place => ({
+  page: location.pathname.slice(pathOf().length).split('/')[0],
+  section: history.state?.section || '',
+});
+
+// Addresses of before, such as `#/date-input/options`, still arrive at their page.
+const [, oldFirst, oldSecond = ''] = location.hash.match(/^#\/([\w-]*)\/?([\w-]*)/) || [];
+if (oldFirst !== undefined) {
+  const known = oldFirst in pages;
+  history.replaceState(
+    { section: known ? oldSecond : oldFirst },
+    '',
+    pathOf(known ? oldFirst : ''),
+  );
+}
+
+/** Follows the links of the site without loading it again, so the theme stays. */
+function usePlace(): Place {
+  const [place, setPlace] = useState(read);
+  useEffect(() => {
+    const show = () => setPlace(read());
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element).closest('a');
+      const modified = event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
+      if (!link || modified || event.button || !link.href.startsWith(location.origin + pathOf())) {
+        return;
+      }
+      event.preventDefault();
+      history.pushState({ section: link.dataset.section }, '', link.href);
+      show();
+    };
+    addEventListener('popstate', show);
+    addEventListener('click', onClick);
+    return () => {
+      removeEventListener('popstate', show);
+      removeEventListener('click', onClick);
+    };
+  }, []);
+  return place;
+}
 /** The section being read, for the list at the side of the page. */
 function useReading(ids: string[][], page: string): string {
   const [reading, setReading] = useState('');
@@ -66,11 +107,10 @@ function Site() {
   const [theme, setTheme] = useState('system');
   const [accent, setAccent] = useState('Indigo');
   const [menu, setMenu] = useState(false);
-  const hash = useSyncExternalStore(onHash, () => location.hash);
-  const [, first = '', second = ''] = hash.split('/');
-  const current = pages[first as keyof typeof pages];
-  const page = current ? first : '';
-  const section = current ? second : first;
+  const place = usePlace();
+  const current = pages[place.page as keyof typeof pages];
+  const page = current ? place.page : '';
+  const { section } = place;
   const sections = current ? current.sections : homeSections;
   const reading = useReading(sections, page);
 
@@ -80,7 +120,7 @@ function Site() {
     const target = section && document.getElementById(section);
     if (target) target.scrollIntoView();
     else scrollTo(0, 0);
-  }, [current, section]);
+  }, [current, place]);
 
   const nextTheme = () => {
     const next = themes[(themes.indexOf(theme) + 1) % themes.length];
@@ -98,7 +138,7 @@ function Site() {
         <button type="button" className="button menu" onClick={() => setMenu(!menu)}>
           Menu
         </button>
-        <a className="brand" href="#/">
+        <a className="brand" href={pathOf()}>
           <img src={logo} alt="" width="32" height="32" />
           LuanUI
         </a>
@@ -124,11 +164,15 @@ function Site() {
       </header>
       <div className="layout">
         <nav className={menu ? 'side open' : 'side'} aria-label="Site">
-          <a href="#/" aria-current={page ? undefined : 'page'}>
+          <a href={pathOf()} aria-current={page ? undefined : 'page'}>
             Overview
           </a>
-          <a href="#/start">Getting started</a>
-          <a href="#/theming">Theming</a>
+          <a href={pathOf()} data-section="start">
+            Getting started
+          </a>
+          <a href={pathOf()} data-section="theming">
+            Theming
+          </a>
           {categories.map((category) => (
             <div key={category.name}>
               <span className="group">{category.name}</span>
@@ -136,7 +180,7 @@ function Site() {
                 path ? (
                   <a
                     key={name}
-                    href={`#/${path}`}
+                    href={pathOf(path)}
                     aria-current={page === path ? 'page' : undefined}
                   >
                     {name}
@@ -159,7 +203,8 @@ function Site() {
           {sections.map(([id, title]) => (
             <a
               key={id}
-              href={page ? `#/${page}/${id}` : `#/${id}`}
+              href={pathOf(page)}
+              data-section={id}
               aria-current={reading === id ? 'location' : undefined}
             >
               {title}

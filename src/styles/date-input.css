@@ -1,5 +1,8 @@
 @layer luanui {
   .lu-date-input {
+    /* With large text the field gets narrower with its parent, instead of pushing the page. */
+    min-width: 0;
+    max-width: 100%;
     display: inline-flex;
     align-items: stretch;
     font: var(--lu-date-input-font, 1rem var(--lu-font, system-ui));

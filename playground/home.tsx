@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { calendar, clearButton, DateInput, dayShortcuts } from '../output/react/src/index';
 import { categories } from './components';
 import { GettingStarted, Theming } from './docs';
+import { pathOf } from './paths';
 
 const principles = [
   ['One source', 'The same options, events and behavior in every framework.'],
@@ -48,10 +49,10 @@ export function Home() {
             source.
           </p>
           <div className="actions">
-            <a className="button primary" href="#/start">
+            <a className="button primary" href={pathOf()} data-section="start">
               Get started
             </a>
-            <a className="button" href="#/date-input">
+            <a className="button" href={pathOf('date-input')}>
               Try the Date Input
             </a>
           </div>
@@ -81,7 +82,7 @@ export function Home() {
                   </>
                 );
                 return path ? (
-                  <a key={name} className="card tile" href={`#/${path}`}>
+                  <a key={name} className="card tile" href={pathOf(path)}>
                     {content}
                   </a>
                 ) : (

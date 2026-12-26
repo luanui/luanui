@@ -16,6 +16,11 @@
   }
   /* The time of an input that has one. */
   .lu-time {
+    /* Stays in sight when the calendar is taller than the screen, as on a phone lying down. */
+    position: sticky;
+    bottom: 0;
+    background: var(--lu-color-surface, Canvas);
+    padding-top: var(--lu-space, 0.5rem);
     display: flex;
     align-items: center;
     justify-content: space-between;
