@@ -61,14 +61,40 @@ export function calendar(options: CalendarOptions = {}): Picker {
       let state: PickerState;
       let config = options;
       let focused = new Date(0);
+      // With time: the row below the days, and a time chosen before any day.
+      let row: HTMLElement | undefined;
+      let pending = '';
+      const dayOf = () => state.value.slice(0, 10);
+      const timeOf = () => state.value.slice(11) || pending;
+      const now = () => today(config.zone || state.time?.zone);
       const popup = dialog(parts, 'calendar', () => {
-        focused = new Date(state.value || today(config.zone));
+        focused = new Date(dayOf() || now());
+        pending = '';
+        box.replaceChildren();
         render(true);
+        row = state.time?.row({
+          time: timeOf(),
+          locale: state.locale,
+          custom: config.texts,
+          chosen(time) {
+            pending = time;
+            if (dayOf()) parts.select(`${dayOf()}T${time}`, true);
+          },
+          done: popup.close,
+        });
+        if (row) box.append(row);
       });
       const { box } = popup;
-
       const select = (date: string) => {
         if (state.check(date)) return;
+        if (state.time) {
+          // The time already there is kept. The picker stays open for it.
+          const time = timeOf();
+          parts.select(time ? `${date}T${time}` : date, true);
+          if (config.closeOnSelect && time) popup.close();
+          else show(date, true);
+          return;
+        }
         parts.select(date);
         if (config.closeOnSelect === false) {
           state.value = date;
@@ -147,7 +173,7 @@ export function calendar(options: CalendarOptions = {}): Picker {
         const long = nameOf(state.locale, { weekday: 'long' });
         const full = nameOf(state.locale, { dateStyle: 'full' });
         const title = nameOf(state.locale, { month: 'long', year: 'numeric' })(month);
-        const now = today(config.zone);
+        const current = now();
 
         const names = element('tr');
         for (let index = 0; index < 7; index++) {
@@ -172,8 +198,8 @@ export function calendar(options: CalendarOptions = {}): Picker {
             const info: CalendarDay = {
               date: iso,
               day: number,
-              selected: iso === state.value,
-              today: iso === now,
+              selected: iso === dayOf(),
+              today: iso === current,
               reason,
             };
             const extra = config.renderDay?.(info);
@@ -217,12 +243,15 @@ export function calendar(options: CalendarOptions = {}): Picker {
         if (config.renderFooter) content.append(config.renderFooter(actions()));
         else {
           const goToday = button('lu-calendar__today', texts.today, texts.today);
-          goToday.addEventListener('click', () => show(today(config.zone), true));
+          goToday.addEventListener('click', () => show(now(), true));
           content.append(element('div', { class: 'lu-calendar__footer' }, goToday));
         }
         // Replacing the content must not take the focus away from a day.
         const hadDay = !!box.querySelector('.lu-calendar__day:focus');
-        box.replaceChildren(content);
+        // The row with the time stays, or typing in it would lose the focus.
+        const previous = box.querySelector('.lu-picker__content');
+        if (previous) previous.replaceWith(content);
+        else box.prepend(content);
         if (focusDay || hadDay)
           box.querySelector<HTMLElement>('.lu-calendar__day[tabindex="0"]')!.focus();
       }
@@ -252,7 +281,12 @@ export function calendar(options: CalendarOptions = {}): Picker {
           state = next;
           config = nextConfig as CalendarOptions;
           popup.update(state, config);
-          if (box.open) render(false);
+          if (box.open) {
+            render(false);
+            const input = row?.querySelector('input');
+            const time = state.value.slice(11, 16);
+            if (input && time && input !== document.activeElement) input.value = time;
+          }
         },
         destroy: popup.destroy,
       };

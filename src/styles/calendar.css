@@ -14,6 +14,24 @@
   .lu-calendar__month {
     text-transform: capitalize;
   }
+  /* The time of an input that has one. */
+  .lu-time {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0 calc(var(--lu-space, 0.5rem) * 1.5) calc(var(--lu-space, 0.5rem) * 1.5);
+  }
+  .lu-time__field {
+    min-height: 2.75rem;
+    margin-inline-start: 0.5rem;
+    font: inherit;
+  }
+  .lu-time__confirm {
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    color: var(--lu-color-primary, #3b3bd8) !important;
+  }
   .lu-calendar__months {
     display: flex;
     flex-wrap: wrap;

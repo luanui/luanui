@@ -6,13 +6,14 @@ import {
   parseDate,
   writeDate,
 } from '../core/calendar-date';
-import type { DateCodec } from '../core/codec';
+import type { DateCodec, MomentCodec } from '../core/codec';
+import { momentOfText, wallOf, writeMomentText } from '../core/date-time';
 import { parseFormat, writeText } from '../core/format';
 import { readText } from '../core/reading';
-import { dayIn, offsetAt, startOfDay } from '../core/zone';
+import { dayIn, momentsOf, offsetAt, startOfDay, wallClock } from '../core/zone';
 
 export * from './display';
-export type { CalendarDate, DateCodec };
+export type { CalendarDate, DateCodec, MomentCodec };
 export { dayIn, startOfDay };
 
 /** Ticks of .NET count from year 1, in units of 100 nanoseconds. */
@@ -46,13 +47,22 @@ export const isoDate: DateCodec<string> = {
 
 export const aspNetDateOnly = isoDate;
 
-export const aspNetDateTime: DateCodec<string> = {
+/** Formats that also serve a date with a time, in the Date Time Input. */
+type Both<Value> = DateCodec<Value> & MomentCodec<Value>;
+
+const inRange = (moment: number) => (Math.abs(moment) <= 8.64e15 ? moment : null);
+
+export const aspNetDateTime: Both<string> = {
   read: fromText,
   write: (date, zone) => writeDate(date) + 'T00:00:00' + (zone === 'UTC' ? 'Z' : ''),
+  readMoment: momentOfText,
+  writeMoment: (moment, zone) => wallOf(moment, zone) + (zone === 'UTC' ? 'Z' : ''),
 };
 
-export const aspNetDateTimeOffset: DateCodec<string> = {
+export const aspNetDateTimeOffset: Both<string> = {
   read: fromText,
+  readMoment: momentOfText,
+  writeMoment: (moment, zone) => writeMomentText(moment, zone).replace('Z', '+00:00'),
   write: (date, zone) => {
     const moment = startOfDay(date, zone);
     const offset = offsetAt(moment, zone);
@@ -62,50 +72,80 @@ export const aspNetDateTimeOffset: DateCodec<string> = {
   },
 };
 
-export const aspNetJson: DateCodec<string> = {
+const fromJson = (value: unknown) => {
+  const match = /^\/Date\((-?\d+)(?:[+-]\d{4})?\)\/$/.exec(String(value));
+  return match && inRange(+match[1]);
+};
+
+export const aspNetJson: Both<string> = {
   read: (value, zone) => {
-    const match = /^\/Date\((-?\d+)(?:[+-]\d{4})?\)\/$/.exec(String(value));
-    return match && fromMoment(+match[1], zone);
+    const moment = fromJson(value);
+    return moment === null ? null : fromMoment(moment, zone);
   },
   write: (date, zone) => `/Date(${startOfDay(date, zone)})/`,
+  readMoment: fromJson,
+  writeMoment: (moment) => `/Date(${moment})/`,
+};
+
+const fromTicks = (value: unknown) =>
+  /^\d+$/.test(String(value)) ? inRange(Number(value) / 10_000 - TICKS_AT_1970) : null;
+
+const toTicks = (moment: number) => {
+  const milliseconds = moment + TICKS_AT_1970;
+  return milliseconds ? milliseconds + '0000' : '0';
 };
 
 /** Text, because a JavaScript number cannot hold every tick. */
-export const dotNetTicks: DateCodec<string> = {
-  read: (value, zone) =>
-    /^\d+$/.test(String(value)) ? fromMoment(Number(value) / 10_000 - TICKS_AT_1970, zone) : null,
-  write: (date, zone) => {
-    const milliseconds = startOfDay(date, zone) + TICKS_AT_1970;
-    return milliseconds ? milliseconds + '0000' : '0';
+export const dotNetTicks: Both<string> = {
+  read: (value, zone) => {
+    const moment = fromTicks(value);
+    return moment === null ? null : fromMoment(moment, zone);
   },
+  write: (date, zone) => toTicks(startOfDay(date, zone)),
+  readMoment: fromTicks,
+  writeMoment: toTicks,
 };
 
-export const timestamp: DateCodec<number> = {
+export const timestamp: Both<number> = {
   read: (value, zone) => (typeof value === 'number' ? fromMoment(value, zone) : null),
   write: startOfDay,
+  readMoment: (value) => (typeof value === 'number' ? inRange(value) : null),
+  writeMoment: (moment) => moment,
 };
 
-export const timestampSeconds: DateCodec<number> = {
+export const timestampSeconds: Both<number> = {
   read: (value, zone) => (typeof value === 'number' ? fromMoment(value * 1000, zone) : null),
   write: (date, zone) => startOfDay(date, zone) / 1000,
+  readMoment: (value) => (typeof value === 'number' ? inRange(value * 1000) : null),
+  writeMoment: (moment) => Math.floor(moment / 1000),
 };
 
-export const jsDate: DateCodec<Date> = {
-  read: (value, zone) =>
-    Object.prototype.toString.call(value) === '[object Date]'
-      ? fromMoment(value.getTime(), zone)
-      : null,
+const isDate = (value: unknown): value is Date =>
+  Object.prototype.toString.call(value) === '[object Date]';
+
+export const jsDate: Both<Date> = {
+  read: (value, zone) => (isDate(value) ? fromMoment(value.getTime(), zone) : null),
   write: (date, zone) => new Date(startOfDay(date, zone)),
+  readMoment: (value) => (isDate(value) ? inRange(value.getTime()) : null),
+  writeMoment: (moment) => new Date(moment),
 };
 
-export const dateParts: DateCodec<CalendarDate> = {
+/** Year, month and day. A date with a time also has hour, minute and second. */
+export const dateParts: DateCodec<CalendarDate> & MomentCodec<object> = {
   read: (value) => {
     const { year, month, day } = Object(value) as CalendarDate;
     return isCalendarDate(year, month, day) ? { year, month, day } : null;
   },
   write: (date) => ({ ...date }),
+  readMoment: (value, zone) => {
+    const parts = Object(value) as ReturnType<typeof wallClock>;
+    const { year, month, day, hour, minute, second = 0 } = parts;
+    const real = isCalendarDate(year, month, day) && hour >= 0 && hour < 24 && minute >= 0;
+    if (!real || !(minute < 60) || !(second >= 0 && second < 60)) return null;
+    return momentsOf({ year, month, day, hour, minute, second }, zone)[0] ?? null;
+  },
+  writeMoment: (moment, zone) => wallClock(moment, zone),
 };
-
 /** Text in a pattern such as `dd/MM/yyyy`. */
 export function patternText(pattern: string): DateCodec<string> {
   const fields = parseFormat(pattern);

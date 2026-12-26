@@ -1,13 +1,13 @@
 import { createApp, h, nextTick, shallowRef } from 'vue';
-import { DateInput } from '../../output/vue/src/index';
+import * as library from '../../output/vue/src/index';
 import { keepValue, type Options, type Start } from './host';
 
-export const start: Start = (container, initial) => {
+export const start: Start = (container, initial, component = 'DateInput') => {
   const options = shallowRef(initial);
   const app = createApp({
     render: () =>
       h(
-        DateInput,
+        library[component],
         keepValue(options.value, (value) => {
           options.value = { ...options.value, value };
         }) as object,

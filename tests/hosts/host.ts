@@ -8,7 +8,13 @@ export interface App {
   remove(): void;
 }
 
-export type Start = (container: HTMLElement, options: Options) => App | Promise<App>;
+export type Component = 'DateInput' | 'DateTimeInput';
+
+export type Start = (
+  container: HTMLElement,
+  options: Options,
+  component?: Component,
+) => App | Promise<App>;
 
 /** Adds what every application does with the changes, before the listener of the test. */
 export function keepValue(options: Options, set: (value: string | null) => void): Options {

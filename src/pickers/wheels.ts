@@ -1,6 +1,6 @@
 import { isCalendarDate, parseDate, writeDate } from '../core/calendar-date';
 import { regionalFormat } from '../core/format';
-import type { Picker, PickerState } from '../core/picker';
+import type { Choice, Picker, PickerState, WheelColumn } from '../core/picker';
 import { dialog, type DialogOptions } from './dialog';
 import { textsFor } from './texts';
 import { button, element, nameOf, today, utcDate, yearRange } from './dom';
@@ -9,9 +9,10 @@ export interface WheelsOptions extends DialogOptions {
   zone?: string;
 }
 
-type Part = 'd' | 'M' | 'y';
-
 const ROW = 44;
+
+const numbers = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, index) => from + index);
 
 /** Wheels as on phones. The scrolling is the browser's own, so it follows the finger. */
 export function wheels(options: WheelsOptions = {}): Picker {
@@ -21,98 +22,118 @@ export function wheels(options: WheelsOptions = {}): Picker {
     attach(parts) {
       let state: PickerState;
       let config = options;
-      let choice = { d: 1, M: 1, y: 2000 };
-      const lists = {} as Record<Part, HTMLElement>;
+      let choice: Choice = {};
+      const lists: Record<string, HTMLElement> = {};
       let confirm: HTMLButtonElement;
-      const timers: Partial<Record<Part, ReturnType<typeof setTimeout>>> = {};
+      const timers: Record<string, ReturnType<typeof setTimeout>> = {};
       const popup = dialog(parts, 'wheels', (box) => {
-        choice = toChoice(parseDate(state.value) || parseDate(today(config.zone))!);
-        order().forEach(rest);
+        const day =
+          parseDate(state.value.slice(0, 10)) || parseDate(today(config.zone || state.time?.zone))!;
+        const [H, m, s] = state.value.slice(11).split(':').map(Number);
+        choice = { d: day.day, M: day.month, y: day.year, H, m, s };
+        if (state.time && !state.value.slice(11)) Object.assign(choice, state.time.now());
+        Object.keys(timers).forEach(rest);
         box.replaceChildren(build());
         refresh();
-        lists[order()[0]].focus();
+        lists[columns()[0].name].focus();
       });
       const { box } = popup;
-      const toChoice = (date: { year: number; month: number; day: number }) => ({
-        d: date.day,
-        M: date.month,
-        y: date.year,
-      });
-      const order = () =>
-        regionalFormat(state.locale)
-          .match(/d+|M+|y+/g)!
-          .map((name) => name[0] as Part);
-      const iso = () => writeDate({ year: choice.y, month: choice.M, day: choice.d });
+      const dateOf = (at: Choice) => writeDate({ year: at.y, month: at.M, day: at.d });
+      const valueOf = (at: Choice) =>
+        state.time ? `${dateOf(at)}T${state.time.write(at)}` : dateOf(at);
+
+      /** The date in the order of the region, then the time of an input that has one. */
+      function columns(): WheelColumn[] {
+        const texts = textsFor(state.locale, config.texts);
+        // With the time beside them, five or six wheels have no room for whole names.
+        const month = nameOf(state.locale, { month: state.time ? 'short' : 'long' });
+        const date = (name: string, label: string, values: number[]): WheelColumn => ({
+          name,
+          label,
+          values,
+          read: (at) => at[name],
+          write: (at, value) => {
+            at[name] = value;
+          },
+          text: (value) => (name === 'M' ? month(utcDate(2000, value, 1)) : String(value)),
+        });
+        const [first, last] = yearRange(choice.y, state.min, state.max);
+        const days = utcDate(choice.y, choice.M + 1, 0).getUTCDate();
+        const all: Record<string, () => WheelColumn> = {
+          d: () => date('d', texts.day, numbers(1, days)),
+          M: () => date('M', texts.month, numbers(1, 12)),
+          y: () => date('y', texts.year, numbers(first, last)),
+        };
+        const order = regionalFormat(state.locale).match(/d+|M+|y+/g)!;
+        const time = state.time?.columns(state.locale, config.texts) || [];
+        return [...order.map((name) => all[name[0]]()), ...time];
+      }
+
+      const named = (name: string) => columns().find((column) => column.name === name)!;
 
       /** Value in the middle of a wheel. */
-      const shownBy = (part: Part) =>
-        +lists[part].dataset.from! + Math.round(lists[part].scrollTop / ROW);
+      const shownBy = ({ name, values }: WheelColumn) =>
+        values[Math.max(0, Math.min(values.length - 1, Math.round(lists[name].scrollTop / ROW)))];
 
       /** Stops waiting for a wheel to come to rest. */
-      function rest(part: Part): void {
-        clearTimeout(timers[part]);
-        delete timers[part];
+      function rest(name: string): void {
+        clearTimeout(timers[name]);
+        delete timers[name];
       }
 
-      function range(part: Part): [number, number] {
-        if (part === 'M') return [1, 12];
-        if (part === 'd') {
-          return [1, utcDate(choice.y, choice.M + 1, 0).getUTCDate()];
-        }
-        return yearRange(choice.y, state.min, state.max);
-      }
-
-      function set(part: Part, value: number): void {
-        rest(part);
-        const [from, to] = range(part);
-        choice[part] = Math.max(from, Math.min(to, value));
+      function set(column: WheelColumn, value: number): void {
+        rest(column.name);
+        column.write(choice, value);
         // A month with fewer days moves the day to the last one, where the user can see it.
         while (!isCalendarDate(choice.y, choice.M, choice.d)) choice.d--;
         refresh();
       }
 
       function refresh(): void {
-        const month = nameOf(state.locale, { month: 'long' });
-        for (const part of ['y', 'M', 'd'] as const) {
-          const list = lists[part];
-          const [from, to] = range(part);
-          const rebuilt =
-            list.childElementCount !== to - from + 1 || list.dataset.from !== String(from);
+        for (const column of columns()) {
+          const { name, values } = column;
+          const list = lists[name];
+          const key = `${values[0]}:${values.length}`;
+          const rebuilt = list.dataset.values !== key;
           if (rebuilt) {
-            list.dataset.from = String(from);
+            list.dataset.values = key;
             list.replaceChildren();
-            for (let value = from; value <= to; value++) {
-              const text = part === 'M' ? month(utcDate(2000, value, 1)) : String(value);
+            for (const value of values) {
               const id = `${list.id}-${value}`;
-              const item = element('div', { role: 'option', id, class: 'lu-wheels__item' }, text);
-              item.addEventListener('click', () => set(part, value));
+              const item = element(
+                'div',
+                { role: 'option', id, class: 'lu-wheels__item' },
+                column.text(value),
+              );
+              item.addEventListener('click', () => set(column, value));
               list.append(item);
             }
           }
+          const chosen = column.read(choice);
           Array.from(list.children).forEach((item, index) => {
-            const value = from + index;
-            const candidate = { ...choice, [part]: value };
+            const candidate = { ...choice };
+            column.write(candidate, values[index]);
+            // A day is judged without the time, and a time with its day.
+            const value = 'dMy'.includes(name) ? dateOf(candidate) : valueOf(candidate);
             const out =
-              isCalendarDate(candidate.y, candidate.M, candidate.d) &&
-              !!state.check(writeDate({ year: candidate.y, month: candidate.M, day: candidate.d }));
-            item.setAttribute('aria-selected', String(value === choice[part]));
+              isCalendarDate(candidate.y, candidate.M, candidate.d) && !!state.check(value);
+            item.setAttribute('aria-selected', String(values[index] === chosen));
             item.setAttribute('aria-disabled', String(out));
           });
-          list.setAttribute('aria-activedescendant', `${list.id}-${choice[part]}`);
-          const top = (choice[part] - from) * ROW;
-          // A wheel still moving is left alone, or it would be pulled back.
-          if ((rebuilt || !timers[part]) && Math.abs(list.scrollTop - top) > 1)
-            list.scrollTop = top;
+          list.setAttribute('aria-activedescendant', `${list.id}-${chosen}`);
+          // Only a wheel whose value changed is moved, so one still turning is not pulled back.
+          if (rebuilt || list.dataset.at !== String(chosen)) {
+            list.dataset.at = String(chosen);
+            list.scrollTop = values.indexOf(chosen) * ROW;
+          }
         }
-        confirm.disabled = !!state.check(iso());
+        confirm.disabled = !!state.check(valueOf(choice));
       }
 
-      function wheel(part: Part): HTMLElement {
-        const texts = textsFor(state.locale, config.texts);
-        const label = { d: texts.day, M: texts.month, y: texts.year }[part];
-        const id = `lu-wheel-${part}-${Math.random().toString(36).slice(2, 8)}`;
+      function wheel({ name, label }: WheelColumn): HTMLElement {
+        const id = `lu-wheel-${name}-${Math.random().toString(36).slice(2, 8)}`;
         const list = element('div', {
-          class: `lu-wheels__wheel lu-wheels__wheel--${part}`,
+          class: `lu-wheels__wheel lu-wheels__wheel--${name}`,
           role: 'listbox',
           tabindex: 0,
           'aria-label': label,
@@ -127,16 +148,18 @@ export function wheels(options: WheelsOptions = {}): Picker {
           };
           if (!(event.key in moves)) return;
           event.preventDefault();
-          set(part, choice[part] + moves[event.key]);
+          const column = named(name);
+          const at = column.values.indexOf(column.read(choice)) + moves[event.key];
+          set(column, column.values[Math.max(0, Math.min(column.values.length - 1, at))]);
         });
         list.addEventListener('scroll', () => {
-          rest(part);
-          timers[part] = setTimeout(() => {
-            delete timers[part];
-            if (list.isConnected && box.open) set(part, shownBy(part));
+          rest(name);
+          timers[name] = setTimeout(() => {
+            delete timers[name];
+            if (list.isConnected && box.open) set(named(name), shownBy(named(name)));
           }, 120);
         });
-        return (lists[part] = list);
+        return (lists[name] = list);
       }
 
       function build(): HTMLElement {
@@ -146,16 +169,16 @@ export function wheels(options: WheelsOptions = {}): Picker {
         confirm = button('lu-wheels__confirm', texts.confirm, texts.confirm);
         cancel.addEventListener('click', popup.close);
         confirm.addEventListener('click', () => {
-          for (const part of Object.keys(timers) as Part[]) set(part, shownBy(part));
-          if (state.check(iso())) return;
-          parts.select(iso());
+          for (const name of Object.keys(timers)) set(named(name), shownBy(named(name)));
+          if (state.check(valueOf(choice))) return;
+          parts.select(valueOf(choice));
           popup.close();
         });
         return element(
           'div',
           { class: 'lu-picker__content' },
           element('div', { class: 'lu-wheels__header' }, cancel, confirm),
-          element('div', { class: 'lu-wheels__columns' }, ...order().map(wheel)),
+          element('div', { class: 'lu-wheels__columns' }, ...columns().map(wheel)),
         );
       }
 
@@ -167,7 +190,7 @@ export function wheels(options: WheelsOptions = {}): Picker {
           if (box.open) refresh();
         },
         destroy() {
-          order().forEach(rest);
+          Object.keys(timers).forEach(rest);
           popup.destroy();
         },
       };

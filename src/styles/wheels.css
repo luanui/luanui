@@ -45,6 +45,19 @@
     display: block;
     height: 88px;
   }
+  /* Month names and years are the widest. */
+  .lu-wheels__wheel--M,
+  .lu-wheels__wheel--y {
+    flex-grow: 1.5;
+  }
+  /* With the time there are five or six wheels, which have to fit a narrow phone. */
+  .lu-wheels__columns:has(> :nth-child(4)) {
+    gap: 0;
+    font-size: 0.875rem;
+  }
+  .lu-wheels__columns:has(> :nth-child(4)) .lu-wheels__item[aria-selected='true'] {
+    font-size: 1rem;
+  }
   .lu-wheels__item {
     height: 44px;
     line-height: 44px;

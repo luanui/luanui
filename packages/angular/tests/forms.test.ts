@@ -8,6 +8,8 @@ import { userEvent } from 'vitest/browser';
 import {
   DateInput,
   DateInputForms,
+  DateTimeInput,
+  DateTimeInputForms,
 } from '../../../output/angular-compiled/packages/angular/src/index.js';
 
 let destroy = () => {};
@@ -120,4 +122,24 @@ test('ngModel binds both ways', async () => {
   await settle();
   await settle();
   expect(field.value).toBe('10/05/2025');
+});
+
+@Component({
+  selector: 'test-time',
+  imports: [DateTimeInput, DateTimeInputForms, ReactiveFormsModule],
+  template: '<lu-date-time-input [formControl]="at" format="dd/MM/yyyy HH:mm" displayZone="UTC" />',
+})
+class Timed {
+  at = new FormControl<string | null>('2026-12-24T17:30:00Z');
+}
+
+test('a form control works with the Date Time Input', async () => {
+  const { host, field, press, settle } = await open(Timed);
+  expect(field.value).toBe('24/12/2026 17:30');
+  field.select();
+  await press('010220270800');
+  expect(host.at.value).toBe('2027-02-01T08:00:00Z');
+  host.at.reset();
+  await settle();
+  expect(field.value).toBe('');
 });

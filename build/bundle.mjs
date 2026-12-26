@@ -15,7 +15,8 @@ export const entries = {
 };
 
 /** Joins the generated files of a target into one, leaving the framework out. */
-export async function bundle(entry, { minify = false, banner = '', define = {} } = {}) {
+export async function bundle(entry, options = {}) {
+  const { minify = false, banner = '', define = {}, treeshake, separate } = options;
   const [result] = [
     await build({
       root,
@@ -26,13 +27,23 @@ export async function bundle(entry, { minify = false, banner = '', define = {} }
       build: {
         write: false,
         minify,
-        lib: { entry: root + entry, formats: ['es'], fileName: 'index' },
+        lib: {
+          entry: root + entry,
+          formats: ['es'],
+          fileName: separate ? (...[, name]) => `${name}.js` : 'index',
+        },
         rolldownOptions: {
           external: (id) => /^@?[a-z][\w-]+(\/|$)/i.test(id),
-          output: { banner },
+          treeshake,
+          // Keeps each file of the generated code as a file.
+          output: {
+            banner,
+            ...(separate && { preserveModules: true, preserveModulesRoot: separate }),
+          },
         },
       },
     }),
   ].flat();
-  return result.output[0].code;
+  // With separate files, gives each one with its name.
+  return separate ? result.output : result.output[0].code;
 }

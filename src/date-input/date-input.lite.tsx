@@ -21,7 +21,7 @@ import {
 } from '../core/field';
 import { parseFormat, regionalFormat, writeText } from '../core/format';
 import { detachAddons, detachPicker, formatDate, syncAddons, syncPicker } from '../core/picker';
-import { applyRules, readText, readValue } from '../core/reading';
+import { applyRules, isRuleReason, readText, readValue } from '../core/reading';
 import { applyStyle, joinClasses } from '../core/style';
 import type { Link } from '../core/field';
 import type { AddonsLink, PickerLink, PickerState } from '../core/picker';
@@ -118,6 +118,32 @@ export default function DateInput(props: DateInputProps) {
       syncPicker(state.pickerLink, props.picker, container, field, situation);
       syncAddons(state.addonsLink, props.addons, container, field, situation);
     },
+    /** Reads what the user has written and tells the application. */
+    take(input: HTMLInputElement, written: string) {
+      const fields = parseFormat(state.pattern, props.resolveYear);
+      const reading = readText(written, fields, state.rules);
+      let problem = reading.reason;
+      let output: unknown = null;
+      try {
+        output = encode(reading.value || '', props.outputFormat, props.outputZone);
+      } catch (error) {
+        problem = 'failed';
+        if (props.onError) props.onError(error);
+      }
+      const iso = problem ? '' : reading.value || '';
+      showReason(input, problem || '', props.messages, props.locale);
+      // Before the state, because some targets react to each change at once.
+      noteShown(state.link, iso, written);
+      state.text = written;
+      state.reason = problem || '';
+      state.submitted = formText(output, iso);
+      state.known = iso;
+      state.sent = valueKey(output);
+      state.typing = true;
+      const change = { value: output, reason: problem, text: written };
+      noteChange(state.link, change);
+      if (props.onValueChange) props.onValueChange(change);
+    },
     handleInput(event: Event) {
       const input = event.target as HTMLInputElement;
       const fields = parseFormat(state.pattern, props.resolveYear);
@@ -127,28 +153,7 @@ export default function DateInput(props: DateInputProps) {
       input.value = edit.text;
       input.setSelectionRange(edit.caret, edit.caret);
       if (changed) {
-        const reading = readText(edit.text, fields, state.rules);
-        let problem = reading.reason;
-        let output: unknown = null;
-        try {
-          output = encode(reading.value || '', props.outputFormat, props.outputZone);
-        } catch (error) {
-          problem = 'failed';
-          if (props.onError) props.onError(error);
-        }
-        const iso = problem ? '' : reading.value || '';
-        showReason(input, problem || '', props.messages, props.locale);
-        // Before the state, because some targets react to each change at once.
-        noteShown(state.link, iso, edit.text);
-        state.text = edit.text;
-        state.reason = problem || '';
-        state.submitted = formText(output, iso);
-        state.known = iso;
-        state.sent = valueKey(output);
-        state.typing = true;
-        const change = { value: output, reason: problem, text: edit.text };
-        noteChange(state.link, change);
-        if (props.onValueChange) props.onValueChange(change);
+        state.take(input, edit.text);
         if (isFinished(event, input)) state.handleCommit();
         // Not every target tells the picker and the extras about what was typed.
         state.refreshPicker();
@@ -242,6 +247,13 @@ export default function DateInput(props: DateInputProps) {
       // A value of the application leaves nothing of the user to report.
       state.sent = '';
       noteChange(state.link, undefined);
+    } else if (!current && isRuleReason(state.reason) && field) {
+      // What the user wrote was refused by a rule, which may have changed.
+      const reading = readText(state.text, fields, state.rules);
+      if (reading.reason !== state.reason) {
+        state.take(field, state.text);
+        state.handleCommit();
+      }
     }
     state.refreshPicker();
   }, [

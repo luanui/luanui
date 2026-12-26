@@ -1,0 +1,97 @@
+# Date Time Input
+
+A field for a date with a time, such as an appointment. By default it receives and delivers UTC and shows the time of
+the device.
+
+> The packages are not on npm yet. The imports below show how they will be used.
+
+## Use
+
+```jsx
+import { DateTimeInput, calendar, clearButton } from '@luanui/react';
+import '@luanui/react/theme.css';
+import '@luanui/react/date-input.css';
+import '@luanui/react/picker.css';
+import '@luanui/react/calendar.css';
+
+export function StartsAt({ value, onSave }) {
+  return (
+    <DateTimeInput
+      value={value} // "2026-12-24T17:30:00Z"
+      picker={calendar()}
+      addons={[clearButton()]}
+      step={15}
+      onChange={({ value, zone }) => onSave(value, zone)}
+    />
+  );
+}
+// In Sao Paulo the field shows 24/12/2026 14:30.
+```
+
+The stylesheets are the ones of the [Date Input](date-input.md), and so are the other frameworks: `v-model` in Vue,
+`DateTimeInputForms` for `ngModel` and reactive forms in Angular, and `<lu-date-time-input>` as a Web Component.
+
+## UTC or local time
+
+Three zones are chosen separately. Each one is `'UTC'`, `'local'` for the device, or a name such as
+`'America/Sao_Paulo'`.
+
+| Option | Default | Zone of |
+|--------|---------|---------|
+| `valueZone` | `'UTC'` | A value received without an offset |
+| `displayZone` | `'local'` | What is shown and typed |
+| `outputZone` | `'UTC'` | What is delivered |
+
+For 24 December 2026, 14:30 in Sao Paulo:
+
+| To receive | Options | Value |
+|------------|---------|-------|
+| UTC | None | `"2026-12-24T17:30:00Z"` |
+| Local time with its offset | `outputZone="local"` | `"2026-12-24T14:30:00-03:00"` |
+| Local time without offset | `outputFormat={aspNetDateTime}`, `outputZone="local"` | `"2026-12-24T14:30:00"` |
+| The time of a clinic | `displayZone` and `outputZone` with its name | `"2026-12-24T14:30:00-03:00"` |
+
+A value with an offset, such as `Z` or `-03:00`, is read with that offset. To receive local time without offset back,
+give `valueZone="local"` too.
+
+`onValueChange` and `onChange` receive `{ value, reason, text, zone, ambiguous }`, where `zone` is the name of the
+display zone.
+
+## Clock changes
+
+A time the clock skips is `impossible`. A time the clock shows twice uses the first one, or the second with
+`repeatedTime="second"`, and `ambiguous` is true.
+
+## Options
+
+Every option of the [Date Input](date-input.md) applies, with these differences:
+
+| Option | Meaning |
+|--------|---------|
+| `value` | ISO text of a moment, unless `valueFormat` says otherwise |
+| `format` | Such as `dd/MM/yyyy HH:mm` or `MM/dd/yyyy hh:mm:ss a`. Follows the region |
+| `step` | Minutes between allowed times. Another time is `off-interval` |
+| `min`, `max` | A moment as ISO text, or a date that includes the whole day |
+| `isUnavailable` | Receives the reading of the display zone, as `yyyy-MM-ddTHH:mm:ss` |
+| `repeatedTime`, `showZone`, `displayZone` | See above |
+
+A date without a time is `incomplete`. Midnight is never assumed.
+
+## Formats
+
+`aspNetDateTime`, `aspNetDateTimeOffset`, `aspNetJson`, `dotNetTicks`, `timestamp`, `timestampSeconds`, `jsDate` and
+`dateParts` serve both inputs. A format of your own is an object with `readMoment(value, zone)`, which gives
+milliseconds since 1970 or `null`, and `writeMoment(moment, zone)`.
+
+`displayFormat` takes `displayStyle('medium')`, which adds the time, or a pattern such as
+`displayPattern("d 'de' MMMM, HH:mm")`.
+
+## Pickers
+
+The calendar has a time field below the days, the one of the browser, and keeps the time when another day is chosen. It
+closes with its confirm button, or on choosing a day with `closeOnSelect: true` once there is a time. The wheels add
+hour and minute, and AM or PM in regions with a 12-hour clock.
+
+## Not checked yet
+
+- Use on a real phone and with a screen reader.

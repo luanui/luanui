@@ -6,7 +6,7 @@ const utc = (year: number, month: number, day: number, hour = 0, minute = 0, sec
   new Date(Date.UTC(2000, 0, 1, hour, minute, second)).setUTCFullYear(year, month - 1, day);
 
 /** What the clock of the zone shows at a moment. */
-function clock(moment: number, zone: string) {
+export function wallClock(moment: number, zone: string) {
   const parts: Record<string, string> = {};
   new Intl.DateTimeFormat('en-US', {
     timeZone: zone === 'local' ? undefined : zone,
@@ -33,7 +33,7 @@ function clock(moment: number, zone: string) {
 
 /** Difference between the zone and UTC, in milliseconds. */
 function difference(moment: number, zone: string): number {
-  const at = clock(moment, zone);
+  const at = wallClock(moment, zone);
   const shown = utc(at.year, at.month, at.day, at.hour, at.minute, at.second);
   return shown - Math.floor(moment / 1000) * 1000;
 }
@@ -42,7 +42,7 @@ export const offsetAt = (moment: number, zone: string): number =>
   Math.round(difference(moment, zone) / 60000);
 
 export function dayIn(moment: number, zone: string): CalendarDate {
-  const { year, month, day } = clock(moment, zone);
+  const { year, month, day } = wallClock(moment, zone);
   return { year, month, day };
 }
 
@@ -54,4 +54,20 @@ export function startOfDay(date: CalendarDate, zone: string): number {
     .filter((moment) => dayIn(moment, zone).day === date.day);
   if (!moments.length) throw new Error(`luanui: the day does not exist in ${zone}`);
   return Math.min(...moments);
+}
+
+/**
+ * Moments at which the clock of the zone shows a reading, from the earliest. There is none when a clock
+ * change skips it, and two when the change repeats it.
+ */
+export function momentsOf(reading: ReturnType<typeof wallClock>, zone: string): number[] {
+  const { year, month, day, hour, minute, second } = reading;
+  const asUtc = utc(year, month, day, hour, minute, second);
+  const moments = [-1, 1]
+    .map((side) => asUtc - difference(asUtc + side * 86_400_000, zone))
+    .filter((moment) => {
+      const at = wallClock(moment, zone);
+      return utc(at.year, at.month, at.day, at.hour, at.minute, at.second) === asUtc;
+    });
+  return [...new Set(moments)].sort((first, other) => first - other);
 }

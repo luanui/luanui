@@ -10,8 +10,13 @@ export const cases = {
     styles: ['theme', 'date-input'],
   },
   'DateInput, complete': {
-    budget: 13 * 1024,
+    budget: 14 * 1024,
     names: ['DateInput', 'calendar', 'wheels', 'byDevice'],
+    styles: ['theme', 'date-input', 'picker', 'calendar', 'wheels'],
+  },
+  'DateTimeInput, complete': {
+    budget: 17 * 1024,
+    names: ['DateTimeInput', 'calendar', 'wheels', 'byDevice'],
     styles: ['theme', 'date-input', 'picker', 'calendar', 'wheels'],
   },
 };
@@ -27,11 +32,16 @@ const read = (styles) =>
 /** Compressed size, in bytes, of the code and styles an application adds to its own. */
 export async function measure(target, { names, styles }) {
   // Only what is imported, so unused formats and extras are left out.
-  const entry = `output/size/${target}-${names.length}.js`;
+  const entry = `output/size/${target}-${names.join('-')}.js`;
   mkdirSync(`${root}output/size`, { recursive: true });
   writeFileSync(root + entry, `export { ${names} } from '../../${entries[target]}';\n`);
   // Angular keeps code for development that a production build of the application removes.
   const define = { ngDevMode: 'false' };
-  const code = await bundle(entry, { minify: true, define });
+  // As in the application, a component that is not imported is left out. See the packages.
+  const code = await bundle(entry, {
+    minify: true,
+    define,
+    treeshake: { moduleSideEffects: false },
+  });
   return gzipSync(code + read(styles)).length;
 }

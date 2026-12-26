@@ -104,3 +104,21 @@ inEveryTarget('value', (open) => {
     expect(screen.field.value).toBe('24');
   });
 });
+
+inEveryTarget('limits that change', (open) => {
+  test('a typed date refused by a limit is checked again', async () => {
+    const finished: unknown[] = [];
+    const screen = await open({
+      min: '2027-01-01',
+      onChange: (change) => void finished.push(change.value),
+    });
+    await screen.press('24122026');
+    await screen.leave();
+    await screen.set({ min: '2027-06-01' });
+    expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+    await screen.set({ min: '2026-01-01' });
+    expect(screen.field.hasAttribute('aria-invalid')).toBe(false);
+    expect(screen.last()?.value).toBe('2026-12-24');
+    expect(finished.at(-1)).toBe('2026-12-24');
+  });
+});

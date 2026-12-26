@@ -1,19 +1,20 @@
 // Angular's own packages are finished by the Angular CLI, or by the compiler when it is not used.
 import '@angular/compiler';
-import { createComponent, type OutputEmitterRef } from '@angular/core';
+import { createComponent, type OutputEmitterRef, type Type } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
-import { DateInput } from '../../output/angular-compiled/packages/angular/src/index.js';
+import * as library from '../../output/angular-compiled/packages/angular/src/index.js';
 import { keepValue, type Options, type Start } from './host';
 
-export const start: Start = async (container, initial) => {
+export const start: Start = async (container, initial, component = 'DateInput') => {
   const app = await createApplication();
-  const hostElement = document.createElement('lu-date-input');
+  const tag = component === 'DateInput' ? 'lu-date-input' : 'lu-date-time-input';
+  const hostElement = document.createElement(tag);
   container.append(hostElement);
-  const component = createComponent(DateInput, {
+  const view = createComponent(library[component] as Type<unknown>, {
     environmentInjector: app.injector,
     hostElement,
   });
-  const outputs = component.instance as unknown as Record<string, OutputEmitterRef<unknown>>;
+  const outputs = view.instance as unknown as Record<string, OutputEmitterRef<unknown>>;
   let listeners: Record<string, unknown> = {};
   for (const name of [
     'onValueChange',
@@ -25,20 +26,20 @@ export const start: Start = async (container, initial) => {
     'onClose',
     'fieldRef',
   ]) {
-    outputs[name].subscribe((event) => (listeners[name] as (event: unknown) => void)?.(event));
+    outputs[name]?.subscribe((event) => (listeners[name] as (event: unknown) => void)?.(event));
   }
   const set = (next: Options) => {
     for (const [name, value] of Object.entries(next)) {
-      if (!(name in outputs) || !outputs[name]?.subscribe) component.setInput(name, value);
+      if (!(name in outputs) || !outputs[name]?.subscribe) view.setInput(name, value);
     }
     listeners = {
       ...listeners,
-      ...keepValue({ ...listeners, ...next }, (value) => component.setInput('value', value)),
+      ...keepValue({ ...listeners, ...next }, (value) => view.setInput('value', value)),
     };
-    component.changeDetectorRef.detectChanges();
+    view.changeDetectorRef.detectChanges();
   };
   set(initial);
-  app.attachView(component.hostView);
+  app.attachView(view.hostView);
   return {
     async set(next: Options) {
       set(next);

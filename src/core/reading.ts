@@ -7,6 +7,7 @@ export type Reason =
   | 'before-min'
   | 'after-max'
   | 'unavailable'
+  | 'off-interval'
   | 'unreadable'
   | 'failed';
 
@@ -38,11 +39,15 @@ export function applyRules(value: string, rules: Rules): Reading {
   return { value, reason: null };
 }
 
+/** A refusal that may end when the application changes its limits. */
+export const isRuleReason = (reason: string): boolean =>
+  ['before-min', 'after-max', 'off-interval', 'unavailable'].includes(reason);
+
 /** Reads the text typed by the user. */
 export function readText(text: string, fields: Field[], rules: Rules): Reading {
   if (!text) return { value: null, reason: null };
   const parts = splitText(text, fields);
-  const numbers = { d: 0, M: 0, y: 0 };
+  const numbers: Record<string, number> = { d: 0, M: 0, y: 0 };
   for (let index = 0; index < 3; index++) {
     const { kind, size } = fields[index];
     if (parts[index].length < size) return refuse('incomplete');

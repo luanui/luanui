@@ -17,7 +17,10 @@ const ISO = /^\s*(\d{4})-(\d\d)-(\d\d)\s*$/;
 function locate(parts: string[], fields: Field[], position: number): Draft {
   let index = 0;
   let start = 0;
-  while (index < 2 && position >= start + parts[index].length + (fields[index].after.length || 1)) {
+  while (
+    index < fields.length - 1 &&
+    position >= start + parts[index].length + (fields[index].after.length || 1)
+  ) {
     start += parts[index].length + fields[index].after.length;
     index++;
   }
@@ -31,7 +34,7 @@ function insert(draft: Draft, added: string, fields: Field[]): void {
     const part = parts[draft.index];
     if (/\d/.test(char)) {
       if (draft.offset === size) {
-        if (draft.index === 2) continue;
+        if (draft.index === fields.length - 1) continue;
         draft.index++;
         draft.offset = 0;
       }
@@ -41,7 +44,16 @@ function insert(draft: Draft, added: string, fields: Field[]): void {
       parts[draft.index] =
         current.slice(0, draft.offset) + char + current.slice(draft.offset + (full ? 1 : 0));
       draft.offset++;
-    } else if (/[^\p{L}\p{N}]/u.test(char) && draft.index < 2) {
+    } else if (/[ap]/i.test(char)) {
+      // The half of the day is written whole, from the field itself or from the one before it.
+      if (fields[draft.index].kind !== 'a') {
+        if (fields[draft.index + 1]?.kind !== 'a' || !draft.offset) continue;
+        parts[draft.index] = part.padStart(size, '0');
+        draft.index++;
+      }
+      parts[draft.index] = char.toUpperCase() + 'M';
+      draft.offset = 2;
+    } else if (/[^\p{L}\p{N}]/u.test(char) && draft.index < fields.length - 1) {
       if (!draft.offset || draft.offset < part.length) continue;
       if (part.length < size) {
         if (size > 2 || part === '0') continue;
@@ -52,6 +64,16 @@ function insert(draft: Draft, added: string, fields: Field[]): void {
     }
   }
 }
+
+/** Writes a pasted text that is a whole value, or gives nothing when it is not one. */
+export type WholeText = (pasted: string, fields: Field[]) => string | undefined;
+
+const isoDate: WholeText = (pasted, fields) => {
+  const match = ISO.exec(pasted);
+  return match
+    ? writeText({ year: +match[1], month: +match[2], day: +match[3] }, fields)
+    : undefined;
+};
 
 /**
  * Formats the text after a change made by the user.
@@ -67,6 +89,7 @@ export function editText(
   caret: number,
   fields: Field[],
   forward: boolean,
+  whole: WholeText = isoDate,
 ): Edit {
   // Finds what was removed from the previous text and what was added in its place.
   let start = 0;
@@ -80,19 +103,17 @@ export function editText(
   const added = raw.slice(start, caret);
 
   // Pasting over everything may keep the first characters, so `added` may not have the whole date.
-  const pasted = caret === raw.length && ISO.test(raw) ? raw : added;
-  const iso = ISO.exec(pasted);
-  if (iso) {
-    const text = writeText({ year: +iso[1], month: +iso[2], day: +iso[3] }, fields);
-    return { text, caret: text.length };
-  }
+  const text = (caret === raw.length && whole(raw, fields)) || whole(added, fields);
+  if (text) return { text, caret: text.length };
 
-  const complete: Draft = { parts: ['', '', ''], index: 0, offset: 0 };
+  const empty = fields.map(() => '');
+  const complete: Draft = { parts: empty, index: 0, offset: 0 };
   insert(complete, added, fields);
   let draft = complete;
   if (!complete.parts.every((part, index) => part.length === fields[index].size)) {
     // Erased digits leave their field shorter, so the other fields keep their place.
-    const erased = previous.slice(0, start) + removed.replace(/\d/g, '_') + previous.slice(end);
+    const erased =
+      previous.slice(0, start) + removed.replace(/[\dAPM]/g, '_') + previous.slice(end);
     const parts = splitText(previous, fields);
     draft = locate(parts, fields, start);
     let at = 0;
@@ -101,15 +122,19 @@ export function editText(
       at += part.length + fields[index].after.length;
       return kept;
     });
-    if (!added && !/\d/.test(removed)) {
+    if (!added && !/[\dAPM]/.test(removed)) {
       // Only a separator was erased, so the digit next to it goes instead.
-      if (forward && draft.index < 2) {
+      if (forward && draft.index < fields.length - 1) {
         draft.index++;
         draft.offset = 0;
       } else if (!forward && draft.offset) draft.offset--;
       const part = draft.parts[draft.index];
       draft.parts[draft.index] = part.slice(0, draft.offset) + part.slice(draft.offset + 1);
     }
+    // Half of a half of the day means nothing.
+    draft.parts = draft.parts.map((part, index) =>
+      fields[index].kind === 'a' && part.length < 2 ? '' : part,
+    );
     insert(draft, added, fields);
   }
 
@@ -117,13 +142,14 @@ export function editText(
   draft.parts.forEach((part, index) => {
     if (part && index > last) last = index;
   });
-  let text = '';
+  let written = '';
   let position = 0;
   for (let index = 0; index <= last; index++) {
-    if (index === draft.index) position = text.length + draft.offset;
-    text += draft.parts[index];
-    if (index < last) text += fields[index].after;
+    const part = draft.parts[index];
+    if (index === draft.index) position = written.length + Math.min(draft.offset, part.length);
+    written += part;
+    if (index < last) written += fields[index].after;
   }
-  if (draft.index > last) position = text.length;
-  return { text, caret: position };
+  if (draft.index > last) position = written.length;
+  return { text: written, caret: position };
 }

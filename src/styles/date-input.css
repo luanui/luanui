@@ -12,6 +12,17 @@
     font-size: 1.25rem;
   }
 
+  /* The name of the zone has a line of its own, after the field and its buttons. */
+  .lu-date-input:has(.lu-date-input__zone) {
+    flex-wrap: wrap;
+  }
+  .lu-date-input__zone {
+    order: 1;
+    flex-basis: 100%;
+    font-size: 0.8125em;
+    opacity: 0.7;
+  }
+
   .lu-date-input__field,
   .lu-date-input__button {
     box-sizing: border-box;

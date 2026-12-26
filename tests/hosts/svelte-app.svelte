@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { DateInput } from '../../output/svelte/src/index';
-  import { keepValue, type Options } from './host';
+  import * as library from '../../output/svelte/src/index';
+  import { keepValue, type Component, type Options } from './host';
 
-  const { initial }: { initial: Options } = $props();
+  const { initial, component }: { initial: Options; component: Component } = $props();
+  // svelte-ignore state_referenced_locally
+  const Input = library[component];
   // svelte-ignore state_referenced_locally
   let options = $state.raw(initial);
 
@@ -13,4 +15,4 @@
   const props = $derived(keepValue(options, (value) => set({ value })));
 </script>
 
-<DateInput {...props} />
+<Input {...props} />

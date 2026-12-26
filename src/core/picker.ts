@@ -1,5 +1,37 @@
 // What the input and a picker know about each other. A replacement picker uses the same contract.
 
+/** Numbers chosen so far, by name: `d`, `M`, `y`, `H`, `m` and `s`. */
+export type Choice = Record<string, number>;
+
+export interface WheelColumn {
+  name: string;
+  label: string;
+  values: number[];
+  read(choice: Choice): number;
+  write(choice: Choice, value: number): void;
+  text(value: number): string;
+}
+
+export interface TimeRow {
+  /** `HH:mm:ss`, or an empty text. */
+  time: string;
+  locale?: string;
+  custom?: object;
+  chosen(time: string): void;
+  done(): void;
+}
+
+/** Given by an input with time. With it, values are `yyyy-MM-ddTHH:mm:ss`, or only the date. */
+export interface TimePicking {
+  zone: string;
+  now(): Choice;
+  write(choice: Choice): string;
+  row(options: TimeRow): HTMLElement;
+  columns(locale?: string, custom?: object): WheelColumn[];
+  /** Moves the part under the cursor. Gives an empty text when there is nothing to move. */
+  move(value: string, text: string, caret: number, amount: number): string;
+}
+
 /** Situation of the input, given to the picker whenever it changes. */
 export interface PickerState {
   /** The valid date on screen as `yyyy-MM-dd`, or an empty text. */
@@ -17,6 +49,7 @@ export interface PickerState {
   max?: string;
   onOpen?(): void;
   onClose?(): void;
+  time?: TimePicking;
 }
 
 export interface PickerParts {

@@ -8,9 +8,11 @@ import {
   type Validator,
 } from '@angular/forms';
 import DateInput from '../../../output/angular/src/date-input/date-input';
+import DateTimeInput from '../../../output/angular/src/date-time-input/date-time-input';
 
-// Read only when Angular asks, after the class exists.
+// Read only when Angular asks, after the classes exist.
 const itself = forwardRef(() => DateInputForms);
+const itselfWithTime = forwardRef(() => DateTimeInputForms);
 
 // A text the input never holds, so the next value is always taken as new.
 const FORGOTTEN = '\u0000';
@@ -24,7 +26,11 @@ const FORGOTTEN = '\u0000';
   ],
 })
 export class DateInputForms implements ControlValueAccessor, Validator {
-  private readonly input = inject(DateInput, { self: true });
+  protected readonly input: DateInput | DateTimeInput =
+    inject(DateInput, {
+      self: true,
+      optional: true,
+    }) ?? inject(DateTimeInput, { self: true });
   private readonly view = inject(ChangeDetectorRef);
   private revalidate?: () => void;
 
@@ -63,3 +69,15 @@ export class DateInputForms implements ControlValueAccessor, Validator {
     this.view.markForCheck();
   }
 }
+
+/** The same for the Date Time Input. */
+@Directive({
+  selector:
+    'lu-date-time-input[ngModel], lu-date-time-input[formControl], lu-date-time-input[formControlName]',
+  standalone: true,
+  providers: [
+    { provide: NG_VALUE_ACCESSOR, useExisting: itselfWithTime, multi: true },
+    { provide: NG_VALIDATORS, useExisting: itselfWithTime, multi: true },
+  ],
+})
+export class DateTimeInputForms extends DateInputForms {}

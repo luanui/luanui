@@ -33,3 +33,10 @@ export function valueKey(value: unknown): string {
   if (value === undefined || value === null) return '';
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
+
+/** How a date with a time comes from the application, or goes to it. */
+export interface MomentCodec<Value = unknown> {
+  /** Gives the milliseconds since 1970, or `null` when the value is not understood. */
+  readMoment(value: Value, zone: string): number | null;
+  writeMoment(moment: number, zone: string): Value;
+}

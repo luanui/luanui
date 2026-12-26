@@ -1,41 +1,56 @@
 // How a date is shown while the input is not being used.
 import type { CalendarDate } from '../core/calendar-date';
 
-export type DisplayFormat = (date: CalendarDate, locale?: string) => string;
+/** An input with time also gives the hour, minute and second. */
+type Shown = CalendarDate & { hour?: number; minute?: number; second?: number };
 
-const asDate = ({ year, month, day }: CalendarDate) => {
+export type DisplayFormat = (date: Shown, locale?: string) => string;
+
+const asDate = ({ year, month, day, hour = 0, minute = 0 }: Shown) => {
   const date = new Date(0);
   date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(hour, minute);
   return date;
 };
 
-const format = (
-  date: CalendarDate,
-  locale: string | undefined,
-  options: Intl.DateTimeFormatOptions,
-) =>
+const format = (date: Shown, locale: string | undefined, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(locale, { calendar: 'gregory', timeZone: 'UTC', ...options }).format(
     asDate(date),
   );
 
 /** One of the formats of the region. */
 export function displayStyle(style: 'short' | 'medium' | 'long' | 'full'): DisplayFormat {
-  return (date, locale) => format(date, locale, { dateStyle: style });
+  return (date, locale) =>
+    format(date, locale, {
+      dateStyle: style,
+      ...(date.hour !== undefined && { timeStyle: 'short' }),
+    });
 }
 
-/** A pattern such as `EEEE, d 'de' MMMM 'de' yyyy`. */
+/** A pattern such as `EEEE, d 'de' MMMM 'de' yyyy`, with `HH:mm` or `hh:mm a` for a time. */
 export function displayPattern(pattern: string): DisplayFormat {
   return (date, locale) =>
-    pattern.replace(/'([^']*)'|E{3,4}|M{1,4}|d{1,2}|yyyy|yy/g, (token, quoted?: string) => {
-      if (quoted !== undefined) return quoted;
-      if (token[0] === 'E')
-        return format(date, locale, { weekday: token.length === 4 ? 'long' : 'short' });
-      if (token.length > 2 && token[0] === 'M') {
-        return format(date, locale, { month: token.length === 4 ? 'long' : 'short' });
-      }
-      const value = { d: date.day, M: date.month, y: date.year }[token[0] as 'd' | 'M' | 'y'];
-      return String(value)
-        .padStart(token.length, '0')
-        .slice(token[0] === 'y' ? -token.length : 0);
-    });
+    pattern.replace(
+      /'([^']*)'|E{3,4}|M{1,4}|d{1,2}|yyyy|yy|HH|hh|mm|ss|a/g,
+      (token, quoted?: string) => {
+        if (quoted !== undefined) return quoted;
+        if ('Hhmsa'.includes(token[0])) {
+          const { hour, minute, second = 0 } = date;
+          // A date without time keeps these letters as they are.
+          if (hour === undefined) return token;
+          if (token === 'a') return hour < 12 ? 'AM' : 'PM';
+          const time = { H: hour, h: hour % 12 || 12, m: minute!, s: second };
+          return String(time[token[0] as 'H' | 'h' | 'm' | 's']).padStart(2, '0');
+        }
+        if (token[0] === 'E')
+          return format(date, locale, { weekday: token.length === 4 ? 'long' : 'short' });
+        if (token.length > 2 && token[0] === 'M') {
+          return format(date, locale, { month: token.length === 4 ? 'long' : 'short' });
+        }
+        const value = { d: date.day, M: date.month, y: date.year }[token[0] as 'd' | 'M' | 'y'];
+        return String(value)
+          .padStart(token.length, '0')
+          .slice(token[0] === 'y' ? -token.length : 0);
+      },
+    );
 }

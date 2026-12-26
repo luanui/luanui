@@ -1,7 +1,8 @@
 import { type CalendarDate, pad } from './calendar-date';
 
 export interface Field {
-  kind: 'd' | 'M' | 'y';
+  /** Day, month, year, hour of 24 and of 12, minute, second and half of the day. */
+  kind: 'd' | 'M' | 'y' | 'H' | 'h' | 'm' | 's' | 'a';
   size: number;
   /** Separator between this field and the next one. */
   after: string;
@@ -46,16 +47,19 @@ export function regionalFormat(region?: string): string {
 export function splitText(text: string, fields: Field[]): string[] {
   let at = 0;
   return fields.map((field) => {
-    const digits = /^\d*/.exec(text.slice(at, at + field.size))![0];
+    const allowed = field.kind === 'a' ? /^([AP]M)?/ : /^\d*/;
+    const digits = allowed.exec(text.slice(at, at + field.size))![0];
     at += digits.length;
     if (text.startsWith(field.after, at)) at += field.after.length;
     return digits;
   });
 }
 
-export function writeText(date: CalendarDate, fields: Field[]): string {
-  const values = { d: date.day, M: date.month, y: date.year };
+export function writeFields(values: Record<string, number | string>, fields: Field[]): string {
   return fields
-    .map((field) => pad(values[field.kind], field.size).slice(-field.size) + field.after)
+    .map((field) => pad(values[field.kind] as number, field.size).slice(-field.size) + field.after)
     .join('');
 }
+
+export const writeText = (date: CalendarDate, fields: Field[]): string =>
+  writeFields({ d: date.day, M: date.month, y: date.year }, fields);

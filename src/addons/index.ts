@@ -58,13 +58,9 @@ export function arrowKeys(): Picker {
     type: 'arrows',
     attach({ field, select }) {
       let state: PickerState;
-      const onKey = (event: KeyboardEvent) => {
-        const amount = { ArrowUp: 1, ArrowDown: -1 }[event.key];
-        const modified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
-        if (!amount || modified || event.defaultPrevented) return;
-        if (state.disabled || state.readOnly || (field.value && !state.value)) return;
-        event.preventDefault();
-        const caret = field.selectionStart || 0;
+      /** The date under the cursor moved, or today in an empty field. */
+      const moveDay = (caret: number, amount: number) => {
+        if (!state.value) return today('local');
         const fields = parseFormat(state.format);
         const parts = splitText(field.value, fields);
         let end = 0;
@@ -72,9 +68,19 @@ export function arrowKeys(): Picker {
           end += parts[at].length + item.after.length;
           return caret < end;
         });
-        const part = fields[index < 0 ? 2 : index].kind;
-        const next = state.value ? move(state.value, part, amount) : today('local');
-        if (state.check(next)) return;
+        return move(state.value, fields[index < 0 ? 2 : index].kind, amount);
+      };
+      const onKey = (event: KeyboardEvent) => {
+        const amount = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+        const modified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+        if (!amount || modified || event.defaultPrevented) return;
+        if (state.disabled || state.readOnly || (field.value && !state.value)) return;
+        event.preventDefault();
+        const caret = field.selectionStart || 0;
+        const next = state.time
+          ? state.time.move(state.value, field.value, caret, amount)
+          : moveDay(caret, amount);
+        if (!next || state.check(next)) return;
         select(next, true);
         field.setSelectionRange(caret, caret);
       };

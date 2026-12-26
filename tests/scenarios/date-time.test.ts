@@ -1,0 +1,479 @@
+import axe from 'axe-core';
+import { expect, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { arrowKeys, clearButton } from '../../src/addons/index';
+import { calendar, wheels } from '../../src/pickers/index';
+import {
+  aspNetDateTimeOffset,
+  displayPattern,
+  displayStyle,
+  jsDate,
+  timestamp,
+} from '../../src/formats/index';
+import { inEveryTarget, type Screen } from './run';
+
+const stored = '2026-12-24T17:30:00Z';
+const options = { format: 'dd/MM/yyyy HH:mm', displayZone: 'America/Sao_Paulo' };
+const last = (screen: Screen) => screen.last() as unknown as Record<string, unknown> | undefined;
+
+inEveryTarget(
+  'date and time',
+  (start) => {
+    const open = (more: Record<string, unknown> = {}) => start({ ...options, ...more });
+
+    test('shows a moment stored in UTC in the zone of the screen', async () => {
+      const screen = await open({ value: stored });
+      expect(screen.field.value).toBe('24/12/2026 14:30');
+      expect(screen.changes).toEqual([]);
+    });
+
+    test('typing delivers UTC and the name of the zone', async () => {
+      const screen = await open();
+      await screen.press('241220262200');
+      expect(screen.field.value).toBe('24/12/2026 22:00');
+      expect(last(screen)).toEqual({
+        value: '2026-12-25T01:00:00Z',
+        reason: null,
+        text: '24/12/2026 22:00',
+        zone: 'America/Sao_Paulo',
+        ambiguous: false,
+      });
+    });
+
+    test('names the zone of the device', async () => {
+      const screen = await start({ format: options.format });
+      await screen.press('241220261430');
+      expect(last(screen)?.zone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    });
+
+    test('a date without a time is incomplete, shown only after leaving', async () => {
+      const screen = await open();
+      await screen.press('24122026');
+      expect(last(screen)?.value).toBeNull();
+      expect(last(screen)?.reason).toBe('incomplete');
+      expect(screen.field.hasAttribute('aria-invalid')).toBe(false);
+      await screen.leave();
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+      expect(screen.field.value).toBe('24/12/2026');
+    });
+
+    test('writes the half of the day where the region has one', async () => {
+      const screen = await start({ locale: 'en-US', displayZone: 'UTC' });
+      expect(screen.field.placeholder).toBe('MM/dd/yyyy hh:mm a');
+      expect(screen.field.inputMode).toBe('text');
+      await screen.press('122420260230p');
+      expect(screen.field.value).toBe('12/24/2026 02:30 PM');
+      expect(last(screen)?.value).toBe('2026-12-24T14:30:00Z');
+    });
+
+    test('accepts a pasted moment, shown in the zone of the screen', async () => {
+      const screen = await open();
+      expect(screen.field.inputMode).toBe('numeric');
+      await screen.paste(stored);
+      expect(screen.field.value).toBe('24/12/2026 14:30');
+      expect(last(screen)?.value).toBe(stored);
+    });
+
+    test('a pasted moment in a repeated hour stays the one pasted', async () => {
+      const screen = await open({ displayZone: 'America/New_York' });
+      await screen.paste('2026-11-01T06:30:00Z');
+      expect(screen.field.value).toBe('01/11/2026 01:30');
+      expect(last(screen)?.value).toBe('2026-11-01T06:30:00Z');
+      expect(last(screen)?.ambiguous).toBe(true);
+    });
+
+    test('refuses what the limits and the interval refuse', async () => {
+      const screen = await open({ step: 15, min: '2026-12-24' });
+      await screen.press('241220261407');
+      expect(last(screen)?.reason).toBe('off-interval');
+      expect(screen.field.validationMessage).not.toBe('');
+      screen.field.select();
+      await screen.press('231220261400');
+      expect(last(screen)?.reason).toBe('before-min');
+    });
+
+    test('follows the value and the zone of the application', async () => {
+      const screen = await open({ value: stored });
+      await screen.set({ value: '2026-03-05T12:00:00Z' });
+      expect(screen.field.value).toBe('05/03/2026 09:00');
+      await screen.set({ displayZone: 'Asia/Tokyo' });
+      expect(screen.field.value).toBe('05/03/2026 21:00');
+      await screen.set({ value: 'tomorrow' });
+      expect(screen.field.value).toBe('');
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+      await screen.set({ value: null });
+      expect(screen.field.hasAttribute('aria-invalid')).toBe(false);
+      expect(screen.changes).toEqual([]);
+    });
+
+    test('uses the formats and zones given', async () => {
+      const screen = await open({
+        value: new Date(stored),
+        valueFormat: jsDate,
+        outputFormat: aspNetDateTimeOffset,
+        outputZone: 'America/Sao_Paulo',
+      });
+      expect(screen.field.value).toBe('24/12/2026 14:30');
+      screen.field.select();
+      await screen.press('251220261000');
+      expect(last(screen)?.value).toBe('2026-12-25T10:00:00-03:00');
+    });
+
+    test('reports a format of the application that fails', async () => {
+      const errors: unknown[] = [];
+      const broken = {
+        readMoment: () => {
+          throw new Error('read');
+        },
+        writeMoment: () => {
+          throw new Error('write');
+        },
+      };
+      const screen = await open({
+        value: 1,
+        valueFormat: broken,
+        outputFormat: broken,
+        onError: (error: unknown) => void errors.push(error),
+      });
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+      await screen.set({ value: null });
+      await screen.press('241220261430');
+      expect(last(screen)).toMatchObject({ value: null, reason: 'failed' });
+      await screen.set({ value: stored, valueFormat: undefined });
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+      expect(errors.length).toBeGreaterThanOrEqual(3);
+    });
+
+    test('takes part in a form, with submission and reset', async () => {
+      const screen = await open({ name: 'startsAt', value: stored });
+      const sent = () => new FormData(screen.form).get('startsAt');
+      expect(sent()).toBe(stored);
+      screen.field.select();
+      await screen.press('010120270800');
+      expect(sent()).toBe('2027-01-01T11:00:00Z');
+      screen.form.reset();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await screen.settle();
+      expect(screen.field.value).toBe('24/12/2026 14:30');
+      expect(sent()).toBe(stored);
+    });
+
+    test('a number delivered is sent by the form as it is', async () => {
+      const screen = await open({ name: 'startsAt', outputFormat: timestamp });
+      await screen.press('241220261430');
+      expect(new FormData(screen.form).get('startsAt')).toBe(String(Date.parse(stored)));
+    });
+
+    test('tells when the person finishes, enters and leaves', async () => {
+      const calls: string[] = [];
+      const screen = await open({
+        onChange: () => void calls.push('change'),
+        onFocus: () => void calls.push('focus'),
+        onBlur: () => void calls.push('blur'),
+      });
+      await screen.press('241220261430{Enter}');
+      await screen.leave();
+      expect(calls).toEqual(['focus', 'change', 'blur']);
+    });
+
+    test('can show the zone, take the focus and give the field', async () => {
+      const fields: unknown[] = [];
+      const screen = await open({
+        showZone: true,
+        autoFocus: true,
+        fieldRef: (field: unknown) => void fields.push(field),
+        rootStyle: { width: '320px' },
+        fieldStyle: 'color: red',
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(document.activeElement).toBe(screen.field);
+      expect(fields).toContain(screen.field);
+      expect(screen.root.textContent).toContain('America/Sao_Paulo');
+      expect(screen.root.style.width).toBe('320px');
+      await screen.set({ fieldStyle: 'color: blue', showZone: false });
+      expect(screen.field.style.color).toBe('blue');
+      expect(screen.root.textContent).not.toContain('America/Sao_Paulo');
+      screen.remove();
+      expect(fields.at(-1)).toBeNull();
+    });
+
+    test('works without any listener, and fails quietly without one for errors', async () => {
+      const fail = () => {
+        throw new Error('no');
+      };
+      const broken = { readMoment: fail, writeMoment: fail };
+      const screen = await open({ onValueChange: undefined, value: 1, valueFormat: broken });
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+      await screen.set({ value: stored, valueFormat: undefined, outputFormat: broken });
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+      screen.field.select();
+      await screen.press('251220261000');
+      await screen.leave();
+      expect(screen.field.value).toBe('25/12/2026 10:00');
+    });
+
+    test('can be disabled or read-only, and marked by the application', async () => {
+      const screen = await open({ disabled: true });
+      expect(screen.field.disabled).toBe(true);
+      expect(screen.root.hasAttribute('data-disabled')).toBe(true);
+      await screen.set({ disabled: false, readOnly: true, invalid: true });
+      expect(screen.field.readOnly).toBe(true);
+      expect(screen.root.hasAttribute('data-readonly')).toBe(true);
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+    });
+
+    test('a reset after an unreadable value leaves the input empty', async () => {
+      const screen = await open({ value: 'tomorrow' });
+      await screen.press('241220261430');
+      screen.form.reset();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await screen.settle();
+      expect(screen.field.value).toBe('');
+    });
+
+    test('ignores what does not change the text, and finishes a reset made outside', async () => {
+      const finished: unknown[] = [];
+      const screen = await open({
+        value: stored,
+        onChange: (change: { value: unknown }) => void finished.push(change.value),
+      });
+      await screen.press('x');
+      expect(screen.changes).toEqual([]);
+      screen.field.select();
+      await screen.press('010120270800');
+      await screen.leave();
+      screen.form.reset();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await screen.settle();
+      expect(finished).toEqual(['2027-01-01T11:00:00Z', stored]);
+    });
+
+    test.each([
+      ['UTC', undefined, '2026-12-24T17:30:00Z'],
+      ['local', 'local', null],
+      ['a named zone', 'Asia/Tokyo', '2026-12-25T02:30:00+09:00'],
+    ])('can deliver %s', async (_name, outputZone, expected) => {
+      const screen = await open({ outputZone });
+      await screen.press('241220261430');
+      const delivered = last(screen)?.value as string;
+      if (expected) expect(delivered).toBe(expected);
+      else {
+        // The clock of the device, with its offset.
+        expect(Date.parse(delivered)).toBe(Date.parse('2026-12-24T17:30:00Z'));
+        expect(delivered).toMatch(/[+-]\d\d:\d\d$/);
+      }
+    });
+
+    test('accepts a value without offset as one of the value zone', async () => {
+      const screen = await open({ value: '2026-12-24T14:30:00', valueZone: 'America/Sao_Paulo' });
+      expect(screen.field.value).toBe('24/12/2026 14:30');
+    });
+
+    test('checks again a refused value when the limits change', async () => {
+      const finished: unknown[] = [];
+      const screen = await open({
+        min: '2027-01-01',
+        onChange: (change: { value: unknown }) => void finished.push(change.value),
+      });
+      await screen.press('241220261430');
+      await screen.leave();
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+      await screen.set({ min: '2027-01-15' });
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+      await screen.set({ min: '2026-01-01' });
+      expect(screen.field.hasAttribute('aria-invalid')).toBe(false);
+      expect(last(screen)?.value).toBe(stored);
+      expect(finished.at(-1)).toBe(stored);
+      await screen.set({ min: '2027-02-01' });
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+    });
+
+    const find = <Type extends HTMLElement>(screen: Screen, selector: string) =>
+      screen.root.querySelector<Type>(selector)!;
+    const click = async (screen: Screen, selector: string) => {
+      find(screen, selector).click();
+      await screen.settle();
+    };
+    const openPicker = (screen: Screen) => click(screen, '.lu-date-input__button');
+    const typeTime = async (screen: Screen, time: string) => {
+      const input = find<HTMLInputElement>(screen, '.lu-time__field');
+      input.value = time;
+      input.dispatchEvent(new Event('input'));
+      await screen.settle();
+    };
+
+    test('a day chosen in the calendar keeps the time', async () => {
+      const screen = await open({ value: stored, picker: calendar() });
+      screen.field.focus();
+      await screen.settle();
+      await openPicker(screen);
+      expect(find<HTMLInputElement>(screen, '.lu-time__field').value).toBe('14:30');
+      await click(screen, '[data-date="2026-12-10"]');
+      expect(screen.field.value).toBe('10/12/2026 14:30');
+      expect(last(screen)?.value).toBe('2026-12-10T17:30:00Z');
+      await typeTime(screen, '09:15');
+      expect(screen.field.value).toBe('10/12/2026 09:15');
+      expect(find(screen, 'dialog').hasAttribute('open')).toBe(true);
+      await click(screen, '.lu-time__confirm');
+      expect(find(screen, 'dialog').hasAttribute('open')).toBe(false);
+    });
+
+    test('never assumes a time for a day chosen in the calendar', async () => {
+      const finished: unknown[] = [];
+      const screen = await open({
+        picker: calendar({ zone: 'UTC' }),
+        onOpen: () => void finished.push('open'),
+        onClose: () => void finished.push('close'),
+      });
+      await openPicker(screen);
+      const today = find(screen, '[aria-current="date"]').dataset.date!;
+      await click(screen, `[data-date="${today}"]`);
+      expect(screen.field.value).toBe(today.split('-').reverse().join('/'));
+      expect(last(screen)?.reason).toBe('incomplete');
+      await typeTime(screen, '10:00');
+      expect(last(screen)?.reason).toBeNull();
+      await click(screen, '.lu-time__confirm');
+      expect(finished).toEqual(['open', 'close']);
+    });
+
+    test('a time chosen before the day waits for it', async () => {
+      const screen = await open({ picker: calendar({ closeOnSelect: true }) });
+      await openPicker(screen);
+      await typeTime(screen, '');
+      await typeTime(screen, '08:00');
+      expect(screen.field.value).toBe('');
+      const day = find(screen, '.lu-calendar__day[tabindex="0"]').dataset.date!;
+      await click(screen, `[data-date="${day}"]`);
+      expect(screen.field.value).toBe(`${day.split('-').reverse().join('/')} 08:00`);
+      expect(find(screen, 'dialog').hasAttribute('open')).toBe(false);
+    });
+
+    test('the calendar refuses days outside limits given as moments', async () => {
+      const screen = await open({
+        value: stored,
+        picker: calendar(),
+        min: '2026-12-10T12:00:00Z',
+        max: '2026-12-30T12:00:00Z',
+        unavailableWeekdays: [0],
+      });
+      await openPicker(screen);
+      const refused = (date: string) =>
+        find(screen, `[data-date="${date}"]`).getAttribute('aria-disabled');
+      expect(refused('2026-12-09')).toBe('true');
+      expect(refused('2026-12-10')).toBeNull();
+      expect(refused('2026-12-31')).toBe('true');
+      expect(refused('2026-12-13')).toBe('true');
+    });
+
+    test('wheels have the date and the time, and deliver when confirmed', async () => {
+      const screen = await open({ value: stored, picker: wheels(), step: 15 });
+      await openPicker(screen);
+      const names = [...screen.root.querySelectorAll('[role="listbox"]')].map((list) =>
+        list.getAttribute('aria-label'),
+      );
+      expect(names).toHaveLength(5);
+      const wheel = (name: string) => find(screen, `.lu-wheels__wheel--${name}`);
+      const chosen = (name: string) =>
+        wheel(name).querySelector('[aria-selected="true"]')!.textContent;
+      expect([chosen('d'), chosen('y'), chosen('H'), chosen('m')]).toEqual([
+        '24',
+        '2026',
+        '14',
+        '30',
+      ]);
+      wheel('H').focus();
+      await userEvent.keyboard('{ArrowDown}');
+      wheel('m').focus();
+      await userEvent.keyboard('{ArrowDown}{PageDown}');
+      expect(chosen('m')).toBe('45');
+      await click(screen, '.lu-wheels__confirm');
+      expect(screen.field.value).toBe('24/12/2026 15:45');
+      expect(last(screen)?.value).toBe('2026-12-24T18:45:00Z');
+    });
+
+    test('wheels of a 12 hour region choose the half of the day', async () => {
+      const screen = await start({
+        locale: 'en-US',
+        displayZone: 'UTC',
+        value: '2026-12-24T00:15:00Z',
+        picker: wheels(),
+      });
+      await openPicker(screen);
+      const wheel = (name: string) => find(screen, `.lu-wheels__wheel--${name}`);
+      const chosen = (name: string) =>
+        wheel(name).querySelector('[aria-selected="true"]')!.textContent;
+      expect([chosen('h'), chosen('m'), chosen('a')]).toEqual(['12', '15', 'AM']);
+      wheel('a').focus();
+      await userEvent.keyboard('{ArrowDown}');
+      wheel('h').focus();
+      await userEvent.keyboard('{ArrowUp}');
+      await click(screen, '.lu-wheels__confirm');
+      expect(screen.field.value).toBe('12/24/2026 11:15 PM');
+    });
+
+    test('wheels of an empty input start on now', async () => {
+      const screen = await open({ picker: wheels(), displayZone: 'local' });
+      await openPicker(screen);
+      await click(screen, '.lu-wheels__confirm');
+      const delivered = Date.parse(last(screen)!.value as string);
+      expect(Math.abs(delivered - Date.now())).toBeLessThan(120_000);
+    });
+
+    test('a button empties it, and the arrows move the part under the cursor', async () => {
+      const screen = await open({ value: stored, addons: [clearButton(), arrowKeys()], step: 15 });
+      screen.select(14);
+      await screen.press('{ArrowUp}');
+      expect(screen.field.value).toBe('24/12/2026 14:45');
+      screen.select(1);
+      await screen.press('{ArrowDown}');
+      expect(screen.field.value).toBe('23/12/2026 14:45');
+      screen.select(3);
+      await screen.press('{ArrowUp}');
+      expect(screen.field.value).toBe('23/01/2027 14:45');
+      screen.select(16);
+      await screen.press('{ArrowUp}');
+      expect(screen.field.value).toBe('23/01/2027 15:00');
+      await click(screen, '.lu-date-input__clear');
+      expect(screen.field.value).toBe('');
+      await screen.press('{ArrowUp}');
+      expect(screen.field.value).toBe('');
+      await screen.press('24122026');
+      await screen.press('{ArrowUp}');
+      expect(screen.field.value).toBe('24/12/2026');
+    });
+
+    test('can read differently while not being used', async () => {
+      const screen = await open({
+        value: stored,
+        displayFormat: displayPattern("d/M 'as' HH'h'mm:ss a"),
+      });
+      expect(screen.field.value).toBe('24/12 as 14h30:00 PM');
+      screen.field.focus();
+      await screen.settle();
+      expect(screen.field.value).toBe('24/12/2026 14:30');
+      await screen.leave();
+      await screen.set({ displayFormat: displayStyle('short'), locale: 'pt-BR' });
+      expect(screen.field.value).toContain('14:30');
+      const errors: unknown[] = [];
+      const fail = () => {
+        throw new Error('no');
+      };
+      await screen.set({
+        displayFormat: fail,
+        onError: (error: unknown) => void errors.push(error),
+      });
+      expect(screen.field.value).toBe('24/12/2026 14:30');
+      expect(errors.length).toBeGreaterThan(0);
+      await screen.set({ onError: undefined, value: '2026-12-25T17:30:00Z' });
+      expect(screen.field.value).toBe('25/12/2026 14:30');
+    });
+
+    test('has no accessibility violation', async () => {
+      const screen = await open({ showZone: true, required: true });
+      screen.field.setAttribute('aria-label', 'Appointment');
+      const { violations } = await axe.run(screen.form, { runOnly: ['wcag2a', 'wcag2aa'] });
+      expect(violations.map((violation) => violation.id)).toEqual([]);
+    });
+  },
+  'DateTimeInput',
+);

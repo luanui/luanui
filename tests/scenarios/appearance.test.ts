@@ -125,3 +125,37 @@ inEveryTarget('moving wheels', (open) => {
     expect(screen.root.querySelector('dialog')!.open).toBe(true);
   });
 });
+
+inEveryTarget(
+  'a date with time on a narrow screen',
+  (open) => {
+    const narrow = async (options: Record<string, unknown>) => {
+      const screen = await open({ value: '2026-12-10T12:15:00Z', locale: 'pt-BR', ...options });
+      screen.form.style.width = '300px';
+      return screen;
+    };
+    const box = (screen: { root: HTMLElement }, selector: string) =>
+      screen.root.querySelector(selector)!.getBoundingClientRect();
+
+    test('the name of the zone goes below, and the button stays in the field', async () => {
+      const screen = await narrow({ showZone: true, picker: calendar(), displayZone: 'UTC' });
+      const field = screen.field.getBoundingClientRect();
+      const button = box(screen, '.lu-date-input__button');
+      expect(button.right).toBeLessThanOrEqual(field.right);
+      expect(button.top).toBeLessThan(field.bottom);
+      expect(box(screen, '.lu-date-input__zone').top).toBeGreaterThanOrEqual(field.bottom);
+    });
+
+    test.each(['pt-BR', 'en-US', 'es-ES'])('no wheel cuts its text in %s', async (locale) => {
+      const screen = await narrow({ locale, picker: wheels() });
+      screen.root.querySelector<HTMLElement>('.lu-date-input__button')!.click();
+      await screen.settle();
+      const dialog = screen.root.querySelector('dialog')!;
+      dialog.style.width = '320px';
+      for (const item of dialog.querySelectorAll<HTMLElement>('.lu-wheels__item')) {
+        expect(item.scrollWidth, item.textContent!).toBeLessThanOrEqual(item.clientWidth);
+      }
+    });
+  },
+  'DateTimeInput',
+);

@@ -69,7 +69,7 @@ A date without a time is `incomplete`. Midnight is never assumed.
 | Single source and parity | One `.lite.tsx` file, with every scenario run in the five targets |
 | Accessibility | Native input and dialog, axe checks and keyboard scenarios |
 | Verified before done | Tests written first, 100% coverage |
-| Light and dependency-free | No packages. Budget of 14 KB, complete, measured from the first step |
+| Light and dependency-free | No packages. Budget of 17 KB, complete |
 | Customizable | Same theme, sizes and style options |
 
 ## Order of work
@@ -86,3 +86,14 @@ A date without a time is `incomplete`. Midnight is never assumed.
 - **Clock changes** are where values go wrong. Step 1 comes first for that reason.
 - **Size**: the complete Date Input already uses 11 to 12.5 KB, so 14 KB leaves little room for the
   Date Time Input. A larger budget needs the maintainer's approval.
+
+## Progress
+
+- [x] Steps 1 to 4: clock reading to moment, time in formats and typing, moment formats, and the component with
+  typing in the five targets. The formats keep their names, and the budgets of the Date Input still hold.
+- [x] Step 5: calendar with time, wheels, and the extras (clear button and arrow keys) for the Date Time Input.
+- [x] Step 6: `v-model`, Angular forms, `displayFormat` with time, documentation, site page and size budget.
+
+The maintainer raised the budgets to 14 KB for the complete Date Input and 17 KB for the complete Date Time Input.
+
+Found on the way and fixed, also in the Date Input: a refused typed value is checked again when a limit changes.

@@ -19,7 +19,10 @@ beforeAll(async () => {
 describe.each(targets)('the %s package', (target) => {
   test('points to files that exist', () => {
     const { exports } = JSON.parse(read(`${target}/package.json`));
-    for (const file of Object.values<string>(exports['.'])) {
+    const files = Object.values(exports as Record<string, string | Record<string, string>>);
+    for (const file of files.flatMap((entry) =>
+      Object.values(Object(entry) === entry ? entry : [entry]),
+    )) {
       expect(existsSync(`${root}packages/${target}/${file}`), file).toBe(true);
     }
   });
@@ -39,12 +42,13 @@ describe.each(targets)('the %s package', (target) => {
 
   test('has types that an application can use', () => {
     const file = `${root}packages/${target}/check.ts`;
-    const text = `import { DateInput, type DateInputChange, type DateInputProps } from './dist/index';
+    const text = `import { DateInput, DateTimeInput, type DateInputChange, type DateInputProps, type DateTimeInputProps } from './dist/index';
+const moment: DateTimeInputProps = { value: '2026-12-24T17:30:00Z', step: 15 };
 const change: DateInputChange = { value: null, reason: 'incomplete', text: '24' };
 const props: DateInputProps = { value: '2026-12-24', size: 'small' };
 // @ts-expect-error an unknown size
 const wrong: DateInputProps = { size: 'huge' };
-export { DateInput, change, props, wrong };`;
+export { DateInput, DateTimeInput, change, moment, props, wrong };`;
     const options: ts.CompilerOptions = {
       strict: true,
       noEmit: true,

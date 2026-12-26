@@ -9,6 +9,7 @@ const dist = (target) => `${root}packages/${target}/dist/`;
 const declarations = {
   react: `import type { JSX } from 'react';
 export declare function DateInput(props: DateInputProps): JSX.Element;
+export declare function DateTimeInput(props: DateTimeInputProps): JSX.Element;
 `,
   vue: `import type { DefineComponent } from 'vue';
 export declare const DateInput: DefineComponent<
@@ -18,15 +19,26 @@ export declare const DateInput: DefineComponent<
     'onUpdate:modelValue'?: (value: DateInputProps['value']) => void;
   }
 >;
+export declare const DateTimeInput: DefineComponent<
+  DateTimeInputProps & {
+    /** Bound with v-model. */
+    modelValue?: DateTimeInputProps['value'];
+    'onUpdate:modelValue'?: (value: DateTimeInputProps['value']) => void;
+  }
+>;
 `,
   svelte: `import type { Component } from 'svelte';
 export declare const DateInput: Component<DateInputProps>;
+export declare const DateTimeInput: Component<DateTimeInputProps>;
 `,
   webcomponent: `export declare class DateInput extends HTMLElement {}
 export interface DateInput extends DateInputProps {}
+export declare class DateTimeInput extends HTMLElement {}
+export interface DateTimeInput extends DateTimeInputProps {}
 declare global {
   interface HTMLElementTagNameMap {
     'lu-date-input': DateInput;
+    'lu-date-time-input': DateTimeInput;
   }
 }
 `,
@@ -40,13 +52,15 @@ for (const target of Object.keys(entries)) {
 
 for (const [target, declaration] of Object.entries(declarations)) {
   execSync(
-    `npx tsc src/date-input/types.ts src/formats/index.ts src/pickers/index.ts src/addons/index.ts src/core/picker.ts --declaration --emitDeclarationOnly --target es2022 --lib es2022,dom,dom.iterable --module esnext --moduleResolution bundler --rootDir src --outDir "${dist(target)}types"`,
+    `npx tsc src/date-input/types.ts src/date-time-input/types.ts src/formats/index.ts src/pickers/index.ts src/addons/index.ts src/core/picker.ts --declaration --emitDeclarationOnly --target es2022 --lib es2022,dom,dom.iterable --module esnext --moduleResolution bundler --rootDir src --outDir "${dist(target)}types"`,
     { cwd: root },
   );
   writeFileSync(
     dist(target) + 'index.d.ts',
     `import type { DateInputProps } from './types/date-input/types';
+import type { DateTimeInputProps } from './types/date-time-input/types';
 export type * from './types/date-input/types';
+export type * from './types/date-time-input/types';
 export * from './types/formats/index';
 export * from './types/pickers/index';
 export * from './types/addons/index';
@@ -58,7 +72,14 @@ ${declaration}`,
 // Next.js needs the mark to accept components with state.
 writeFileSync(dist('react') + 'index.js', await bundle(entries.react, { banner: "'use client';" }));
 writeFileSync(dist('vue') + 'index.js', await bundle(entries.vue));
-writeFileSync(dist('webcomponent') + 'index.js', await bundle(entries.webcomponent));
+// Each element registers itself when its file runs, so an application can import only one of them.
+for (const { fileName, code } of await bundle(entries.webcomponent, {
+  separate: `output/webcomponent/src`,
+})) {
+  const file = dist('webcomponent') + fileName;
+  mkdirSync(file.replace(/[^\\/]+$/, ''), { recursive: true });
+  writeFileSync(file, code);
+}
 
 // Svelte components are compiled by the application, with its own version of Svelte.
 const source = `${root}output/svelte/src/`;

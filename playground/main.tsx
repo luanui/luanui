@@ -11,7 +11,17 @@ import '../src/styles/wheels.css';
 import './site.css';
 import { categories } from './components';
 import { DateInputPage, dateInputSections } from './date-input';
+import { DateTimeInputPage, dateTimeInputSections } from './date-time-input';
 import { Home } from './home';
+
+const pages = {
+  'date-input': { title: 'Date Input', sections: dateInputSections, Page: DateInputPage },
+  'date-time-input': {
+    title: 'Date Time Input',
+    sections: dateTimeInputSections,
+    Page: DateTimeInputPage,
+  },
+};
 
 const themes = ['system', 'light', 'dark'];
 // Each accent has a light and a dark shade, so the text on it stays readable.
@@ -58,19 +68,19 @@ function Site() {
   const [menu, setMenu] = useState(false);
   const hash = useSyncExternalStore(onHash, () => location.hash);
   const [, first = '', second = ''] = hash.split('/');
-  const isDateInput = first === 'date-input';
-  const page = isDateInput ? first : '';
-  const section = isDateInput ? second : first;
-  const sections = isDateInput ? dateInputSections : homeSections;
+  const current = pages[first as keyof typeof pages];
+  const page = current ? first : '';
+  const section = current ? second : first;
+  const sections = current ? current.sections : homeSections;
   const reading = useReading(sections, page);
 
   useEffect(() => {
-    document.title = page ? 'Date Input · LuanUI' : 'LuanUI';
+    document.title = current ? `${current.title} — LuanUI` : 'LuanUI';
     setMenu(false);
     const target = section && document.getElementById(section);
     if (target) target.scrollIntoView();
     else scrollTo(0, 0);
-  }, [page, section]);
+  }, [current, section]);
 
   const nextTheme = () => {
     const next = themes[(themes.indexOf(theme) + 1) % themes.length];
@@ -141,7 +151,7 @@ function Site() {
           ))}
         </nav>
         <main>
-          {page ? <DateInputPage /> : <Home />}
+          {current ? <current.Page key={page} /> : <Home />}
           <footer>LuanUI is open source under the MIT license.</footer>
         </main>
         <nav className="toc" aria-label="On this page">

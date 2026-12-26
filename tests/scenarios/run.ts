@@ -2,7 +2,7 @@ import { afterEach, describe, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import type { DateInputChange } from '../../src/date-input/types';
 import { start as angular } from '../hosts/angular';
-import type { App, Options, Start } from '../hosts/host';
+import type { App, Component, Options, Start } from '../hosts/host';
 import { start as react } from '../hosts/react';
 import { start as svelte } from '../hosts/svelte';
 import { start as vue } from '../hosts/vue';
@@ -39,7 +39,11 @@ async function settle() {
 }
 
 /** Runs the same scenarios in every target. */
-export function inEveryTarget(name: string, scenarios: (open: Open) => void): void {
+export function inEveryTarget(
+  name: string,
+  scenarios: (open: Open) => void,
+  component: Component = 'DateInput',
+): void {
   describe.each(Object.entries(targets))(`${name} in %s`, (_target, start) => {
     let app: App | undefined;
 
@@ -57,11 +61,15 @@ export function inEveryTarget(name: string, scenarios: (open: Open) => void): vo
       form.append(container);
       document.body.append(form);
       const changes: DateInputChange[] = [];
-      const current = await start(container, {
-        format: 'dd/MM/yyyy',
-        onValueChange: (change) => void changes.push(change),
-        ...options,
-      });
+      const current = await start(
+        container,
+        {
+          ...(component === 'DateInput' && { format: 'dd/MM/yyyy' }),
+          onValueChange: (change) => void changes.push(change),
+          ...options,
+        },
+        component,
+      );
       app = current;
       await settle();
       const field = form.querySelector<HTMLInputElement>('.lu-date-input__field')!;
