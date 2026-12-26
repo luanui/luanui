@@ -91,9 +91,9 @@ when their sprint is planned.
 - [x] T034 [US1] Make every scenario pass in Svelte, fixing the source in src/date-input/date-input.lite.tsx
 - [x] T035 [US1] Make every scenario pass in Angular, fixing the source in src/date-input/date-input.lite.tsx
 - [x] T036 [US1] Make every scenario pass in Web Components, fixing the source in src/date-input/date-input.lite.tsx or build/web-component-plugin.cjs
-- [ ] T037 [P] [US1] Write tests in packages/vue/tests/model.test.ts, then implement `v-model` in packages/vue/src/model.ts (research R9)
-- [ ] T038 [P] [US1] Write tests in packages/angular/tests/forms.test.ts for `ngModel` and reactive forms, then implement the adapter in packages/angular/src/forms.ts (research R9)
-- [ ] T039 [US1] Run the scenarios with the device set to the six zones of FR-067 in vitest.config.ts, confirming that the day never changes
+- [x] T037 [P] [US1] Write tests in packages/vue/tests/model.test.ts, then implement `v-model` in packages/vue/src/model.ts (research R9)
+- [x] T038 [P] [US1] Write tests in packages/angular/tests/forms.test.ts for `ngModel` and reactive forms, then implement the adapter in packages/angular/src/forms.ts (research R9)
+- [x] T039 [US1] Run the scenarios with the device set to the six zones of FR-067 in vitest.config.ts, confirming that the day never changes
 
 **Checkpoint**: User Story 1 passes in the five targets and three browsers
 
@@ -105,12 +105,12 @@ when their sprint is planned.
 
 **Independent Test**: Apply another brand, customize a single input, and use another without the default appearance
 
-- [ ] T040 [P] [US4] Write scenarios in tests/scenarios/theme.ts for changing the theme in one place, one area and one instance, regular application styles taking precedence, and use without date-input.css
-- [ ] T041 [P] [US4] Create the light and dark theme in src/styles/theme.css, with the logo blue as the primary color and contrast that meets WCAG 2.2 AA
-- [ ] T042 [US4] Create src/styles/date-input.css with the parts, states and settings of contracts/date-input.md, the three sizes, visible focus and reduced motion
-- [ ] T043 [US4] Add sizes and state attributes to src/date-input/date-input.lite.tsx, until T040 passes in the five targets
-- [ ] T044 [US4] Deliver theme.css and date-input.css with each package in build/package.mjs, and include them in build/size.mjs
-- [ ] T045 [US4] Add appearance checks for each state, size and theme in tests/scenarios/appearance.ts
+- [x] T040 [P] [US4] Write scenarios in tests/scenarios/theme.test.ts for changing the theme in one place, one area and one instance, regular application styles taking precedence, and use without date-input.css
+- [x] T041 [P] [US4] Create the light and dark theme in src/styles/theme.css, with the logo blue as the primary color and contrast that meets WCAG 2.2 AA
+- [x] T042 [US4] Create src/styles/date-input.css with the parts, states and settings of contracts/date-input.md, the three sizes, visible focus and reduced motion
+- [x] T043 [US4] Add sizes and state attributes to src/date-input/date-input.lite.tsx, until T040 passes in the five targets
+- [x] T044 [US4] Deliver theme.css and date-input.css with each package in build/package.mjs, and include them in build/size.mjs
+- [x] T045 [US4] Add appearance checks for each state, size and theme in tests/scenarios/appearance.test.ts
 - [x] T054 [US4] Write scenarios in tests/scenarios/theme.test.ts for FR-076, then add `rootClass`, `rootStyle`, `fieldClass` and `fieldStyle` to src/date-input/date-input.lite.tsx and src/date-input/types.ts
 
 **Checkpoint**: The styled and unstyled versions behave the same
@@ -122,8 +122,8 @@ when their sprint is planned.
 **Purpose**: Ready for review by the maintainer
 
 - [x] T046 [P] Create the React playground in playground/, and add the `playground` command to package.json
-- [ ] T047 [P] Write the Date Input guide in docs/date-input.md, with options, events, styles, keyboard use, why not the native input, and one example per framework
-- [ ] T048 [P] Start CHANGELOG.md with the sprint 1 changes
+- [x] T047 [P] Write the Date Input guide in docs/date-input.md, with options, events, styles, keyboard use, why not the native input, and one example per framework
+- [x] T048 [P] Start CHANGELOG.md with the sprint 1 changes
 - [ ] T049 Test typing on a real Android phone with its default keyboard, and record the result in specs/001-date-time-inputs/reviews.md
 - [ ] T050 Review Date Input with a screen reader, and record the result in specs/001-date-time-inputs/reviews.md
 - [ ] T051 Check the previous major version of each framework, and record the supported versions in the package.json of each package in packages/
@@ -187,9 +187,9 @@ T021 Tests of reading in tests/core/reading.test.ts
 The maintainer asked to finish Date Input before any other component. These tasks bring forward its part of sprints 2,
 3 and 5, and take priority over the order above.
 
-- [ ] T055 [US2] Value and output formats with zones in src/core/zone.ts and src/core/codecs.ts, with `valueFormat`, `outputFormat`, custom functions and `onError` (FR-018, FR-020 to FR-031)
-- [ ] T056 [US2] Display format shown while the input is not focused, with regional styles and names (FR-016, FR-017, FR-019)
-- [ ] T057 [US4] Theme, sizes and dark mode (T041, T042, T044, T045)
-- [ ] T058 [US3] Calendar, picker modes, unavailable weekdays and replacement (FR-003, FR-010, FR-015, FR-035 to FR-039, FR-047, FR-048)
-- [ ] T059 [US6] Wheels on phones (FR-040 to FR-044)
-- [ ] T060 Framework adapters and documentation (T037, T038, T047, T048)
+- [x] T055 [US2] Value and output formats with zones in src/core/zone.ts and src/core/codecs.ts, with `valueFormat`, `outputFormat`, custom functions and `onError` (FR-018, FR-020 to FR-031)
+- [x] T056 [US2] Display format shown while the input is not focused, with regional styles and names (FR-016, FR-017, FR-019)
+- [x] T057 [US4] Theme, sizes and dark mode (T041, T042, T044, T045)
+- [x] T058 [US3] Calendar, picker modes, unavailable weekdays and replacement (FR-003, FR-010, FR-015, FR-035 to FR-039, FR-047, FR-048)
+- [x] T059 [US6] Wheels on phones (FR-040 to FR-044)
+- [x] T060 Framework adapters and documentation (T037, T038, T047, T048)

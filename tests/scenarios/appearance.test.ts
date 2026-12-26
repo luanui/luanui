@@ -58,4 +58,20 @@ inEveryTarget('appearance', (open) => {
     const sheet = screen.root.querySelector('dialog')!.getBoundingClientRect();
     expect(Math.round(sheet.bottom)).toBe(innerHeight);
   });
+
+  test('the theme changes in one place or one area, and application styles win', async () => {
+    const screen = await open();
+    const rules = document.head.appendChild(document.createElement('style'));
+    const color = () => getComputedStyle(screen.field).backgroundColor;
+    screen.field.style.transition = 'none';
+
+    rules.textContent = ':root { --lu-color-surface: rgb(1, 2, 3) }';
+    expect(color()).toBe('rgb(1, 2, 3)');
+    rules.textContent += 'form { --lu-color-surface: rgb(4, 5, 6) }';
+    expect(color()).toBe('rgb(4, 5, 6)');
+    // A plain class is enough, because the library keeps its own rules in a layer.
+    rules.textContent += '.lu-date-input__field { background-color: rgb(7, 8, 9) }';
+    expect(color()).toBe('rgb(7, 8, 9)');
+    rules.remove();
+  });
 });

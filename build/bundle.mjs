@@ -8,9 +8,9 @@ export const root = fileURLToPath(new URL('../', import.meta.url));
 /** Entry of the code generated for each target. Angular goes through its own compiler first. */
 export const entries = {
   react: 'output/react/src/index.ts',
-  vue: 'output/vue/src/index.ts',
+  vue: 'packages/vue/src/index.ts',
   svelte: 'output/svelte/src/index.ts',
-  angular: 'output/angular-compiled/index.js',
+  angular: 'output/angular-compiled/packages/angular/src/index.js',
   webcomponent: 'output/webcomponent/src/index.ts',
 };
 

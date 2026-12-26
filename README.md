@@ -48,7 +48,7 @@ The toolset grows as real projects need it, starting with one of the hardest par
 
 | Component | For | Status |
 |---|---|---|
-| **Date Input** | A calendar date, such as a date of birth | 📝 Specified |
+| **[Date Input](docs/date-input.md)** | A calendar date, such as a date of birth | ✅ Built, not on npm yet |
 | **Date Time Input** | A date with a time, such as an appointment | 📝 Specified |
 | **Time Input** | A time of day, typed | 📝 Specified |
 | **Time Select** | A time of day, chosen from a dropdown | 📝 Specified |
@@ -60,7 +60,7 @@ What the date inputs are designed to do:
 - **Type or pick.** Keep the calendar, replace it with your own or turn it off.
 - **Any format out.** ISO text, JavaScript `Date`, timestamp, ASP.NET types or your own function.
 - **Time zones made explicit.** Choose separately how values come in, are shown and go out, such as UTC in, local on screen, UTC out.
-- **Made for phones.** Touch wheels by default, or the calendar if you prefer.
+- **Made for phones.** Touch wheels when you want them, or the calendar.
 
 See the [full specification](specs/001-date-time-inputs/spec.md) for the details.
 

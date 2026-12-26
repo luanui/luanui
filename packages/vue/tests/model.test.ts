@@ -1,0 +1,72 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { createApp, h, nextTick, ref } from 'vue';
+import { DateInput } from '../src/index';
+
+let unmount = () => {};
+
+afterEach(() => {
+  unmount();
+  document.body.replaceChildren();
+});
+
+function open(options: () => Record<string, unknown>) {
+  const container = document.body.appendChild(document.createElement('div'));
+  const app = createApp({ render: () => h(DateInput, { format: 'dd/MM/yyyy', ...options() }) });
+  app.mount(container);
+  unmount = () => app.unmount();
+  return container.querySelector<HTMLInputElement>('.lu-date-input__field')!;
+}
+
+async function type(field: HTMLInputElement, keys: string) {
+  field.focus();
+  await userEvent.keyboard(keys);
+  await nextTick();
+}
+
+test('v-model shows the value and follows the user', async () => {
+  const value = ref<string | null>('2026-12-24');
+  const onValueChange = vi.fn();
+  const field = open(() => ({
+    modelValue: value.value,
+    'onUpdate:modelValue': (next: string | null) => (value.value = next),
+    onValueChange,
+  }));
+  expect(field.value).toBe('24/12/2026');
+  field.select();
+  await type(field, '01022027');
+  expect(value.value).toBe('2027-02-01');
+  expect(onValueChange).toHaveBeenLastCalledWith(expect.objectContaining({ value: '2027-02-01' }));
+});
+
+test('v-model shows a new value of the application', async () => {
+  const value = ref<string | null>(null);
+  const field = open(() => ({
+    modelValue: value.value,
+    'onUpdate:modelValue': (next: string | null) => (value.value = next),
+  }));
+  value.value = '2026-03-05';
+  await nextTick();
+  expect(field.value).toBe('05/03/2026');
+});
+
+test('an unfinished date is no value, and stays on screen', async () => {
+  const value = ref<string | null>('2026-12-24');
+  const field = open(() => ({
+    modelValue: value.value,
+    'onUpdate:modelValue': (next: string | null) => (value.value = next),
+  }));
+  field.select();
+  await type(field, '24');
+  expect(value.value).toBeNull();
+  expect(field.value).toBe('24');
+});
+
+test('works with the plain value option too', async () => {
+  const onValueChange = vi.fn();
+  const field = open(() => ({ value: '2026-12-24', onValueChange }));
+  expect(field.value).toBe('24/12/2026');
+  field.select();
+  await type(field, '1');
+  expect(onValueChange).toHaveBeenCalledTimes(1);
+});

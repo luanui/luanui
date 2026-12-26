@@ -9,12 +9,14 @@
     "useDefineForClassFields": false,
     "skipLibCheck": true,
     "declaration": true,
-    "rootDir": "../../output/angular/src",
+    "rootDir": "../..",
+    "sourceMap": true,
+    "inlineSources": true,
     "outDir": "../../output/angular-compiled"
   },
   "angularCompilerOptions": {
     "compilationMode": "full",
     "strictTemplates": true
   },
-  "files": ["../../output/angular/src/index.ts"]
+  "files": ["src/index.ts"]
 }

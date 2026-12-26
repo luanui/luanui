@@ -416,8 +416,8 @@ with the wheels.
 
 #### Mobile wheels
 
-- **FR-040**: On phones, pickers MUST use wheels by default, including in Time Input, and Time Select MUST show its
-  times in a single wheel. Developers MUST be able to turn wheels off, or use them on every device.
+- **FR-040**: Wheels MUST be optional. Developers MUST be able to use them on phones only, on every device or not at
+  all. Time Select MUST show its times in a single wheel.
 - **FR-041**: The wheels MUST look and behave the same on iPhone and Android, with movement that follows the finger.
 - **FR-042**: The wheels MUST show the parts required by the component, in the order of the configured region.
 - **FR-043**: The value MUST only be delivered after the user confirms. Closing without confirming MUST keep the
@@ -454,7 +454,8 @@ with the wheels.
 - **FR-055**: Touch targets MUST measure at least 44 by 44 pixels in the wheels and in the calendar on phones, and at
   least 24 by 24 pixels elsewhere.
 - **FR-056**: Animations MUST be removed or reduced when the user prefers reduced motion.
-- **FR-057**: Built-in texts MUST be in English, and each MUST be replaceable by the developer.
+- **FR-057**: Built-in texts MUST exist in English, Portuguese and Spanish, follow the language of the browser, fall
+  back to English, and each MUST be replaceable by the developer.
 - **FR-058**: Components MUST NOT send, store or log values, and MUST work without an internet connection.
 
 #### Original and dependency-free code
@@ -475,7 +476,7 @@ with the wheels.
 
   | What the application uses | Budget |
   |---------------------------|--------|
-  | Date Input with typing only | 7 KB |
+  | Date Input with typing only | 9 KB |
   | Time Input, complete | 8 KB |
   | Time Select, complete | 8 KB |
   | Date Input, complete | 12 KB |

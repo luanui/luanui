@@ -19,14 +19,15 @@ export function BirthDate() {
   );
 }`,
   Vue: `<script setup>
+import { ref } from 'vue';
 import { DateInput, calendar } from '@luanui/vue';
 
+const date = ref(null);
 const picker = calendar();
-const save = ({ value }) => console.log(value);
 </script>
 
 <template>
-  <DateInput :picker="picker" @change="save" />
+  <DateInput v-model="date" :picker="picker" />
 </template>`,
   Svelte: `<script>
   import { DateInput, calendar } from '@luanui/svelte';
@@ -37,18 +38,17 @@ const save = ({ value }) => console.log(value);
 
 <DateInput {picker} onChange={save} />`,
   Angular: `import { Component } from '@angular/core';
-import { DateInput, calendar } from '@luanui/angular';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { DateInput, DateInputForms, calendar } from '@luanui/angular';
 
 @Component({
   selector: 'app-birth-date',
-  imports: [DateInput],
-  template: '<lu-date-input [picker]="picker" (onChange)="save($event)" />',
+  imports: [DateInput, DateInputForms, ReactiveFormsModule],
+  template: '<lu-date-input [formControl]="date" [picker]="picker" />',
 })
 export class BirthDate {
+  date = new FormControl<string | null>(null);
   picker = calendar();
-  save({ value }: { value: unknown }) {
-    console.log(value);
-  }
 }`,
   'Web Components': `<lu-date-input></lu-date-input>
 

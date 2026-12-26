@@ -1,4 +1,4 @@
-# Public Contract: Date Input, Sprint 1
+# Public Contract: Date Input
 
 **Plan**: [../plan.md](../plan.md) | **Data model**: [../data-model.md](../data-model.md)
 
@@ -8,7 +8,16 @@ Names here become public API. Before 1.0.0 they may still change, and each chang
 
 | Option | Type | Default | Meaning |
 |--------|------|---------|---------|
-| `value` | `string \| null` | `null` | Calendar date as `yyyy-MM-dd` |
+| `value` | Set by `valueFormat` | `null` | Calendar date, as `yyyy-MM-dd` by default |
+| `valueFormat`, `outputFormat` | Codec | ISO text | How the date is read and delivered |
+| `valueZone`, `outputZone` | `string` | `'UTC'` | `'UTC'`, `'local'` or a named zone, for formats with a time |
+| `displayFormat` | `(date, locale) => string` | None | How the date reads while not focused |
+| `locale` | `string` | Of the browser | Region and language |
+| `unavailableWeekdays` | `number[]` | None | Refused days of the week, `0` being Sunday |
+| `picker` | `Picker` | None | Calendar, wheels or a replacement |
+| `addons` | `Picker[]` | None | Extras, such as the clear button |
+| `autoFocus` | `boolean` | `false` | Takes the focus when it appears |
+| `fieldRef` | `(field \| null) => void` | None | Receives the visible input |
 | `format` | `string` | Format of the device's region | How the date is typed and shown |
 | `placeholder` | `string` | The format | Example shown while empty |
 | `min` | `string` | None | First allowed date |
@@ -23,7 +32,7 @@ Names here become public API. Before 1.0.0 they may still change, and each chang
 | `name` | `string` | None | Name used in form submission |
 | `inputId` | `string` | None | Identifier used by a label |
 | `describedBy` | `string` | None | Identifier of help or error text |
-| `messages` | `Partial<Record<Reason, string>>` | English texts | Validation messages |
+| `messages` | `Partial<Record<Reason, string>>` | Of the language | Validation messages |
 | `rootClass` | `string` | None | CSS classes added to the component |
 | `rootStyle` | `string \| object` | None | CSS declarations of the component, such as `{ width: '100%' }` |
 | `fieldClass` | `string` | None | CSS classes added to the visible input |
@@ -39,7 +48,7 @@ Names here become public API. Before 1.0.0 they may still change, and each chang
 | `onError` | The error | A function of the application failed |
 | `onFocus`, `onBlur` | The browser event, also in React | Focus enters or leaves |. Using the picker is not leaving
 
-`Reason` is `'incomplete' | 'impossible' | 'before-min' | 'after-max' | 'unavailable' | 'unreadable'`.
+`Reason` is `'incomplete' | 'impossible' | 'before-min' | 'after-max' | 'unavailable' | 'unreadable' | 'failed'`.
 
 ## Names in Each Framework
 
@@ -48,7 +57,7 @@ Names here become public API. Before 1.0.0 they may still change, and each chang
 | React | `<DateInput>` | `onValueChange={...}` |
 | Vue | `<DateInput>` | `@value-change` or `v-model` |
 | Svelte | `<DateInput>` | `onValueChange={...}` |
-| Angular | `<lu-date-input>` | `(onValueChange)`, `ngModel` or reactive forms |
+| Angular | `<lu-date-input>` | `(onValueChange)`, or `ngModel` and reactive forms with `DateInputForms` |
 | Web Components | `<lu-date-input>` | `element.onValueChange = ...` |
 
 Text options may be set as HTML attributes in Web Components. Functions and `messages` are set as properties.
@@ -78,6 +87,9 @@ Import the theme once and the styles of each component used:
 ```text
 @luanui/<framework>/theme.css
 @luanui/<framework>/date-input.css
+@luanui/<framework>/picker.css      with a picker
+@luanui/<framework>/calendar.css    with the calendar
+@luanui/<framework>/wheels.css      with the wheels
 ```
 
 Leaving out `date-input.css` gives the component without its default appearance.
@@ -111,4 +123,5 @@ All styles are in `@layer luanui`, so regular application styles take precedence
 
 - The text typed by the user is never replaced because it is invalid.
 - `value` is `null` whenever `reason` is present.
-- No option turns a calendar date into a moment, so the day does not depend on the time zone.
+- A calendar date in `yyyy-MM-dd` is never converted, so the day does not depend on the time zone. Formats with a
+  time use the zones given in `valueZone` and `outputZone`.

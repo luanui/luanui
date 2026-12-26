@@ -1,7 +1,9 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "outDir": "../../output/angular-package"
+    "outDir": "../../output/angular-package",
+    "sourceMap": false,
+    "inlineSources": false
   },
   "angularCompilerOptions": {
     "compilationMode": "partial",

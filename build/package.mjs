@@ -11,7 +11,13 @@ const declarations = {
 export declare function DateInput(props: DateInputProps): JSX.Element;
 `,
   vue: `import type { DefineComponent } from 'vue';
-export declare const DateInput: DefineComponent<DateInputProps>;
+export declare const DateInput: DefineComponent<
+  DateInputProps & {
+    /** Bound with v-model. */
+    modelValue?: DateInputProps['value'];
+    'onUpdate:modelValue'?: (value: DateInputProps['value']) => void;
+  }
+>;
 `,
   svelte: `import type { Component } from 'svelte';
 export declare const DateInput: Component<DateInputProps>;
@@ -68,9 +74,15 @@ for (const file of readdirSync(source, { recursive: true }).map(String)) {
 
 // Angular packages are finished by the Angular version of the application.
 execSync('npm exec -w @luanui/angular -- ngc -p tsconfig.package.json', { cwd: root });
-writeFileSync(dist('angular') + 'index.js', await bundle('output/angular-package/index.js'));
+writeFileSync(
+  dist('angular') + 'index.js',
+  await bundle('output/angular-package/packages/angular/src/index.js'),
+);
 cpSync(`${root}output/angular-package`, dist('angular') + 'types', {
   recursive: true,
   filter: (file) => !file.endsWith('.js'),
 });
-writeFileSync(dist('angular') + 'index.d.ts', "export * from './types/index';\n");
+writeFileSync(
+  dist('angular') + 'index.d.ts',
+  "export * from './types/packages/angular/src/index';\n",
+);

@@ -34,4 +34,11 @@ inEveryTarget('style options', (open) => {
     expect(screen.field.style.color).toBe('');
     expect(screen.field.value).toBe('24');
   });
+
+  test('the input works without any stylesheet of the library', async () => {
+    const screen = await open({ size: 'large' });
+    expect(getComputedStyle(screen.root).display).not.toBe('inline-flex');
+    await screen.press('24122026');
+    expect(screen.last()?.value).toBe('2026-12-24');
+  });
 });

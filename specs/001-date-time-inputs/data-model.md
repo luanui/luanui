@@ -1,4 +1,4 @@
-# Data Model: Date Input, Sprint 1
+# Data Model: Date Input
 
 **Plan**: [plan.md](./plan.md)
 
@@ -58,6 +58,7 @@ Reasons are checked in this order, and the first one applies:
 | `after-max` | Later than the maximum |
 | `unavailable` | Refused by the application's function |
 | `unreadable` | The value received from the application is not a calendar date |
+| `failed` | A function of the application failed while the date was being delivered |
 
 `value` and `reason` are never both present. Both are absent when the input is empty. A required empty input is
 reported through the browser's own required validation.

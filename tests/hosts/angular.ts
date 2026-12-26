@@ -2,7 +2,7 @@
 import '@angular/compiler';
 import { createComponent, type OutputEmitterRef } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
-import { DateInput } from '../../output/angular-compiled/index.js';
+import { DateInput } from '../../output/angular-compiled/packages/angular/src/index.js';
 import { keepValue, type Options, type Start } from './host';
 
 export const start: Start = async (container, initial) => {
