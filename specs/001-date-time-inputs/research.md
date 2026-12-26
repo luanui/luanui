@@ -18,7 +18,7 @@ the application.
 | Web Components | n/a | 2.2 KB | Field disabled and empty | Passed |
 
 Sizes are minified and gzipped, exclude the framework and have no styles. The date logic alone is 0.8 KB. The
-sprint 1 component does more than the prototype, so these numbers show room within the 5 KB budget, not the
+sprint 1 component does more than the prototype, so these numbers show room within the 5 KB budget of that time (raised to 7 KB, see the spec), not the
 final size.
 
 **Not tested yet**: Firefox, Safari, phones, screen readers, server rendering, previous major versions of the

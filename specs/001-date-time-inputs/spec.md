@@ -475,7 +475,7 @@ with the wheels.
 
   | What the application uses | Budget |
   |---------------------------|--------|
-  | Date Input with typing only | 5 KB |
+  | Date Input with typing only | 7 KB |
   | Time Input, complete | 8 KB |
   | Time Select, complete | 8 KB |
   | Date Input, complete | 12 KB |

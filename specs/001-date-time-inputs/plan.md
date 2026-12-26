@@ -30,7 +30,7 @@ of Windows and Android
 
 **Performance Goals**: Visible response to typing within 100 milliseconds on a mid-range phone
 
-**Constraints**: At most 5 KB for Date Input with typing only, including styles. Works offline
+**Constraints**: At most 7 KB for Date Input with typing only, including styles. Works offline
 
 **Scale/Scope**: One component and five targets in sprint 1, five components at the end of the feature
 
