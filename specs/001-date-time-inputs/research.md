@@ -136,3 +136,18 @@ frameworks, and form integration.
 - **Rationale**: A Date is a moment, and turning a birth date into a moment is what makes it move to another day.
 - **Later**: Sprint 2 needs time zone rules. Its plan must compare the browser's `Intl` with `Temporal`, according to
   the browser support at that time.
+
+## R11. Optional parts are values that the application imports
+
+- **Decision**: Formats and pickers are objects or functions passed to an option, such as
+  `outputFormat={aspNetDateTime}` and `picker={calendar}`. A custom one has the same shape.
+- **Rationale**: An application only receives the code it imports, which keeps typing-only use within its budget, and
+  no framework needs a different way to pass custom content.
+- **Consequence**: There is no picker until one is chosen.
+
+## R12. Pickers are written in plain TypeScript
+
+- **Decision**: The calendar and the wheels create their elements themselves, in `src/pickers/`, inside a native
+  dialog. The `.lite.tsx` component only opens them.
+- **Rationale**: The Web Components generator recreates repeated elements on every update, which loses focus (R3), and
+  one implementation behaves the same in the five targets.

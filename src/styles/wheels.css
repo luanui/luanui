@@ -1,0 +1,61 @@
+@layer luanui {
+  .lu-wheels {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: 32rem;
+    margin: 0 auto;
+    border-radius: var(--lu-radius, 0.5rem) var(--lu-radius, 0.5rem) 0 0;
+  }
+  .lu-wheels::backdrop {
+    background: rgb(0 0 0 / 40%);
+  }
+  .lu-wheels__header {
+    display: flex;
+    justify-content: space-between;
+  }
+  .lu-wheels__header button {
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    color: var(--lu-color-primary, #3b3bd8);
+  }
+  .lu-wheels__header button:disabled {
+    opacity: 0.4;
+  }
+  .lu-wheels__columns {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .lu-wheels__wheel {
+    flex: 1;
+    height: 220px;
+    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+    text-align: center;
+    text-transform: capitalize;
+    mask-image: linear-gradient(transparent, #000 35% 65%, transparent);
+  }
+  /* Room to bring the first and the last value to the middle. */
+  .lu-wheels__wheel::before,
+  .lu-wheels__wheel::after {
+    content: '';
+    display: block;
+    height: 88px;
+  }
+  .lu-wheels__item {
+    height: 44px;
+    line-height: 44px;
+    scroll-snap-align: center;
+    cursor: pointer;
+  }
+  .lu-wheels__item[aria-selected='true'] {
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .lu-wheels__item[aria-disabled='true'] {
+    opacity: 0.35;
+  }
+}

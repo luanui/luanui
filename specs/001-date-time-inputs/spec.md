@@ -511,6 +511,12 @@ with the wheels.
   a dropdown, with the same behavior as Time Input and Time Select. When the available times depend on the date, the
   list MUST follow the chosen date.
 
+#### Style options
+
+- **FR-076**: Every component MUST have options that receive the developer's CSS classes and CSS declarations for each of
+  its visible parts, so one instance can be styled where it is used. They MUST be added to the library's own classes,
+  never replace them, and MUST work the same way in every supported framework.
+
 #### Third-party tools
 
 - **FR-075**: The project MUST use as few third-party packages as possible, including development tools. A package MAY be

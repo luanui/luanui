@@ -24,13 +24,20 @@ Names here become public API. Before 1.0.0 they may still change, and each chang
 | `inputId` | `string` | None | Identifier used by a label |
 | `describedBy` | `string` | None | Identifier of help or error text |
 | `messages` | `Partial<Record<Reason, string>>` | English texts | Validation messages |
+| `rootClass` | `string` | None | CSS classes added to the component |
+| `rootStyle` | `string \| object` | None | CSS declarations of the component, such as `{ width: '100%' }` |
+| `fieldClass` | `string` | None | CSS classes added to the visible input |
+| `fieldStyle` | `string \| object` | None | CSS declarations of the visible input |
 
 ## Events
 
 | Event | Content | When |
 |-------|---------|------|
 | `onValueChange` | `{ value: string \| null, reason: Reason \| null, text: string }` | The user changed the text |
-| `onFocus`, `onBlur` | The browser event, also in React | Focus enters or leaves |
+| `onChange` | Same content as `onValueChange` | The user finished: left the input, pressed Enter or chose in a picker |
+| `onOpen`, `onClose` | Nothing | The picker opened or closed |
+| `onError` | The error | A function of the application failed |
+| `onFocus`, `onBlur` | The browser event, also in React | Focus enters or leaves |. Using the picker is not leaving
 
 `Reason` is `'incomplete' | 'impossible' | 'before-min' | 'after-max' | 'unavailable' | 'unreadable'`.
 

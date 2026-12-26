@@ -2,7 +2,13 @@ import { isCalendarDate, parseDate, writeDate } from './calendar-date';
 import { type Field, type ResolveYear, splitText } from './format';
 
 export type Reason =
-  'incomplete' | 'impossible' | 'before-min' | 'after-max' | 'unavailable' | 'unreadable';
+  | 'incomplete'
+  | 'impossible'
+  | 'before-min'
+  | 'after-max'
+  | 'unavailable'
+  | 'unreadable'
+  | 'failed';
 
 /** `value` and `reason` are never both present. Both are `null` when the input is empty. */
 export interface Reading {
@@ -14,15 +20,21 @@ export interface Rules {
   min?: string;
   max?: string;
   isUnavailable?: (date: string) => boolean;
+  /** 0 is Sunday. */
+  unavailableWeekdays?: number[];
   resolveYear?: ResolveYear;
 }
 
 const refuse = (reason: Reason): Reading => ({ value: null, reason });
 
-function applyRules(value: string, rules: Rules): Reading {
+export function applyRules(value: string, rules: Rules): Reading {
   if (rules.min && value < rules.min) return refuse('before-min');
   if (rules.max && value > rules.max) return refuse('after-max');
-  if (rules.isUnavailable && rules.isUnavailable(value)) return refuse('unavailable');
+  const { isUnavailable, unavailableWeekdays } = rules;
+  if (unavailableWeekdays && unavailableWeekdays.includes(new Date(value).getUTCDay())) {
+    return refuse('unavailable');
+  }
+  if (isUnavailable && isUnavailable(value)) return refuse('unavailable');
   return { value, reason: null };
 }
 

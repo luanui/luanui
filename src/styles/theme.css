@@ -1,0 +1,23 @@
+/* Settings shared by every component. Change them on :root, on an area or on one component. */
+@layer luanui {
+  :root {
+    color-scheme: light dark;
+    --lu-color-primary: light-dark(#3b3bd8, #a5a5ff);
+    --lu-color-on-primary: light-dark(#fff, #14143a);
+    --lu-color-text: light-dark(#1b1b2b, #ececf6);
+    --lu-color-surface: light-dark(#fff, #1c1c2a);
+    --lu-color-border: light-dark(#73738c, #8a8aa6);
+    --lu-color-danger: light-dark(#b3261e, #ff9e97);
+    --lu-font: system-ui, sans-serif;
+    --lu-radius: 0.5rem;
+    --lu-space: 0.5rem;
+  }
+
+  /* An application with its own switch sets one of these on any element. */
+  [data-lu-theme='light'] {
+    color-scheme: light;
+  }
+  [data-lu-theme='dark'] {
+    color-scheme: dark;
+  }
+}

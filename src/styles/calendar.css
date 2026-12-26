@@ -1,0 +1,90 @@
+@layer luanui {
+  .lu-calendar__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+  }
+  .lu-calendar__previous,
+  .lu-calendar__next {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    font-size: 1.5rem;
+  }
+  .lu-calendar__month {
+    text-transform: capitalize;
+  }
+  .lu-calendar__months {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+  .lu-calendar__grid {
+    border-collapse: collapse;
+    text-align: center;
+  }
+  .lu-calendar__grid caption {
+    padding: 0.5rem;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+  .lu-calendar__grid th {
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-transform: capitalize;
+  }
+  .lu-calendar__grid td {
+    padding: 1px;
+  }
+  .lu-calendar__day {
+    width: var(--lu-calendar-day-size, 2.25rem);
+    min-height: var(--lu-calendar-day-size, 2.25rem);
+  }
+  .lu-calendar__day:hover {
+    border-color: var(--lu-color-primary, #3b3bd8) !important;
+  }
+  .lu-calendar__day[aria-current='date'] {
+    font-weight: 700;
+    text-decoration: underline;
+  }
+  [aria-selected='true'] > .lu-calendar__day {
+    background: var(--lu-color-primary, #3b3bd8);
+    color: var(--lu-color-on-primary, #fff);
+  }
+  .lu-calendar__day[aria-disabled='true'] {
+    opacity: 0.4;
+    text-decoration: line-through;
+    cursor: not-allowed;
+  }
+  .lu-calendar__extra {
+    display: block;
+    font-size: 0.625rem;
+  }
+  .lu-calendar__footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.25rem;
+  }
+  .lu-calendar__shortcut {
+    padding: 0.25rem 0.5rem;
+    color: var(--lu-color-primary, #3b3bd8) !important;
+  }
+  .lu-calendar__shortcut:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .lu-calendar__today {
+    padding: 0.25rem 1rem;
+    color: var(--lu-color-primary, #3b3bd8) !important;
+  }
+
+  @media (pointer: coarse) {
+    .lu-calendar__day,
+    .lu-calendar__previous,
+    .lu-calendar__next {
+      width: 2.75rem;
+      min-height: 2.75rem;
+    }
+  }
+}

@@ -15,11 +15,12 @@ export const entries = {
 };
 
 /** Joins the generated files of a target into one, leaving the framework out. */
-export async function bundle(entry, { minify = false, banner = '' } = {}) {
+export async function bundle(entry, { minify = false, banner = '', define = {} } = {}) {
   const [result] = [
     await build({
       root,
       configFile: false,
+      define,
       logLevel: 'error',
       plugins: [vue(), svelte({ configFile: false, onwarn: () => {} })],
       build: {

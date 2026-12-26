@@ -15,7 +15,16 @@ export const start: Start = async (container, initial) => {
   });
   const outputs = component.instance as unknown as Record<string, OutputEmitterRef<unknown>>;
   let listeners: Record<string, unknown> = {};
-  for (const name of ['onValueChange', 'onFocus', 'onBlur']) {
+  for (const name of [
+    'onValueChange',
+    'onChange',
+    'onFocus',
+    'onBlur',
+    'onError',
+    'onOpen',
+    'onClose',
+    'fieldRef',
+  ]) {
     outputs[name].subscribe((event) => (listeners[name] as (event: unknown) => void)?.(event));
   }
   const set = (next: Options) => {

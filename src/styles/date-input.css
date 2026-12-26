@@ -1,0 +1,129 @@
+@layer luanui {
+  .lu-date-input {
+    display: inline-flex;
+    align-items: stretch;
+    font: var(--lu-date-input-font, 1rem var(--lu-font, system-ui));
+    color: var(--lu-date-input-text-color, var(--lu-color-text, CanvasText));
+  }
+  .lu-date-input[data-size='small'] {
+    font-size: 0.875rem;
+  }
+  .lu-date-input[data-size='large'] {
+    font-size: 1.25rem;
+  }
+
+  .lu-date-input__field,
+  .lu-date-input__button {
+    box-sizing: border-box;
+    min-height: 2.5em;
+    border: 1px solid var(--lu-date-input-border-color, var(--lu-color-border, #73738c));
+    border-radius: var(--lu-date-input-radius, var(--lu-radius, 0.5rem));
+    background: var(--lu-date-input-background, var(--lu-color-surface, Canvas));
+    color: inherit;
+    font: inherit;
+    transition: border-color 0.15s;
+  }
+  .lu-date-input__field {
+    flex: 1;
+    min-width: 0;
+    padding: 0 var(--lu-date-input-padding, calc(var(--lu-space, 0.5rem) * 1.5));
+    font-variant-numeric: tabular-nums;
+  }
+  /* The button of a picker sits inside the field, at its end. */
+  .lu-date-input:has(.lu-date-input__button) .lu-date-input__field {
+    padding-inline-end: 2.75em;
+  }
+  .lu-date-input__button {
+    display: grid;
+    place-items: center;
+    width: 2.5em;
+    margin-inline-start: -2.5em;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    cursor: pointer;
+  }
+  .lu-date-input__icon {
+    box-sizing: border-box;
+    width: 1.1em;
+    height: 1em;
+    border: 0.1em solid currentcolor;
+    border-top-width: 0.3em;
+    border-radius: 0.15em;
+  }
+  .lu-date-input__clear {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 2.5em;
+    min-height: 2.5em;
+    margin-inline-start: -2.5em;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--lu-date-input-radius, var(--lu-radius, 0.5rem));
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .lu-date-input__cross {
+    position: relative;
+    width: 0.8em;
+    height: 0.8em;
+    overflow: hidden;
+    text-indent: -9em;
+  }
+  .lu-date-input__cross::before,
+  .lu-date-input__cross::after {
+    content: '';
+    position: absolute;
+    inset: calc(50% - 0.06em) 0 auto;
+    border-top: 0.12em solid currentcolor;
+    transform: rotate(45deg);
+  }
+  .lu-date-input__cross::after {
+    transform: rotate(-45deg);
+  }
+  .lu-date-input__clear[hidden] {
+    display: none;
+  }
+  .lu-date-input:has(.lu-date-input__clear) .lu-date-input__field {
+    padding-inline-end: 2.75em;
+  }
+  /* With the button of a picker too, they sit side by side. */
+  .lu-date-input:has(.lu-date-input__button) .lu-date-input__clear {
+    margin-inline: -5em 2.5em;
+  }
+  .lu-date-input:has(.lu-date-input__button):has(.lu-date-input__clear) .lu-date-input__field {
+    padding-inline-end: 5em;
+  }
+  .lu-date-input__clear:focus-visible {
+    outline: 2px solid var(--lu-date-input-focus-color, var(--lu-color-primary, #3b3bd8));
+    outline-offset: 1px;
+  }
+  .lu-date-input__field:focus-visible,
+  .lu-date-input__button:focus-visible {
+    outline: 2px solid var(--lu-date-input-focus-color, var(--lu-color-primary, #3b3bd8));
+    outline-offset: 1px;
+  }
+  .lu-date-input[data-invalid] .lu-date-input__field {
+    border-color: var(--lu-date-input-invalid-color, var(--lu-color-danger, #b3261e));
+    box-shadow: inset 0 0 0 1px var(--lu-date-input-invalid-color, var(--lu-color-danger, #b3261e));
+  }
+  .lu-date-input[data-disabled] {
+    opacity: 0.55;
+  }
+  .lu-date-input[data-disabled] :is(input, button),
+  .lu-date-input__button:disabled {
+    cursor: not-allowed;
+  }
+  .lu-date-input[data-readonly] .lu-date-input__field {
+    border-style: dashed;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lu-date-input * {
+      transition: none;
+    }
+  }
+}

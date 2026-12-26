@@ -4,6 +4,58 @@ import type { Reason } from './reading';
 /** Holds what must be undone when a component leaves the page. */
 export interface Link {
   stop?: () => void;
+  /** A change of the user that was not yet reported as finished. */
+  pending?: unknown;
+  /** The valid date on screen. Kept here because React effects may hold an older state. */
+  date?: string;
+  /** Whether there is any text. The field itself may not show it yet. */
+  filled?: boolean;
+  /** Whether the focus is somewhere in the component. */
+  inside?: boolean;
+}
+
+export function noteShown(link: Link, date: string, text: string): void {
+  link.date = date;
+  link.filled = !!text;
+}
+
+export const dateOf = (link: Link): string => link.date || '';
+export const isFilled = (link: Link): boolean => !!link.filled;
+
+export function noteChange(link: Link, change: unknown): void {
+  link.pending = change;
+}
+
+/** Says whether the focus has just arrived in the component, or just left it. */
+export function focusMoved(link: Link, inside: boolean): boolean {
+  if (!!link.inside === inside) return false;
+  link.inside = inside;
+  return true;
+}
+
+/** Gives the pending change once, to be reported when the user finishes. */
+export function takeChange(link: Link): unknown {
+  const change = link.pending;
+  link.pending = undefined;
+  return change;
+}
+
+/** The focus of the picker, its button or its dialog, is still in the component. */
+export function hasLeft(container: Element | null | undefined, next: EventTarget | null): boolean {
+  return (
+    !container || (!container.contains(next as Node) && !container.querySelector('dialog[open]'))
+  );
+}
+
+/** Tells the field when the focus leaves through another part of the component. */
+export function followFocus(container: HTMLElement, field: HTMLInputElement): void {
+  container.addEventListener('focusout', (event) => {
+    const { target, relatedTarget } = event;
+    if (target === field || !hasLeft(container, relatedTarget)) return;
+    // React listens to focusout, and the others to blur.
+    field.dispatchEvent(new FocusEvent('blur', { relatedTarget }));
+    field.dispatchEvent(new FocusEvent('focusout', { relatedTarget, bubbles: true }));
+  });
 }
 
 /** An option written without a value in a template arrives as an empty text in some frameworks. */
@@ -12,6 +64,12 @@ export const isOn = (option: unknown): boolean => option === '' || !!option;
 /** React wraps browser events. Every target gives the original one to the application. */
 export function browserEvent<Type extends Event>(event: Type): Type {
   return (event as unknown as { nativeEvent?: Type }).nativeEvent || event;
+}
+
+/** A date chosen in a picker, or given back by a reset, needs no further step from the user. */
+export function isFinished(event: Event, field: HTMLInputElement): boolean {
+  const { finished } = browserEvent(event) as Event & { finished?: boolean };
+  return finished ?? document.activeElement !== field;
 }
 
 export function erasesForward(event: Event): boolean {
@@ -23,8 +81,9 @@ export function showReason(
   field: HTMLInputElement | null | undefined,
   reason: string,
   messages?: Messages,
+  locale?: string,
 ): void {
-  if (field) field.setCustomValidity(messageFor(reason as Reason, messages));
+  if (field) field.setCustomValidity(messageFor(reason as Reason, messages, locale));
 }
 
 /** Puts the initial value back when the form is reset, as a change made by the user. */

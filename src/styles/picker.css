@@ -1,0 +1,42 @@
+/* The dialog shared by the calendar and the wheels. */
+@layer luanui {
+  .lu-picker {
+    position: fixed;
+    inset: var(--lu-picker-top, 0) auto auto var(--lu-picker-left, 0);
+    box-sizing: border-box;
+    max-width: calc(100vw - 8px);
+    max-height: calc(100vh - 8px);
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    border: 1px solid var(--lu-color-border, #73738c);
+    border-radius: var(--lu-radius, 0.5rem);
+    background: var(--lu-color-surface, Canvas);
+    color: var(--lu-color-text, CanvasText);
+    font: 1rem var(--lu-font, system-ui);
+    box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 25%);
+  }
+  .lu-picker::backdrop {
+    background: transparent;
+  }
+  .lu-picker__content {
+    padding: var(--lu-space, 0.5rem);
+  }
+  .lu-picker button,
+  .lu-picker select {
+    border: 1px solid transparent;
+    border-radius: var(--lu-radius, 0.5rem);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .lu-picker select {
+    border-color: var(--lu-color-border, #73738c);
+    background: var(--lu-color-surface, Canvas);
+  }
+  .lu-picker :focus-visible {
+    outline: 2px solid var(--lu-color-primary, #3b3bd8);
+    outline-offset: 1px;
+  }
+}

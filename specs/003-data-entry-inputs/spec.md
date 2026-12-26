@@ -31,7 +31,7 @@ numbers with a unit or a currency, and files with a preview and a visible upload
 
 The requirements on accessibility, customization, original and dependency-free code, privacy, quality, language and
 documentation in [001-date-time-inputs](../001-date-time-inputs/spec.md) also apply here: FR-045, FR-046, FR-049 to
-FR-061, FR-064 to FR-066, FR-068 to FR-070 and FR-075. In FR-052, the zone name does not apply.
+FR-061, FR-064 to FR-066, FR-068 to FR-070, FR-075 and FR-076. In FR-052, the zone name does not apply.
 
 ### Suggested Delivery
 

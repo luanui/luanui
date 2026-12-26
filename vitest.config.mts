@@ -20,7 +20,8 @@ export default defineConfig({
             enabled: true,
             headless: true,
             screenshotFailures: false,
-            provider: playwright(),
+            // The input follows the language of the browser, which must not be the one of this computer.
+            provider: playwright({ contextOptions: { locale: 'en-US' } }),
             instances: browsers.map((browser) => ({ browser })),
           },
         },
@@ -31,7 +32,7 @@ export default defineConfig({
       // The React output stands in for the .lite.tsx source, which never runs. See research R5.
       include: [
         'build/**/*.{cjs,mjs}',
-        'src/core/**/*.ts',
+        'src/{core,pickers,formats,addons}/**/*.ts',
         'output/react/src/**/*.tsx',
         'packages/*/src/**/*.ts',
       ],

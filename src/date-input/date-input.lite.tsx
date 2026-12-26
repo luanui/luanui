@@ -1,19 +1,32 @@
 import { onMount, onUnMount, onUpdate, useMetadata, useRef, useStore } from '@builder.io/mitosis';
 import { parseDate } from '../core/calendar-date';
+import { decode, encode, formText, valueKey } from '../core/codec';
 import { editText } from '../core/edit';
 import {
   browserEvent,
+  dateOf,
+  focusMoved,
+  noteChange,
+  noteShown,
+  followFocus,
+  hasLeft,
   erasesForward,
   followReset,
+  isFilled,
+  isFinished,
   isOn,
   showReason,
   stopFollowing,
+  takeChange,
 } from '../core/field';
 import { parseFormat, regionalFormat, writeText } from '../core/format';
-import { readText, readValue } from '../core/reading';
+import { detachAddons, detachPicker, formatDate, syncAddons, syncPicker } from '../core/picker';
+import { applyRules, readText, readValue } from '../core/reading';
+import { applyStyle, joinClasses } from '../core/style';
 import type { Link } from '../core/field';
+import type { AddonsLink, PickerLink, PickerState } from '../core/picker';
 import type { Rules } from '../core/reading';
-import type { DateInputProps } from './types';
+import type { DateInputChange, DateInputProps } from './types';
 
 useMetadata({
   angular: {
@@ -23,6 +36,7 @@ useMetadata({
 });
 
 export default function DateInput(props: DateInputProps) {
+  const container = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
 
   // State never shares a name with an option, because some targets would mix them.
@@ -35,15 +49,21 @@ export default function DateInput(props: DateInputProps) {
     received: '',
     known: '',
     typing: false,
+    // The last output delivered, which the application may give back as its value.
+    sent: '',
     link: {} as Link,
+    pickerLink: {} as PickerLink,
+    addonsLink: {} as AddonsLink,
+    focused: false,
     get pattern(): string {
-      return props.format || regionalFormat();
+      return props.format || regionalFormat(props.locale);
     },
     get rules(): Rules {
       return {
         min: props.min,
         max: props.max,
         isUnavailable: props.isUnavailable,
+        unavailableWeekdays: props.unavailableWeekdays,
         resolveYear: props.resolveYear,
       };
     },
@@ -60,6 +80,44 @@ export default function DateInput(props: DateInputProps) {
       const unfinished = state.typing && state.reason === 'incomplete';
       return isOn(props.invalid) || (!!state.reason && !unfinished);
     },
+    get rootClasses(): string {
+      return joinClasses('lu-date-input', props.rootClass);
+    },
+    get fieldClasses(): string {
+      return joinClasses('lu-date-input__field', props.fieldClass);
+    },
+    get shown(): string {
+      const date = !state.focused && !state.reason && parseDate(state.known);
+      if (!date || !props.displayFormat) return state.text;
+      try {
+        return formatDate(date, props.displayFormat, props.locale);
+      } catch (error) {
+        if (props.onError) props.onError(error);
+        return state.text;
+      }
+    },
+    refreshPicker() {
+      const limits = state.rules;
+      const situation: PickerState = {
+        value: dateOf(state.link),
+        filled: isFilled(state.link),
+        format: state.pattern,
+        locale: props.locale,
+        disabled: state.isDisabled,
+        readOnly: state.isReadOnly,
+        min: props.min,
+        max: props.max,
+        check: (date: string) => applyRules(date, limits).reason,
+        onOpen: () => {
+          if (props.onOpen) props.onOpen();
+        },
+        onClose: () => {
+          if (props.onClose) props.onClose();
+        },
+      };
+      syncPicker(state.pickerLink, props.picker, container, field, situation);
+      syncAddons(state.addonsLink, props.addons, container, field, situation);
+    },
     handleInput(event: Event) {
       const input = event.target as HTMLInputElement;
       const fields = parseFormat(state.pattern, props.resolveYear);
@@ -70,70 +128,174 @@ export default function DateInput(props: DateInputProps) {
       input.setSelectionRange(edit.caret, edit.caret);
       if (changed) {
         const reading = readText(edit.text, fields, state.rules);
-        showReason(input, reading.reason || '', props.messages);
-        state.text = edit.text;
-        state.reason = reading.reason || '';
-        state.submitted = reading.value || '';
-        state.known = reading.value || '';
-        state.typing = true;
-        if (props.onValueChange) {
-          props.onValueChange({ value: reading.value, reason: reading.reason, text: edit.text });
+        let problem = reading.reason;
+        let output: unknown = null;
+        try {
+          output = encode(reading.value || '', props.outputFormat, props.outputZone);
+        } catch (error) {
+          problem = 'failed';
+          if (props.onError) props.onError(error);
         }
+        const iso = problem ? '' : reading.value || '';
+        showReason(input, problem || '', props.messages, props.locale);
+        // Before the state, because some targets react to each change at once.
+        noteShown(state.link, iso, edit.text);
+        state.text = edit.text;
+        state.reason = problem || '';
+        state.submitted = formText(output, iso);
+        state.known = iso;
+        state.sent = valueKey(output);
+        state.typing = true;
+        const change = { value: output, reason: problem, text: edit.text };
+        noteChange(state.link, change);
+        if (props.onValueChange) props.onValueChange(change);
+        if (isFinished(event, input)) state.handleCommit();
+        // Not every target tells the picker and the extras about what was typed.
+        state.refreshPicker();
       }
     },
     handleFocus(event: FocusEvent) {
-      if (props.onFocus) props.onFocus(browserEvent(event));
+      // The typing format is back before the user can change anything.
+      if (!state.focused) (event.target as HTMLInputElement).value = state.text;
+      state.focused = true;
+      if (focusMoved(state.link, true) && props.onFocus) props.onFocus(browserEvent(event));
+    },
+    handleCommit() {
+      // Called here, not in a helper, so that Angular sees an event.
+      const change = takeChange(state.link) as DateInputChange | undefined;
+      if (change && props.onChange) props.onChange(change);
+    },
+    handleKey(event: KeyboardEvent) {
+      if (event.key === 'Enter') state.handleCommit();
     },
     handleBlur(event: FocusEvent) {
+      if (!hasLeft(container, event.relatedTarget) || !focusMoved(state.link, false)) return;
       state.typing = false;
+      state.focused = false;
+      state.handleCommit();
       if (props.onBlur) props.onBlur(browserEvent(event));
     },
   });
 
   onMount(() => {
-    followReset(state.link, field, props.value || '');
-    showReason(field, state.reason, props.messages);
+    // A reset gives the initial value back as standard text, which the input accepts like a paste.
+    let initial = '';
+    try {
+      initial = decode(props.value, props.valueFormat, props.valueZone);
+    } catch {
+      // Already reported when the value was received.
+    }
+    followReset(state.link, field, parseDate(initial) ? initial : '');
+    showReason(field, state.reason, props.messages, props.locale);
+    applyStyle(container, props.rootStyle);
+    applyStyle(field, props.fieldStyle);
+    followFocus(container, field);
+    state.refreshPicker();
+    if (props.fieldRef) props.fieldRef(field);
+    // After the framework has put the input on the page.
+    if (isOn(props.autoFocus)) setTimeout(() => field?.focus());
   });
 
   onUnMount(() => {
+    if (props.fieldRef) props.fieldRef(null);
+    detachAddons(state.addonsLink);
     stopFollowing(state.link);
+    detachPicker(state.pickerLink);
   });
 
   onUpdate(() => {
-    const incoming = props.value || '';
+    let incoming = '';
+    try {
+      // The application giving back what it has just received changes nothing.
+      const echo = !!state.sent && valueKey(props.value) === state.sent;
+      incoming = echo ? state.known : decode(props.value, props.valueFormat, props.valueZone);
+    } catch (error) {
+      incoming = '?';
+      if (props.onError) props.onError(error);
+    }
     const isNew = incoming !== state.received && incoming !== state.known;
     const current = isNew ? incoming : state.known;
     const fields = parseFormat(state.pattern, props.resolveYear);
     if (isNew || current) {
       const date = parseDate(current);
       const reading = readValue(current, state.rules);
-      state.text = date ? writeText(date, fields) : '';
-      state.reason = reading.reason || '';
-      state.submitted = reading.value || '';
-      showReason(field, reading.reason || '', props.messages);
+      let problem = reading.reason;
+      let output: unknown = null;
+      try {
+        output = encode(reading.value || '', props.outputFormat, props.outputZone);
+      } catch (error) {
+        problem = 'failed';
+        if (props.onError) props.onError(error);
+      }
+      const written = date ? writeText(date, fields) : '';
+      state.text = written;
+      state.reason = problem || '';
+      state.submitted = formText(output, problem ? '' : reading.value || '');
+      noteShown(state.link, problem ? '' : reading.value || '', written);
+      showReason(field, problem || '', props.messages, props.locale);
     } else {
-      showReason(field, state.reason, props.messages);
+      showReason(field, state.reason, props.messages, props.locale);
     }
     state.received = incoming;
     state.known = current;
-  }, [props.value, props.format, props.min, props.max, props.messages]);
+    if (isNew) {
+      // A value of the application leaves nothing of the user to report.
+      state.sent = '';
+      noteChange(state.link, undefined);
+    }
+    state.refreshPicker();
+  }, [
+    props.value,
+    props.valueZone,
+    props.outputZone,
+    props.format,
+    props.locale,
+    props.min,
+    props.max,
+    props.unavailableWeekdays,
+    props.messages,
+  ]);
+
+  onUpdate(() => {
+    applyStyle(container, props.rootStyle);
+    applyStyle(field, props.fieldStyle);
+  }, [props.rootStyle, props.fieldStyle]);
+
+  onUpdate(() => {
+    state.refreshPicker();
+  }, [
+    state.known,
+    state.reason,
+    state.text,
+    props.picker,
+    props.addons,
+    props.format,
+    props.locale,
+    props.min,
+    props.max,
+    props.disabled,
+    props.readOnly,
+    props.isUnavailable,
+    props.unavailableWeekdays,
+  ]);
 
   return (
     <div
-      class="lu-date-input"
+      ref={container}
+      class={state.rootClasses}
       data-size={props.size || 'medium'}
       data-invalid={state.isWrong ? '' : undefined}
       data-disabled={state.isDisabled ? '' : undefined}
       data-readonly={state.isReadOnly ? '' : undefined}
     >
       <input
-        class="lu-date-input__field"
+        class={state.fieldClasses}
         type="text"
         inputMode="numeric"
         autoComplete="off"
         ref={field}
         id={props.inputId}
-        value={state.text}
+        value={state.shown}
         placeholder={props.placeholder || state.pattern}
         disabled={state.isDisabled}
         readOnly={state.isReadOnly}
@@ -141,6 +303,7 @@ export default function DateInput(props: DateInputProps) {
         aria-invalid={state.isWrong ? 'true' : undefined}
         aria-describedby={props.describedBy}
         onInput={(event) => state.handleInput(event)}
+        onKeyDown={(event) => state.handleKey(event)}
         onFocus={(event) => state.handleFocus(event)}
         onBlur={(event) => state.handleBlur(event)}
       />

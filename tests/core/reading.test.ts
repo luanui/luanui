@@ -70,3 +70,9 @@ describe('readValue', () => {
     expect(readValue(value, {})).toEqual(refuse('unreadable'));
   });
 });
+
+test('a weekday can be refused', () => {
+  // 27 December 2026 is a Sunday.
+  expect(readValue('2026-12-27', { unavailableWeekdays: [0] }).reason).toBe('unavailable');
+  expect(readValue('2026-12-28', { unavailableWeekdays: [0] }).reason).toBeNull();
+});

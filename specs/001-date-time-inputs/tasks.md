@@ -111,6 +111,7 @@ when their sprint is planned.
 - [ ] T043 [US4] Add sizes and state attributes to src/date-input/date-input.lite.tsx, until T040 passes in the five targets
 - [ ] T044 [US4] Deliver theme.css and date-input.css with each package in build/package.mjs, and include them in build/size.mjs
 - [ ] T045 [US4] Add appearance checks for each state, size and theme in tests/scenarios/appearance.ts
+- [x] T054 [US4] Write scenarios in tests/scenarios/theme.test.ts for FR-076, then add `rootClass`, `rootStyle`, `fieldClass` and `fieldStyle` to src/date-input/date-input.lite.tsx and src/date-input/types.ts
 
 **Checkpoint**: The styled and unstyled versions behave the same
 
@@ -178,3 +179,17 @@ T021 Tests of reading in tests/core/reading.test.ts
 - Nothing in this sprint publishes to npm.
 - Mark a task as done only after its check passes.
 - T049 needs a real device from the maintainer.
+
+---
+
+## Phase 6: Date Input complete
+
+The maintainer asked to finish Date Input before any other component. These tasks bring forward its part of sprints 2,
+3 and 5, and take priority over the order above.
+
+- [ ] T055 [US2] Value and output formats with zones in src/core/zone.ts and src/core/codecs.ts, with `valueFormat`, `outputFormat`, custom functions and `onError` (FR-018, FR-020 to FR-031)
+- [ ] T056 [US2] Display format shown while the input is not focused, with regional styles and names (FR-016, FR-017, FR-019)
+- [ ] T057 [US4] Theme, sizes and dark mode (T041, T042, T044, T045)
+- [ ] T058 [US3] Calendar, picker modes, unavailable weekdays and replacement (FR-003, FR-010, FR-015, FR-035 to FR-039, FR-047, FR-048)
+- [ ] T059 [US6] Wheels on phones (FR-040 to FR-044)
+- [ ] T060 Framework adapters and documentation (T037, T038, T047, T048)

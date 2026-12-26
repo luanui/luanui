@@ -1,0 +1,261 @@
+import type { Picker, PickerState } from '../core/picker';
+import { dialog, type DialogOptions } from './dialog';
+import { textsFor } from './texts';
+import { button, element, nameOf, today, toIso, utcDate, yearRange } from './dom';
+
+export interface CalendarDay {
+  date: string;
+  day: number;
+  selected: boolean;
+  today: boolean;
+  /** Why the date cannot be chosen, or `null`. */
+  reason: string | null;
+}
+
+export interface CalendarActions {
+  value: string;
+  locale?: string;
+  /** Why a date cannot be chosen, or `null`. */
+  check(date: string): string | null;
+  select(date: string): void;
+  show(date: string): void;
+  close(): void;
+}
+
+export interface CalendarOptions extends DialogOptions {
+  months?: number;
+  /** 0 is Sunday. Follows the region by default. */
+  firstDay?: number;
+  closeOnSelect?: boolean;
+  /** Zone in which "today" is calculated. */
+  zone?: string;
+  /** Extra content of a day, such as the number of free slots. */
+  renderDay?(day: CalendarDay): Node | string | null;
+  renderHeader?(actions: CalendarActions): Node;
+  renderFooter?(actions: CalendarActions): Node;
+}
+
+function firstDayOf(locale: string): number {
+  type Info = { firstDay: number };
+  const region = new Intl.Locale(locale) as unknown as { getWeekInfo?(): Info; weekInfo?: Info };
+  const info = region.getWeekInfo ? region.getWeekInfo() : region.weekInfo;
+  if (info) return info.firstDay % 7;
+  // Browsers without this information: the Americas and parts of Asia start on Sunday.
+  return /-(US|BR|CA|MX|JP|IL|IN|ZA)\b/.test(locale) ? 0 : 1;
+}
+
+const addMonths = (date: Date, amount: number) => {
+  const next = utcDate(date.getUTCFullYear(), date.getUTCMonth() + 1 + amount, 1);
+  const last = utcDate(next.getUTCFullYear(), next.getUTCMonth() + 2, 0).getUTCDate();
+  next.setUTCDate(Math.min(date.getUTCDate(), last));
+  return next;
+};
+
+const addDays = (date: Date, amount: number) => new Date(date.getTime() + amount * 86_400_000);
+
+export function calendar(options: CalendarOptions = {}): Picker {
+  return {
+    type: 'calendar',
+    config: options,
+    attach(parts) {
+      let state: PickerState;
+      let config = options;
+      let focused = new Date(0);
+      const popup = dialog(parts, 'calendar', () => {
+        focused = new Date(state.value || today(config.zone));
+        render(true);
+      });
+      const { box } = popup;
+
+      const select = (date: string) => {
+        if (state.check(date)) return;
+        parts.select(date);
+        if (config.closeOnSelect === false) {
+          state.value = date;
+          show(date, true);
+        } else popup.close();
+      };
+      const show = (date: string | Date, focusDay = false) => {
+        const next = new Date(date);
+        if (next.getUTCFullYear() < 1 || next.getUTCFullYear() > 9999) return;
+        focused = next;
+        render(focusDay);
+      };
+      const actions = (): CalendarActions => ({
+        value: state.value,
+        locale: state.locale,
+        check: state.check,
+        select,
+        show: (date) => show(date, true),
+        close: popup.close,
+      });
+
+      function header(): HTMLElement {
+        const texts = textsFor(state.locale, config.texts);
+        const previous = button('lu-calendar__previous', texts.previous, '‹');
+        const next = button('lu-calendar__next', texts.next, '›');
+        previous.addEventListener('click', () => {
+          show(addMonths(focused, -1));
+          box.querySelector<HTMLElement>('.lu-calendar__previous')!.focus();
+        });
+        next.addEventListener('click', () => {
+          show(addMonths(focused, 1));
+          box.querySelector<HTMLElement>('.lu-calendar__next')!.focus();
+        });
+
+        const monthName = nameOf(state.locale, { month: 'long' });
+        const month = element('select', {
+          class: 'lu-calendar__month',
+          'aria-label': texts.month,
+        });
+        for (let index = 1; index <= 12; index++) {
+          month.append(new Option(monthName(utcDate(2000, index, 1)), String(index)));
+        }
+        month.value = String(focused.getUTCMonth() + 1);
+
+        const current = focused.getUTCFullYear();
+        const year = element('select', {
+          class: 'lu-calendar__year',
+          'aria-label': texts.year,
+        });
+        const [from, to] = yearRange(current, state.min, state.max);
+        for (let index = from; index <= to; index++) {
+          year.append(new Option(String(index)));
+        }
+        year.value = String(current);
+
+        for (const [control, name] of [
+          [month, 'month'],
+          [year, 'year'],
+        ] as const) {
+          control.addEventListener('change', () => {
+            show(
+              addMonths(
+                focused,
+                (+year.value - current) * 12 + +month.value - focused.getUTCMonth() - 1,
+              ),
+            );
+            box.querySelector<HTMLElement>(`.lu-calendar__${name}`)!.focus();
+          });
+        }
+        return element('div', { class: 'lu-calendar__header' }, previous, month, year, next);
+      }
+
+      function grid(month: Date): HTMLElement {
+        const first = config.firstDay ?? firstDayOf(state.locale || navigator.language);
+        const short = nameOf(state.locale, { weekday: 'short' });
+        const long = nameOf(state.locale, { weekday: 'long' });
+        const full = nameOf(state.locale, { dateStyle: 'full' });
+        const title = nameOf(state.locale, { month: 'long', year: 'numeric' })(month);
+        const now = today(config.zone);
+
+        const names = element('tr');
+        for (let index = 0; index < 7; index++) {
+          // 2 January 2000 was a Sunday.
+          const day = utcDate(2000, 1, 2 + first + index);
+          names.append(element('th', { scope: 'col', abbr: long(day) }, short(day)));
+        }
+        const body = element('tbody');
+        const offset = (month.getUTCDay() - first + 7) % 7;
+        const length = addDays(addMonths(month, 1), -1).getUTCDate();
+        for (let cell = 0; cell < offset + length; cell += 7) {
+          const row = element('tr');
+          for (let column = 0; column < 7; column++) {
+            const number = cell + column - offset + 1;
+            if (number < 1 || number > length) {
+              row.append(element('td'));
+              continue;
+            }
+            const date = addDays(month, number - 1);
+            const iso = toIso(date);
+            const reason = state.check(iso);
+            const info: CalendarDay = {
+              date: iso,
+              day: number,
+              selected: iso === state.value,
+              today: iso === now,
+              reason,
+            };
+            const extra = config.renderDay?.(info);
+            const label = [full(date), typeof extra === 'string' ? extra : extra?.textContent];
+            if (reason) label.push(textsFor(state.locale, config.texts).unavailable);
+            const day = button(
+              'lu-calendar__day',
+              label.filter(Boolean).join(', '),
+              String(number),
+            );
+            if (extra) day.append(element('span', { class: 'lu-calendar__extra' }, extra));
+            day.tabIndex = iso === toIso(focused) ? 0 : -1;
+            day.dataset.date = iso;
+            if (reason) day.setAttribute('aria-disabled', 'true');
+            if (info.today) day.setAttribute('aria-current', 'date');
+            day.addEventListener('click', () => select(iso));
+            row.append(element('td', { 'aria-selected': String(info.selected) }, day));
+          }
+          body.append(row);
+        }
+        return element(
+          'table',
+          { class: 'lu-calendar__grid', role: 'grid' },
+          element('caption', {}, title),
+          element('thead', {}, names),
+          body,
+        );
+      }
+
+      function render(focusDay: boolean): void {
+        const content = element('div', { class: 'lu-picker__content' });
+        const texts = textsFor(state.locale, config.texts);
+        box.setAttribute('aria-label', texts.open);
+        if (config.renderHeader) content.append(config.renderHeader(actions()));
+        content.append(header());
+        const months = element('div', { class: 'lu-calendar__months' });
+        const start = utcDate(focused.getUTCFullYear(), focused.getUTCMonth() + 1, 1);
+        for (let index = 0; index < (config.months || 1); index++)
+          months.append(grid(addMonths(start, index)));
+        content.append(months);
+        if (config.renderFooter) content.append(config.renderFooter(actions()));
+        else {
+          const goToday = button('lu-calendar__today', texts.today, texts.today);
+          goToday.addEventListener('click', () => show(today(config.zone), true));
+          content.append(element('div', { class: 'lu-calendar__footer' }, goToday));
+        }
+        // Replacing the content must not take the focus away from a day.
+        const hadDay = !!box.querySelector('.lu-calendar__day:focus');
+        box.replaceChildren(content);
+        if (focusDay || hadDay)
+          box.querySelector<HTMLElement>('.lu-calendar__day[tabindex="0"]')!.focus();
+      }
+
+      box.addEventListener('keydown', (event) => {
+        if (!(event.target as HTMLElement).classList.contains('lu-calendar__day')) return;
+        const first = config.firstDay ?? firstDayOf(state.locale || navigator.language);
+        const weekday = (focused.getUTCDay() - first + 7) % 7;
+        const moves: Record<string, () => Date> = {
+          ArrowLeft: () => addDays(focused, -1),
+          ArrowRight: () => addDays(focused, 1),
+          ArrowUp: () => addDays(focused, -7),
+          ArrowDown: () => addDays(focused, 7),
+          Home: () => addDays(focused, -weekday),
+          End: () => addDays(focused, 6 - weekday),
+          PageUp: () => addMonths(focused, event.shiftKey ? -12 : -1),
+          PageDown: () => addMonths(focused, event.shiftKey ? 12 : 1),
+        };
+        const move = moves[event.key];
+        if (!move) return;
+        event.preventDefault();
+        show(move(), true);
+      });
+
+      return {
+        update(next, nextConfig) {
+          state = next;
+          config = nextConfig as CalendarOptions;
+          popup.update(state, config);
+          if (box.open) render(false);
+        },
+        destroy: popup.destroy,
+      };
+    },
+  };
+}

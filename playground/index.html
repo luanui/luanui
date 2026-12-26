@@ -7,12 +7,28 @@
     <style>
       /* Only the page. The component has no appearance until the theme of phase 4. */
       body {
+        background: var(--lu-color-surface, #fff);
+        color: var(--lu-color-text, #111);
         max-width: 40rem;
         margin: 2rem auto;
         padding: 0 1rem;
         font:
           1rem/1.5 system-ui,
           sans-serif;
+      }
+      form {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+      }
+      /* The label takes its own line, above the field. */
+      form > label {
+        flex-basis: 100%;
+        margin-bottom: -0.25rem;
+      }
+      form > button {
+        padding: 0.5rem 1rem;
       }
       fieldset {
         display: grid;
@@ -21,7 +37,7 @@
       }
       pre {
         padding: 1rem;
-        background: #f2f2f7;
+        border: 1px solid var(--lu-color-border, #ccc);
       }
     </style>
   </head>
