@@ -99,6 +99,7 @@
     .lu-calendar__day,
     .lu-calendar__previous,
     .lu-calendar__next {
+      flex: none;
       width: 2.75rem;
       min-height: 2.75rem;
     }

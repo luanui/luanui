@@ -75,3 +75,53 @@ inEveryTarget('appearance', (open) => {
     rules.remove();
   });
 });
+
+inEveryTarget('moving wheels', (open) => {
+  const pause = (time: number) => new Promise((resolve) => setTimeout(resolve, time));
+
+  async function wheelsOn(options: Record<string, unknown> = {}) {
+    const screen = await open({ value: '2026-06-15', picker: wheels(), ...options });
+    const find = (selector: string) => screen.root.querySelector<HTMLElement>(selector)!;
+    find('.lu-date-input__button').click();
+    await screen.settle();
+    await pause(300);
+    return {
+      screen,
+      find,
+      turn(part: string, rows: number) {
+        find(`.lu-wheels__wheel--${part}`).scrollTop += rows * 44;
+      },
+      chosen: (part: string) =>
+        find(`.lu-wheels__wheel--${part} [aria-selected="true"]`).textContent,
+    };
+  }
+
+  test('a wheel still moving is not pulled back when another one stops', async () => {
+    const { turn, chosen } = await wheelsOn();
+    turn('d', -2);
+    await pause(80);
+    turn('y', 2);
+    await pause(400);
+    expect(chosen('d')).toBe('13');
+    expect(chosen('y')).toBe('2028');
+  });
+
+  test('confirming takes what the wheels show, even before they stop', async () => {
+    const { screen, find, turn } = await wheelsOn();
+    turn('d', 2);
+    await pause(40);
+    find('.lu-wheels__confirm').click();
+    await screen.settle();
+    expect(screen.last()?.value).toBe('2026-06-17');
+  });
+
+  test('a wheel stopped on a refused date is not confirmed', async () => {
+    const { screen, find, turn } = await wheelsOn({ min: '2026-06-15' });
+    turn('d', -2);
+    await pause(40);
+    find('.lu-wheels__confirm').click();
+    await screen.settle();
+    expect(screen.changes).toEqual([]);
+    expect(screen.root.querySelector('dialog')!.open).toBe(true);
+  });
+});

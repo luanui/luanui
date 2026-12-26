@@ -27,6 +27,7 @@ export function wheels(options: WheelsOptions = {}): Picker {
       const timers: Partial<Record<Part, ReturnType<typeof setTimeout>>> = {};
       const popup = dialog(parts, 'wheels', (box) => {
         choice = toChoice(parseDate(state.value) || parseDate(today(config.zone))!);
+        order().forEach(rest);
         box.replaceChildren(build());
         refresh();
         lists[order()[0]].focus();
@@ -43,6 +44,16 @@ export function wheels(options: WheelsOptions = {}): Picker {
           .map((name) => name[0] as Part);
       const iso = () => writeDate({ year: choice.y, month: choice.M, day: choice.d });
 
+      /** Value in the middle of a wheel. */
+      const shownBy = (part: Part) =>
+        +lists[part].dataset.from! + Math.round(lists[part].scrollTop / ROW);
+
+      /** Stops waiting for a wheel to come to rest. */
+      function rest(part: Part): void {
+        clearTimeout(timers[part]);
+        delete timers[part];
+      }
+
       function range(part: Part): [number, number] {
         if (part === 'M') return [1, 12];
         if (part === 'd') {
@@ -52,6 +63,7 @@ export function wheels(options: WheelsOptions = {}): Picker {
       }
 
       function set(part: Part, value: number): void {
+        rest(part);
         const [from, to] = range(part);
         choice[part] = Math.max(from, Math.min(to, value));
         // A month with fewer days moves the day to the last one, where the user can see it.
@@ -64,7 +76,9 @@ export function wheels(options: WheelsOptions = {}): Picker {
         for (const part of ['y', 'M', 'd'] as const) {
           const list = lists[part];
           const [from, to] = range(part);
-          if (list.childElementCount !== to - from + 1 || list.dataset.from !== String(from)) {
+          const rebuilt =
+            list.childElementCount !== to - from + 1 || list.dataset.from !== String(from);
+          if (rebuilt) {
             list.dataset.from = String(from);
             list.replaceChildren();
             for (let value = from; value <= to; value++) {
@@ -86,7 +100,9 @@ export function wheels(options: WheelsOptions = {}): Picker {
           });
           list.setAttribute('aria-activedescendant', `${list.id}-${choice[part]}`);
           const top = (choice[part] - from) * ROW;
-          if (Math.abs(list.scrollTop - top) > 1) list.scrollTop = top;
+          // A wheel still moving is left alone, or it would be pulled back.
+          if ((rebuilt || !timers[part]) && Math.abs(list.scrollTop - top) > 1)
+            list.scrollTop = top;
         }
         confirm.disabled = !!state.check(iso());
       }
@@ -114,10 +130,10 @@ export function wheels(options: WheelsOptions = {}): Picker {
           set(part, choice[part] + moves[event.key]);
         });
         list.addEventListener('scroll', () => {
-          clearTimeout(timers[part]);
+          rest(part);
           timers[part] = setTimeout(() => {
-            if (list.isConnected && box.open)
-              set(part, +list.dataset.from! + Math.round(list.scrollTop / ROW));
+            delete timers[part];
+            if (list.isConnected && box.open) set(part, shownBy(part));
           }, 120);
         });
         return (lists[part] = list);
@@ -130,6 +146,8 @@ export function wheels(options: WheelsOptions = {}): Picker {
         confirm = button('lu-wheels__confirm', texts.confirm, texts.confirm);
         cancel.addEventListener('click', popup.close);
         confirm.addEventListener('click', () => {
+          for (const part of Object.keys(timers) as Part[]) set(part, shownBy(part));
+          if (state.check(iso())) return;
           parts.select(iso());
           popup.close();
         });
@@ -149,7 +167,7 @@ export function wheels(options: WheelsOptions = {}): Picker {
           if (box.open) refresh();
         },
         destroy() {
-          Object.values(timers).forEach((timer) => clearTimeout(timer));
+          order().forEach(rest);
           popup.destroy();
         },
       };

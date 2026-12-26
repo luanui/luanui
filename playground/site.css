@@ -465,7 +465,7 @@ footer {
     display: none;
   }
   .demo {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .controls {
     border-top: 1px solid var(--line);
@@ -494,5 +494,21 @@ footer {
   }
   .side.open {
     display: block;
+  }
+}
+@media (max-width: 24rem) {
+  .top,
+  .tools {
+    gap: 0.5rem;
+  }
+  .top {
+    padding: 0 0.5rem;
+  }
+  .top .button {
+    padding: 0 0.5rem;
+  }
+  .controls select,
+  .controls input:not([type='checkbox']) {
+    width: 8rem;
   }
 }
