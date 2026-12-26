@@ -2,7 +2,7 @@
   "name": "@luanui/react",
   "version": "0.0.0",
   "private": true,
-  "description": "luanui components for React.",
+  "description": "LuanUI components for React.",
   "license": "MIT",
   "repository": {
     "type": "git",

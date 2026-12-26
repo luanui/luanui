@@ -1,4 +1,4 @@
-# luanui Constitution
+# LuanUI Constitution
 
 ## Core Principles
 

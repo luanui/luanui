@@ -2,7 +2,7 @@
   "name": "@luanui/angular",
   "version": "0.0.0",
   "private": true,
-  "description": "luanui components for Angular.",
+  "description": "LuanUI components for Angular.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -437,7 +437,7 @@ with the wheels.
   receives the current value, limits and settings, and can select, confirm and close.
 - **FR-049**: Every component MUST be usable without its default appearance, keeping behavior and accessibility.
 - **FR-050**: Light and dark themes MUST be available and follow the system by default. The default primary color MUST
-  be the blue of the luanui logo.
+  be the blue of the LuanUI logo.
 - **FR-051**: Style settings and part names are part of the public contract. Renaming or removing one MUST be treated
   as a breaking change.
 
@@ -460,7 +460,7 @@ with the wheels.
 #### Original and dependency-free code
 
 - **FR-059**: Components MUST NOT include or require third-party code at run time, other than the framework itself.
-  Date calculations, formatting, calendar and wheels MUST be written for luanui on top of what the browser provides.
+  Date calculations, formatting, calendar and wheels MUST be written for LuanUI on top of what the browser provides.
 - **FR-060**: Code, styles, tests and texts MUST be original. Contributors, including AI assistants, MUST NOT copy or
   closely adapt source code from other projects. Public standards and official platform documentation MAY be used as
   references.
@@ -575,7 +575,7 @@ with the wheels.
   year-month-day text, and Time Input uses 24-hour text.
 - Without a configured region, components follow the regional format of the device.
 - Phones use wheels by default, while tablets and computers use the calendar.
-- "iPhone-style" refers to how the wheels work. Their appearance is designed for luanui.
+- "iPhone-style" refers to how the wheels work. Their appearance is designed for LuanUI.
 - "Native" and "no third-party code" apply to what is delivered to applications. Tools used only to develop, build
   and test, such as Mitosis, are allowed.
 - The supported frameworks are the ones listed in the project constitution, in the current and previous major versions

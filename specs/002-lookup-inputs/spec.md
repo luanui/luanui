@@ -318,7 +318,7 @@ by the developer. In each one, filter, choose, cancel and check the value delive
   application, and developers MUST be able to choose which of them are available.
 - **FR-031**: The default sub-search MUST offer the text, filters provided by the developer, results in parts and the actions
   to choose and cancel.
-- **FR-032**: Filters MUST accept any input, including native ones and other luanui components, and their values MUST be sent to
+- **FR-032**: Filters MUST accept any input, including native ones and other LuanUI components, and their values MUST be sent to
   the application's search function.
 - **FR-033**: Developers MUST be able to replace each area of the sub-search, which are header, filters, results, details and
   footer, or replace it entirely with their own component.

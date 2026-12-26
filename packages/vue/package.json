@@ -2,7 +2,7 @@
   "name": "@luanui/vue",
   "version": "0.0.0",
   "private": true,
-  "description": "luanui components for Vue.",
+  "description": "LuanUI components for Vue.",
   "license": "MIT",
   "repository": {
     "type": "git",

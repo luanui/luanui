@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/luanui/luanui/main/assets/logo.png" alt="luanui logo" width="140">
+<img src="https://raw.githubusercontent.com/luanui/luanui/main/assets/logo.png" alt="LuanUI logo" width="140">
 
-# luanui
+# LuanUI
 
 **Write once, use in any framework.**
 
@@ -12,20 +12,20 @@ Accessible, open source UI components for Angular, React, Vue, Svelte and Web Co
 [![Built with Mitosis](https://img.shields.io/badge/built%20with-Mitosis-3b3bd8)](https://mitosis.builder.io/)
 ![Status: in design](https://img.shields.io/badge/status-in%20design-f59e0b)
 
-[Why luanui](#why-luanui) · [Components](#components) · [How it works](#how-it-works) · [Development](#development) · [Current spec](specs/001-date-time-inputs/spec.md)
+[Why LuanUI](#why-luanui) · [Components](#components) · [How it works](#how-it-works) · [Development](#development) · [Current spec](specs/001-date-time-inputs/spec.md)
 
 </div>
 
 ---
 
 > [!NOTE]
-> luanui is in its early days. The Date Input works and can be tried in the playground (`npm run playground`); the other components are specified but not built, and nothing has been published to npm.
+> LuanUI is in its early days. The Date Input works and can be tried in the playground (`npm run playground`); the other components are specified but not built, and nothing has been published to npm.
 
-## Why luanui
+## Why LuanUI
 
 Every framework has its own component library. Work with more than one, and you end up rebuilding the same date picker again and again, each version behaving a little differently.
 
-luanui takes another path: **each component is written once and compiled to code for each framework.** Fix it in one place, and it is fixed everywhere.
+LuanUI takes another path: **each component is written once and compiled to code for each framework.** Fix it in one place, and it is fixed everywhere.
 
 And it only builds what the browser does not. If a native element does the job, use the native element.
 
@@ -95,8 +95,8 @@ npm run playground   # live demo and documentation
 
 ### Spec first, code second
 
-luanui is developed with [GitHub Spec Kit](https://github.com/github/spec-kit) and Claude Code. Every new component starts as a spec, then becomes a plan, tasks and finally code. The [constitution](.specify/memory/constitution.md) holds the project rules, and [AGENTS.md](AGENTS.md) guides the AI.
+LuanUI is developed with [GitHub Spec Kit](https://github.com/github/spec-kit) and Claude Code. Every new component starts as a spec, then becomes a plan, tasks and finally code. The [constitution](.specify/memory/constitution.md) holds the project rules, and [AGENTS.md](AGENTS.md) guides the AI.
 
 ## License
 
-[MIT](LICENSE) © luanui
+[MIT](LICENSE) © LuanUI

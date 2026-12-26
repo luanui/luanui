@@ -1,4 +1,4 @@
-# luanui
+# LuanUI
 
 UI component library written once in Mitosis and compiled to Angular, React, Vue, Svelte and Web Components. It will be published to npm as `@luanui/<framework>`.
 

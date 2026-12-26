@@ -1,6 +1,6 @@
 # Roadmap
 
-luanui grows as real projects need it. A component enters only when the maintainer asks for it and the browser does not
+LuanUI grows as real projects need it. A component enters only when the maintainer asks for it and the browser does not
 already solve the problem.
 
 ## Defined

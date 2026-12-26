@@ -23,7 +23,7 @@ const accents = {
 };
 const homeSections = [
   ['components', 'Components'],
-  ['principles', 'Why luanui'],
+  ['principles', 'Why LuanUI'],
   ['start', 'Getting started'],
   ['theming', 'Theming'],
 ];
@@ -65,7 +65,7 @@ function Site() {
   const reading = useReading(sections, page);
 
   useEffect(() => {
-    document.title = page ? 'Date Input · luanui' : 'luanui';
+    document.title = page ? 'Date Input · LuanUI' : 'LuanUI';
     setMenu(false);
     const target = section && document.getElementById(section);
     if (target) target.scrollIntoView();
@@ -142,7 +142,7 @@ function Site() {
         </nav>
         <main>
           {page ? <DateInputPage /> : <Home />}
-          <footer>luanui is open source under the MIT license.</footer>
+          <footer>LuanUI is open source under the MIT license.</footer>
         </main>
         <nav className="toc" aria-label="On this page">
           <span className="group">On this page</span>

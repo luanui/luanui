@@ -178,7 +178,7 @@ export function GettingStarted() {
     <section id="start">
       <h2>Getting started</h2>
       <p>
-        The packages are not on npm yet. To try luanui today, clone the repository and run the
+        The packages are not on npm yet. To try LuanUI today, clone the repository and run the
         playground.
       </p>
       <Code>{`git clone https://github.com/luanui/luanui.git

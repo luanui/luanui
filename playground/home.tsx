@@ -96,7 +96,7 @@ export function Home() {
       </section>
 
       <section id="principles">
-        <h2>Why luanui</h2>
+        <h2>Why LuanUI</h2>
         <div className="grid">
           {principles.map(([title, text]) => (
             <div key={title} className="card tile">
