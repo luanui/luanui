@@ -26,6 +26,8 @@ Nothing has been published to npm yet.
 - The site fits screens 320 pixels wide.
 - A typed value refused by a limit is checked again when the limit changes.
 - With large text, the input gets narrower with its parent instead of being cut off.
+- The time of the calendar has its own area, with a field like the lists above it and a filled confirm button.
+- The site is at https://luanui.github.io/, and the previous addresses lead to it.
 - In React, a Date Time Input that starts with a value shows its clear button.
 - The time and the confirm button of the calendar stay in sight on a phone lying down.
 - The site has addresses without `#`, shows wheels on phones fits them with large text and shows its tables without cutting on phones.

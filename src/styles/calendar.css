@@ -19,23 +19,41 @@
     /* Stays in sight when the calendar is taller than the screen, as on a phone lying down. */
     position: sticky;
     bottom: 0;
-    background: var(--lu-color-surface, Canvas);
-    padding-top: var(--lu-space, 0.5rem);
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 0.75rem;
+    padding: calc(var(--lu-space, 0.5rem) * 1.5);
+    border-top: 1px solid color-mix(in srgb, var(--lu-color-border, #73738c) 35%, transparent);
+    background: var(--lu-color-surface, Canvas);
+  }
+  .lu-time label {
+    display: flex;
+    align-items: center;
     gap: 0.5rem;
-    padding: 0 calc(var(--lu-space, 0.5rem) * 1.5) calc(var(--lu-space, 0.5rem) * 1.5);
+    font-size: 0.875rem;
+    font-weight: 600;
   }
   .lu-time__field {
+    box-sizing: border-box;
     min-height: 2.75rem;
-    margin-inline-start: 0.5rem;
-    font: inherit;
+    padding: 0 0.625rem;
+    border: 1px solid color-mix(in srgb, var(--lu-color-border, #73738c) 55%, transparent);
+    border-radius: var(--lu-radius, 0.5rem);
+    background: transparent;
+    color: inherit;
+    font: 1rem var(--lu-font, system-ui);
+    font-variant-numeric: tabular-nums;
   }
   .lu-time__confirm {
     min-height: 2.75rem;
-    padding: 0 1rem;
-    color: var(--lu-color-primary, #3b3bd8) !important;
+    padding: 0 1.25rem;
+    background: var(--lu-color-primary, #3b3bd8) !important;
+    color: var(--lu-color-on-primary, #fff) !important;
+    font-weight: 600 !important;
+  }
+  .lu-time__confirm:hover {
+    filter: brightness(1.1);
   }
   .lu-calendar__months {
     display: flex;

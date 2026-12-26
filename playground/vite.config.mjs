@@ -3,9 +3,7 @@ import { defineConfig } from 'vite';
 
 const pages = ['date-input', 'date-time-input'];
 
-export default defineConfig(({ command }) => ({
-  // Where GitHub Pages serves the site.
-  base: command === 'build' ? '/luanui/' : '/',
+export default defineConfig({
   plugins: [
     {
       // A file for each page, so that its address works on a static host.
@@ -19,4 +17,4 @@ export default defineConfig(({ command }) => ({
       },
     },
   ],
-}));
+});
