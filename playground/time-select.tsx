@@ -1,36 +1,36 @@
 /** @jsxImportSource react */
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { byDevice, clearButton, TimeSelect, timeList, wheels } from '../output/react/src/index';
 import {
-  byDevice,
-  clearButton,
-  TimeSelect,
-  timeList,
-  type DateInputChange,
-  wheels,
-} from '../output/react/src/index';
-import { Code } from './code';
+  common,
+  ComponentPage,
+  Demo,
+  sectionsOf,
+  singleOptions,
+  timeDisplays,
+  useDemo,
+} from './kit';
+import { timeFormats, timeOutputCode, timeOutputs } from './time-input';
 
-export const timeSelectSections = [
-  ['playground', 'Playground'],
-  ['options', 'Options'],
-];
+export const timeSelectSections = sectionsOf();
 
 const initial = {
+  ...common,
   picker: 'list',
+  output: 'HH:mm text',
   format: 'auto',
   start: '08:00',
   end: '18:00',
   step: '30',
-  hide: false,
+  hideUnavailable: false,
 };
 // Some slots are taken, to show how they look.
 const taken = ['09:00:00', '10:30:00'];
 const isUnavailable = (time: string) => taken.includes(time);
 
-function Demo() {
-  const [set, setSet] = useState(initial);
-  const [change, setChange] = useState<DateInputChange | null>(null);
-  const [value, setValue] = useState<string | null>('09:30');
+function Playground() {
+  const demo = useDemo(initial);
+  const { set } = demo;
   const picker = useMemo(
     () =>
       ({
@@ -40,144 +40,115 @@ function Demo() {
       })[set.picker],
     [set.picker],
   );
-  const addons = useMemo(() => [clearButton()], []);
-
-  const select = (name: 'picker' | 'format' | 'step', list: string[]) => (
-    <label>
-      {name}
-      <select
-        value={set[name]}
-        onChange={(event) => setSet({ ...set, [name]: event.target.value })}
-      >
-        {list.map((option) => (
-          <option key={option}>{option}</option>
-        ))}
-      </select>
-    </label>
-  );
-  const code = [
-    'value={appointment.time}',
-    `start="${set.start}"`,
-    `end="${set.end}"`,
-    `step={${set.step}}`,
-    set.format !== 'auto' && `format="${set.format}"`,
-    set.picker === 'wheels' && 'picker={wheels()}',
-    set.picker === 'by device' && 'picker={byDevice(wheels(), timeList())}',
-    'isUnavailable={(time) => taken.includes(time)}',
-    set.hide && 'hideUnavailable',
-    'onChange={({ value }) => save(value)}',
-  ].filter(Boolean);
+  const addons = useMemo(() => (set.clear ? [clearButton()] : []), [set.clear]);
 
   return (
-    <>
-      <div className="card demo">
-        <div className="stage">
-          <form onSubmit={(event) => event.preventDefault()}>
-            <label htmlFor="slot">Appointment time</label>
-            <TimeSelect
-              inputId="slot"
-              value={value}
-              start={set.start || undefined}
-              end={set.end || undefined}
-              step={Number(set.step)}
-              format={set.format === 'auto' ? undefined : set.format}
-              picker={picker}
-              addons={addons}
-              isUnavailable={isUnavailable}
-              hideUnavailable={set.hide}
-              onValueChange={(next) => {
-                setChange(next);
-                setValue(next.value);
-              }}
-            />
-          </form>
-        </div>
-        <fieldset className="controls" aria-label="Options">
-          {select('picker', ['list', 'wheels', 'by device'])}
-          {select('format', ['auto', 'HH:mm', 'hh:mm a'])}
-          {select('step', ['10', '15', '30', '60'])}
-          {(['start', 'end'] as const).map((name) => (
-            <label key={name}>
-              {name}
-              <input
-                type="time"
-                value={set[name]}
-                onChange={(event) => setSet({ ...set, [name]: event.target.value })}
-              />
-            </label>
-          ))}
-          <label>
-            hideUnavailable
-            <input
-              type="checkbox"
-              checked={set.hide}
-              onChange={(event) => setSet({ ...set, hide: event.target.checked })}
-            />
-          </label>
-        </fieldset>
-      </div>
-      <div className="results">
-        <div className="wide">
-          <span className="caption">Code</span>
-          <Code>{`<TimeSelect\n  ${code.join('\n  ')}\n/>`}</Code>
-        </div>
-        <div className="wide">
-          <span className="caption">Received by the application after a change</span>
-          <pre>
-            {change
-              ? JSON.stringify({ value: change.value, reason: change.reason }, null, 2)
-              : 'Change the field above'}
-          </pre>
-        </div>
-      </div>
-    </>
+    <Demo
+      demo={demo}
+      component="TimeSelect"
+      label="Appointment time"
+      id="slot"
+      code={[
+        ...demo.code,
+        timeOutputCode[set.output] && `outputFormat={${timeOutputCode[set.output]}}`,
+        `start="${set.start}"`,
+        `end="${set.end}"`,
+        `step={${set.step}}`,
+        set.format !== 'auto' && `format="${set.format}"`,
+        set.picker === 'wheels' && 'picker={wheels()}',
+        set.picker === 'by device' && 'picker={byDevice(wheels(), timeList())}',
+        set.clear && 'addons={[clearButton()]}',
+        'isUnavailable={(time) => taken.includes(time)}',
+        set.hideUnavailable && 'hideUnavailable',
+      ]}
+      controls={
+        <>
+          {demo.select('picker', ['list', 'wheels', 'by device'])}
+          {demo.select('output', Object.keys(timeOutputs))}
+          {demo.select('format', ['auto', 'HH:mm', 'hh:mm a'])}
+          {demo.select('step', ['10', '15', '30', '60'])}
+          {demo.input('start', 'time')}
+          {demo.input('end', 'time')}
+          {demo.check('hideUnavailable')}
+          {demo.commonControls(timeDisplays)}
+        </>
+      }
+    >
+      <TimeSelect
+        key={set.output}
+        {...demo.props}
+        {...demo.opens}
+        inputId="slot"
+        name="slot"
+        value="09:30"
+        outputFormat={timeOutputs[set.output as keyof typeof timeOutputs]}
+        start={set.start || undefined}
+        end={set.end || undefined}
+        step={Number(set.step)}
+        format={set.format === 'auto' ? undefined : set.format}
+        picker={picker}
+        addons={addons}
+        isUnavailable={isUnavailable}
+        hideUnavailable={set.hideUnavailable}
+        onValueChange={(change) =>
+          demo.receive(change, { value: change.value, reason: change.reason })
+        }
+      />
+    </Demo>
   );
 }
 
-const optionRows = [
-  ['start, end', '00:00, 23:59', 'First and last time. A start after end crosses midnight'],
-  ['step', '30', 'Minutes between the times, from start'],
-  ['times', 'none', 'Your own list of times'],
-  ['isUnavailable', 'none', 'Function that refuses a time'],
-  ['hideUnavailable', 'false', 'Leaves unavailable times out'],
-  ['renderTime', 'none', 'Content of each time of the list'],
-  ['picker', 'the list', 'wheels() shows one wheel'],
+const options = [
+  ['`value`', '`HH:mm` text', 'The time, or `HH:mm:ss`. Other types need `valueFormat`.'],
+  ['`valueFormat`, `outputFormat`', 'text', 'How the time comes in and goes out.'],
+  [
+    '`start`, `end`',
+    '`00:00`, `23:59`',
+    'First and last time. A `start` after `end` crosses midnight.',
+  ],
+  ['`step`', '`30`', 'Minutes between the times, from `start`.'],
+  ['`times`', 'none', 'Your own list of times.'],
+  ['`isUnavailable`', 'none', 'Function that refuses a time.'],
+  ['`hideUnavailable`', '`false`', 'Leaves unavailable times out.'],
+  ['`renderTime`', 'none', 'Content of each time of the list.'],
+  ['`emptyText`', 'built in', 'Shown when there is no time to choose.'],
+  ['`picker`', '`timeList()`', '`wheels()` shows one wheel.'],
+  ['`format`', 'of the region', '`HH:mm` or `hh:mm a`, each with optional `:ss`.'],
+  ['`displayFormat`', 'typing pattern', 'How the time reads while the field is not focused.'],
+  ...singleOptions,
 ];
 
 export function TimeSelectPage() {
   return (
-    <>
-      <div className="hero">
-        <h1>Time Select</h1>
-        <p>A time of day chosen from a list, such as an appointment slot.</p>
-      </div>
-      <section id="playground" aria-label="Playground">
-        <Demo />
-      </section>
-      <section id="options">
-        <h2>Options</h2>
-        <p>Formats, languages, events and styles are those of the Time Input.</p>
-        <div className="card table">
-          <table className="doc">
-            <thead>
-              <tr>
-                <th>Option</th>
-                <th>Default</th>
-                <th>What it does</th>
-              </tr>
-            </thead>
-            <tbody>
-              {optionRows.map(([option, fallback, meaning]) => (
-                <tr key={option}>
-                  <td data-label="Option">{option}</td>
-                  <td data-label="Default">{fallback}</td>
-                  <td data-label="What it does">{meaning}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </>
+    <ComponentPage
+      title="Time Select"
+      about="A time of day chosen from a list, such as an appointment slot."
+      demo={<Playground />}
+      usage={{
+        component: 'TimeSelect',
+        tag: 'lu-time-select',
+        example: 'AppointmentTime',
+        styles: ['date-input', 'time-select'],
+        extra: { option: 'addons', code: '[clearButton()]', uses: 'clearButton' },
+      }}
+      options={options}
+      extras={{
+        rows: [
+          ['`timeList()`', 'The list below the field. It is the default.'],
+          ['`wheels()`', 'One wheel, as on phones.'],
+          ['`byDevice(wheels(), timeList())`', 'A wheel on phones, the list elsewhere.'],
+          ['`clearButton()`', 'Extra: a button that empties the field.'],
+        ],
+      }}
+      formats={timeFormats}
+      texts="`messages`, `emptyText` and `label` of `clearButton`"
+      keys={[
+        ['↓ ↑, Enter, Space', 'Opens the list.'],
+        ['↓ ↑, Page Down, Page Up, Home, End', 'Moves through the times.'],
+        ['Digits, `a` or `p`', 'Goes to the first time that starts with them.'],
+        ['Enter, Space, Alt + ↑', 'Chooses.'],
+        ['Esc, Tab', 'Closes without choosing.'],
+      ]}
+    />
   );
 }

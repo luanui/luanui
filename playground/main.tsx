@@ -9,9 +9,11 @@ import '../src/styles/picker.css';
 import '../src/styles/calendar.css';
 import '../src/styles/wheels.css';
 import '../src/styles/time-select.css';
+import '../src/styles/date-range.css';
 import './site.css';
 import { categories } from './components';
 import { DateInputPage, dateInputSections } from './date-input';
+import { DateRangeInputPage, dateRangeInputSections } from './date-range-input';
 import { DateTimeInputPage, dateTimeInputSections } from './date-time-input';
 import { Home } from './home';
 import { TimeInputPage, timeInputSections } from './time-input';
@@ -27,6 +29,11 @@ const pages = {
   },
   'time-input': { title: 'Time Input', sections: timeInputSections, Page: TimeInputPage },
   'time-select': { title: 'Time Select', sections: timeSelectSections, Page: TimeSelectPage },
+  'date-range-input': {
+    title: 'Date Range Input',
+    sections: dateRangeInputSections,
+    Page: DateRangeInputPage,
+  },
 };
 
 const themes = ['system', 'light', 'dark'];

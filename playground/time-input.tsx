@@ -1,141 +1,159 @@
 /** @jsxImportSource react */
-import { useMemo, useState } from 'react';
-import { arrowKeys, clearButton, TimeInput, type DateInputChange } from '../output/react/src/index';
-import { Code } from './code';
+import { useMemo } from 'react';
+import {
+  arrowKeys,
+  aspNetTimeOnly,
+  clearButton,
+  jsDateOn,
+  TimeInput,
+  timeParts,
+  timestampOn,
+} from '../output/react/src/index';
+import {
+  common,
+  ComponentPage,
+  Demo,
+  sectionsOf,
+  singleOptions,
+  timeDisplays,
+  useDemo,
+} from './kit';
 
-export const timeInputSections = [
-  ['playground', 'Playground'],
-  ['options', 'Options'],
-];
+export const timeInputSections = sectionsOf('Extras');
 
-const initial = { format: 'auto', step: '1', min: '', max: '' };
+export const timeOutputs = {
+  'HH:mm text': undefined,
+  aspNetTimeOnly,
+  timeParts,
+  jsDateOn: jsDateOn('2026-12-24'),
+  timestampOn: timestampOn('2026-12-24'),
+};
+export const timeOutputCode: Record<string, string> = {
+  aspNetTimeOnly: 'aspNetTimeOnly',
+  timeParts: 'timeParts',
+  jsDateOn: "jsDateOn('2026-12-24')",
+  timestampOn: "timestampOn('2026-12-24')",
+};
 
-function Demo() {
-  const [set, setSet] = useState(initial);
-  const [change, setChange] = useState<DateInputChange | null>(null);
-  const [value, setValue] = useState<string | null>('14:30');
-  const addons = useMemo(() => [clearButton(), arrowKeys()], []);
+export const timeFormats = {
+  about: 'Choose what your server expects. Here, for half past two in the afternoon.',
+  rows: [
+    ['none', '`"14:30"`'],
+    ['`aspNetTimeOnly`', '`"14:30:00"`'],
+    ['`timeParts`', '`{ hour: 14, minute: 30, second: 0 }`'],
+    ["`patternTime('hh:mm a')`", '`"02:30 PM"`'],
+    ["`jsDateOn('2026-12-24', zone)`", 'A `Date` at that time of that day'],
+    ["`timestampOn('2026-12-24', zone)`", 'Milliseconds since 1970, in UTC'],
+    ['your own', 'An object with `readTime(value)` and `writeTime(time)`'],
+  ],
+};
 
-  const select = (name: 'format' | 'step', list: string[]) => (
-    <label>
-      {name}
-      <select
-        value={set[name]}
-        onChange={(event) => setSet({ ...set, [name]: event.target.value })}
-      >
-        {list.map((option) => (
-          <option key={option}>{option}</option>
-        ))}
-      </select>
-    </label>
+const initial = {
+  ...common,
+  output: 'HH:mm text',
+  format: 'auto',
+  step: '1',
+  min: '',
+  max: '',
+  arrows: true,
+};
+
+function Playground() {
+  const demo = useDemo(initial);
+  const { set } = demo;
+  const addons = useMemo(
+    () => [...(set.clear ? [clearButton()] : []), ...(set.arrows ? [arrowKeys()] : [])],
+    [set.clear, set.arrows],
   );
-  const code = [
-    'value={dose.givenAt}',
-    set.format !== 'auto' && `format="${set.format}"`,
-    set.step !== '1' && `step={${set.step}}`,
-    set.min && `min="${set.min}"`,
-    set.max && `max="${set.max}"`,
-    'onChange={({ value }) => save(value)}',
-  ].filter(Boolean);
+  const extras = [set.clear && 'clearButton()', set.arrows && 'arrowKeys()'].filter(Boolean);
 
   return (
-    <>
-      <div className="card demo">
-        <div className="stage">
-          <form onSubmit={(event) => event.preventDefault()}>
-            <label htmlFor="given">Given at</label>
-            <TimeInput
-              inputId="given"
-              value={value}
-              format={set.format === 'auto' ? undefined : set.format}
-              step={Number(set.step)}
-              min={set.min || undefined}
-              max={set.max || undefined}
-              addons={addons}
-              onValueChange={(next) => {
-                setChange(next);
-                setValue(next.value);
-              }}
-            />
-          </form>
-        </div>
-        <fieldset className="controls" aria-label="Options">
-          {select('format', ['auto', 'HH:mm', 'hh:mm a', 'HH:mm:ss'])}
-          {select('step', ['1', '5', '15', '30'])}
-          {(['min', 'max'] as const).map((name) => (
-            <label key={name}>
-              {name}
-              <input
-                type="time"
-                value={set[name]}
-                onChange={(event) => setSet({ ...set, [name]: event.target.value })}
-              />
-            </label>
-          ))}
-        </fieldset>
-      </div>
-      <div className="results">
-        <div className="wide">
-          <span className="caption">Code</span>
-          <Code>{`<TimeInput\n  ${code.join('\n  ')}\n/>`}</Code>
-        </div>
-        <div className="wide">
-          <span className="caption">Received by the application after a change</span>
-          <pre>
-            {change
-              ? JSON.stringify({ value: change.value, reason: change.reason }, null, 2)
-              : 'Change the field above'}
-          </pre>
-        </div>
-      </div>
-    </>
+    <Demo
+      demo={demo}
+      component="TimeInput"
+      label="Given at"
+      id="given"
+      code={[
+        ...demo.code,
+        timeOutputCode[set.output] && `outputFormat={${timeOutputCode[set.output]}}`,
+        set.format !== 'auto' && `format="${set.format}"`,
+        set.step !== '1' && `step={${set.step}}`,
+        set.min && `min="${set.min}"`,
+        set.max && `max="${set.max}"`,
+        extras.length > 0 && `addons={[${extras.join(', ')}]}`,
+      ]}
+      controls={
+        <>
+          {demo.select('output', Object.keys(timeOutputs))}
+          {demo.select('format', ['auto', 'HH:mm', 'hh:mm a', 'HH:mm:ss'])}
+          {demo.select('step', ['1', '5', '15', '30'])}
+          {demo.input('min', 'time')}
+          {demo.input('max', 'time')}
+          {demo.check('arrows')}
+          {demo.commonControls(timeDisplays)}
+        </>
+      }
+    >
+      <TimeInput
+        key={set.output}
+        {...demo.props}
+        inputId="given"
+        name="given"
+        value="14:30"
+        outputFormat={timeOutputs[set.output as keyof typeof timeOutputs]}
+        format={set.format === 'auto' ? undefined : set.format}
+        step={Number(set.step)}
+        min={set.min || undefined}
+        max={set.max || undefined}
+        addons={addons}
+        onValueChange={(change) =>
+          demo.receive(change, { value: change.value, reason: change.reason })
+        }
+      />
+    </Demo>
   );
 }
 
-const optionRows = [
-  ['value', 'null', 'HH:mm or HH:mm:ss'],
-  ['format', 'of the region', 'HH:mm or hh:mm a, each with optional :ss'],
-  ['step', '1', 'Minutes between allowed times, from midnight'],
-  ['min, max', 'none', 'Both included. A min after the max crosses midnight'],
-  ['isUnavailable', 'none', 'Function that refuses a time'],
+const options = [
+  ['`value`', '`HH:mm` text', 'The time, or `HH:mm:ss`. Other types need `valueFormat`.'],
+  ['`valueFormat`, `outputFormat`', 'text', 'How the time comes in and goes out.'],
+  ['`format`', 'of the region', '`HH:mm` or `hh:mm a`, each with optional `:ss`.'],
+  ['`displayFormat`', 'typing pattern', 'How the time reads while the field is not focused.'],
+  ['`step`', '`1`', 'Minutes between allowed times, from midnight.'],
+  ['`min`, `max`', 'none', 'Both included. A `min` after the `max` crosses midnight.'],
+  ['`isUnavailable`', 'none', 'Function that refuses a time.'],
+  ...singleOptions,
 ];
 
 export function TimeInputPage() {
   return (
-    <>
-      <div className="hero">
-        <h1>Time Input</h1>
-        <p>A time of day, typed, such as when a medication was given.</p>
-      </div>
-      <section id="playground" aria-label="Playground">
-        <Demo />
-      </section>
-      <section id="options">
-        <h2>Options</h2>
-        <p>
-          Formats, languages, events and styles are those of the Date Input. There is no picker.
-        </p>
-        <div className="card table">
-          <table className="doc">
-            <thead>
-              <tr>
-                <th>Option</th>
-                <th>Default</th>
-                <th>What it does</th>
-              </tr>
-            </thead>
-            <tbody>
-              {optionRows.map(([option, fallback, meaning]) => (
-                <tr key={option}>
-                  <td data-label="Option">{option}</td>
-                  <td data-label="Default">{fallback}</td>
-                  <td data-label="What it does">{meaning}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </>
+    <ComponentPage
+      title="Time Input"
+      about="A time of day, typed, such as when a medication was given."
+      demo={<Playground />}
+      usage={{
+        component: 'TimeInput',
+        tag: 'lu-time-input',
+        example: 'GivenAt',
+        styles: ['date-input'],
+        extra: { option: 'addons', code: '[clearButton()]', uses: 'clearButton' },
+      }}
+      options={options}
+      opens={false}
+      extras={{
+        title: 'Extras',
+        about: 'There is no picker. To choose from a list, use the Time Select.',
+        rows: [
+          ['`clearButton()`', 'A button that empties the field.'],
+          ['`arrowKeys()`', '↑ ↓ change the hour, minute, second or AM and PM under the cursor.'],
+        ],
+      }}
+      formats={timeFormats}
+      texts="`messages` and `label` of `clearButton`"
+      keys={[
+        ['Enter', 'Finishes the change.'],
+        ['↑ ↓', 'With `arrowKeys()`, change the part under the cursor.'],
+      ]}
+    />
   );
 }

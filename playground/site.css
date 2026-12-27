@@ -320,6 +320,10 @@ h3 {
   gap: 0.375rem;
   width: min(100%, 20rem);
 }
+/* Room for two fields side by side. */
+.stage form:has(.lu-date-range-input) {
+  width: min(100%, 28rem);
+}
 .stage label {
   font-weight: 600;
 }
