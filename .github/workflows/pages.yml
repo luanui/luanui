@@ -15,6 +15,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Asks luanui/luanui.github.io to build and publish the site now, instead of waiting for its daily run.
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # SITE_TOKEN is a fine-grained token with "Actions: read and write" on luanui/luanui.github.io only.
+      - env:
+          GH_TOKEN: ${{ secrets.SITE_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::SITE_TOKEN is not set, so the site waits for the daily run."
+            exit 0
+          fi
+          gh workflow run pages.yml --repo luanui/luanui.github.io
+
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 15
