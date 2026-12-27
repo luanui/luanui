@@ -193,3 +193,19 @@ The maintainer asked to finish Date Input before any other component. These task
 - [x] T058 [US3] Calendar, picker modes, unavailable weekdays and replacement (FR-003, FR-010, FR-015, FR-035 to FR-039, FR-047, FR-048)
 - [x] T059 [US6] Wheels on phones (FR-040 to FR-044)
 - [x] T060 Framework adapters and documentation (T037, T038, T047, T048)
+
+---
+
+## Phase 7: Convergence
+
+- [x] T061 Offer a pattern text format for a date with a time, such as `24/12/2026 14:30`, for input and output in src/formats/index.ts, per FR-020 (missing)
+- [x] T062 Let the developer replace the label and the "No times available." text of the list and the wheel in src/pickers/time-slots.ts, per FR-057 and FR-074 (partial)
+- [x] T063 Add class and style options for the visible parts other than the root and the field, such as buttons, zone name, range sides and picker parts, per FR-076 (partial)
+- [x] T064 Let the developer replace the month and weekday names of the calendar and the wheels, per FR-019 (partial)
+- [x] T065 Give custom formats the parts, the moment when there is one and the settings in use, in src/core/codec.ts, or have the maintainer amend the requirement, per FR-022 (partial)
+- [ ] T066 Check the wheels on a real iPhone and Android phone, review the five components and their lists with a screen reader, measure the response time of the pickers, and record the results in specs/001-date-time-inputs/reviews.md, beyond T049 and T050, per FR-066, US6 and SC-010 (missing)
+- [x] T067 Add the keyboard use to docs/date-time-input.md and docs/date-range-input.md, per FR-069 (partial)
+- [x] T068 Let the developer replace the built-in header of the calendar, which `renderHeader` only adds to, in src/pickers/calendar.ts, per FR-047 (partial)
+- [x] T069 Keep the calendar open after a time is chosen from the list when `closeOnSelect` is `false`, in src/pickers/calendar.ts, per FR-039 (partial)
+- [x] T070 Record the time chosen from a list in CHANGELOG.md, per plan-time-list.md step 4 (partial)
+- [x] T071 Add `arrowKeys()` to specs/001-date-time-inputs/spec.md or remove it, as no requirement asks for it, per FR-047 (unrequested)

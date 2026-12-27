@@ -1,26 +1,51 @@
 import { type CalendarDate, parseDate, writeDate } from './calendar-date';
 
+/** What a format of the application receives besides the value. */
+export interface FormatContext {
+  /** Typing format of the input, such as `dd/MM/yyyy`. */
+  format: string;
+  locale?: string;
+  /** Zone of what is shown and typed, in an input with time. */
+  displayZone?: string;
+  /** The parts of the value, when it goes out. */
+  parts?: Partial<CalendarDate & TimeParts>;
+  /** The exact moment, in milliseconds since 1970, when there is one. */
+  moment?: number;
+}
+
 /** How a date comes from the application, or goes to it. */
 export interface DateCodec<Value = unknown> {
   /** Gives `null` when the value is not understood. */
-  read(value: Value, zone: string): CalendarDate | null;
-  write(date: CalendarDate, zone: string): Value;
+  read(value: Value, zone: string, context?: FormatContext): CalendarDate | null;
+  write(date: CalendarDate, zone: string, context?: FormatContext): Value;
 }
 
 /** A date that is received as a moment, or delivered as one, uses UTC unless told otherwise. */
 const DEFAULT_ZONE = 'UTC';
 
 /** The value of the application as standard text. A value that cannot be read is not a date. */
-export function decode(value: unknown, codec?: DateCodec, zone = DEFAULT_ZONE): string {
+export function decode(
+  value: unknown,
+  codec?: DateCodec,
+  zone = DEFAULT_ZONE,
+  context?: FormatContext,
+): string {
   if (value === undefined || value === null || value === '') return '';
   if (!codec) return typeof value === 'string' ? value : '?';
-  const date = codec.read(value, zone);
+  const date = codec.read(value, zone, context);
   return date ? writeDate(date) : '?';
 }
 
-export function encode(iso: string, codec?: DateCodec, zone = DEFAULT_ZONE): unknown {
+export function encode(
+  iso: string,
+  codec?: DateCodec,
+  zone = DEFAULT_ZONE,
+  context?: FormatContext,
+): unknown {
   if (!iso) return null;
-  return codec ? codec.write(parseDate(iso)!, zone) : iso;
+  if (!codec) return iso;
+  const date = parseDate(iso)!;
+  return codec.write(date, zone, { ...context!, parts: date });
 }
 
 /** What a form sends: the output when it is text or a number, and standard text otherwise. */
@@ -44,13 +69,13 @@ export interface TimeParts {
 /** How a time comes from the application, or goes to it. */
 export interface TimeCodec<Value = unknown> {
   /** Gives `null` when the value is not understood. */
-  readTime(value: Value): TimeParts | null;
-  writeTime(time: TimeParts): Value;
+  readTime(value: Value, context?: FormatContext): TimeParts | null;
+  writeTime(time: TimeParts, context?: FormatContext): Value;
 }
 
 /** How a date with a time comes from the application, or goes to it. */
 export interface MomentCodec<Value = unknown> {
   /** Gives the milliseconds since 1970, or `null` when the value is not understood. */
-  readMoment(value: Value, zone: string): number | null;
-  writeMoment(moment: number, zone: string): Value;
+  readMoment(value: Value, zone: string, context?: FormatContext): number | null;
+  writeMoment(moment: number, zone: string, context?: FormatContext): Value;
 }

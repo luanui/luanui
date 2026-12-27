@@ -51,7 +51,9 @@ inEveryTarget('formats', (open) => {
     const screen = await open({ outputFormat: { read: () => null, write }, outputZone: 'UTC' });
     await screen.press('24122026');
     expect(screen.last()?.value).toBe('day 24');
-    expect(write).toHaveBeenLastCalledWith({ year: 2026, month: 12, day: 24 }, 'UTC');
+    const day = { year: 2026, month: 12, day: 24 };
+    const settings = expect.objectContaining({ format: 'dd/MM/yyyy', parts: day });
+    expect(write).toHaveBeenLastCalledWith(day, 'UTC', settings);
   });
 
   test('a failing output keeps the text, reports the error and delivers nothing', async () => {

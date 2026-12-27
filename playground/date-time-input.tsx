@@ -216,6 +216,7 @@ export function DateTimeInputPage() {
           ['`aspNetJson`', '`"/Date(1798133400000)/"`'],
           ['`dotNetTicks`', 'Ticks, as text'],
           ['`dateParts`', '`{ year, month, day, hour, minute, second }`'],
+          ["`patternDateTime('dd/MM/yyyy HH:mm')`", '`"24/12/2026 17:30"`'],
           ['your own', 'An object with `readMoment(value, zone)` and `writeMoment(moment, zone)`'],
         ],
       }}

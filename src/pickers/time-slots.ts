@@ -10,6 +10,8 @@ export interface TimeSlotsOptions extends Omit<TimeRange, 'times'> {
   hideUnavailable?: boolean;
   /** Content of each time of the list, such as "10:30, 2 places left". */
   renderTime?(time: string, date: string): Node | string;
+  /** Replace the built-in texts of the language. */
+  texts?: { label?: string; empty?: string };
 }
 
 /** `HH:mm:ss` in the clock of the format of the input. */
@@ -22,6 +24,7 @@ function textOf(time: string, format: string): string {
 }
 
 export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
+  const textsOf = (locale?: string) => ({ ...listTexts(locale), ...options.texts });
   /** The times of a day. The rules of the input say which ones cannot be chosen. */
   const choices = (date: string, state: PickerState) => {
     const { times } = options;
@@ -37,11 +40,12 @@ export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
   return {
     choices,
     render: options.renderTime,
+    texts: textsOf,
 
     column(date, state, choice) {
       const list = choices(date, state);
       const times = list.map((item) => item.value);
-      const texts = listTexts(state.locale);
+      const texts = textsOf(state.locale);
       const write = (at: Choice, index: number) => {
         if (!times[index]) return;
         [at.H, at.m, at.s] = times[index].split(':').map(Number);
@@ -128,7 +132,7 @@ export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
           box.style.visibility = date ? '' : 'hidden';
           if (!date) return;
           list = slots.choices(date, state);
-          const texts = listTexts(state.locale);
+          const texts = slots.texts(state.locale);
           box.setAttribute('aria-label', texts.label);
           const key = JSON.stringify([date, time, list]);
           if (key === drawn && slots === from) return;

@@ -83,11 +83,16 @@ marks the days between. The button of the end keeps the start already filled and
 start begins again. With `withTime`, each button chooses the date and time of its own side, and
 [`timeSlots()`](date-time-input.md#times-from-a-list) offers those times as a list.
 
+## Keyboard
+
+The keys of the [Date Input](date-input.md#keyboard) apply to each field, and Tab goes from the start to the end. With
+`withTime`, the keys of the [Date Time Input](date-time-input.md#keyboard) apply too.
+
 ## Styles
 
 The root has `.lu-date-range-input`, the sides `.lu-date-range__side--start` and `.lu-date-range__side--end`, and the
-dash `.lu-date-range__separator`.
+dash `.lu-date-range__separator`. [`partStyles()`](date-input.md#one-input-part-by-part) styles them in one input.
 
 ## Not checked yet
 
-- Use on a real phone and with a screen reader.
+- Use with a screen reader.

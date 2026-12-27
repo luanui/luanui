@@ -78,5 +78,5 @@ test('extras are kept as the application lists them', () => {
 test('formatDate calls the function of the application', () => {
   const format = vi.fn(() => 'text');
   expect(formatDate('date', format, 'es')).toBe('text');
-  expect(format).toHaveBeenCalledWith('date', 'es');
+  expect(format).toHaveBeenCalledWith('date', 'es', undefined);
 });

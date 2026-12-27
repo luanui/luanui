@@ -152,6 +152,7 @@ inEveryTarget('calendar', (start) => {
     expect(day(screen, '2026-12-10').textContent).toContain('3 places');
     expect(day(screen, '2026-12-11').querySelector('b')).not.toBeNull();
     expect(dialogOf(screen).textContent).toContain('Schedule');
+    expect(screen.root.querySelector('.lu-calendar__header')).toBeNull();
     await click(screen, '.shortcut');
     expect(dialogOf(screen).open).toBe(true);
     expect(screen.last()?.value).toBe('2026-12-31');

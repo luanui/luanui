@@ -42,6 +42,7 @@ import {
   rangeTexts,
   readSide,
   receiveRange,
+  shownContext,
   standardSide,
   writeSide,
 } from '../core/range';
@@ -115,6 +116,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       return {
         withTime: state.hasTime,
         format: state.pattern,
+        locale: props.locale,
         zone: state.screenZone,
         min: props.min,
         max: props.max,
@@ -191,7 +193,8 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     ): string {
       if (!value || !format) return text;
       try {
-        return formatDate(partsOfSide(value, state.config), format, locale);
+        const context = shownContext(value, state.config);
+        return formatDate(partsOfSide(value, state.config), format, locale, context);
       } catch (error) {
         if (props.onError) props.onError(error);
         return text;

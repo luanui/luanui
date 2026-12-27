@@ -252,6 +252,11 @@ export const commonOptions = [
   ['`messages`', 'built in', 'Replaces the error messages.'],
   ['`rootClass`, `rootStyle`', 'none', 'Styles of the whole component.'],
   ['`fieldClass`, `fieldStyle`', 'none', 'Styles of the field.'],
+  [
+    '`partStyles()` in `addons`',
+    'none',
+    'Styles of any other part, by its class, such as `lu-date-input__button`.',
+  ],
 ];
 /** For the components with one value. */
 export const singleOptions = [

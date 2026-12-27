@@ -10,6 +10,7 @@ import {
   rangeTexts,
   readSide,
   receiveRange,
+  shownContext,
   standardSide,
   writeSide,
 } from '../../src/core/range';
@@ -24,6 +25,16 @@ const times: RangeConfig = {
 const moments = { ...dates, valueFormat: timestamp, outputFormat: timestamp };
 
 describe('one side', () => {
+  test('tells a display format the settings, and the moment of a side with time', () => {
+    const moment = Date.parse('2026-01-10T12:00:00Z');
+    expect(shownContext('2026-01-10', dates)).toEqual({ format: dates.format });
+    expect(shownContext('2026-01-10T12:00:00Z', times)).toEqual({
+      format: times.format,
+      displayZone: times.zone,
+      moment,
+    });
+  });
+
   test('reads dates, keeping what is complete when a rule refuses it', () => {
     expect(readSide('10/01/2026', dates)).toMatchObject({ value: '2026-01-10', reason: null });
     expect(readSide('10/01', dates)).toMatchObject({ value: '', reason: 'incomplete', draft: '' });

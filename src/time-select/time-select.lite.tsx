@@ -33,6 +33,7 @@ import {
 import { timeList } from '../pickers/time-list';
 import type { Link } from '../core/field';
 import type { Messages } from '../core/messages';
+import type { FormatContext } from '../core/codec';
 import type { AddonsLink, PickerLink, PickerState } from '../core/picker';
 import type { Reason } from '../core/reading';
 import type { DateInputChange } from '../date-input/types';
@@ -68,6 +69,10 @@ export default function TimeSelect(props: TimeSelectProps) {
     get withSeconds(): boolean {
       return state.pattern.includes('ss');
     },
+    // For the formats of the application.
+    get formatting(): FormatContext {
+      return { format: state.pattern, locale: props.locale };
+    },
     get texts(): Messages {
       return { ...timeMessages(props.locale), ...props.messages };
     },
@@ -93,7 +98,8 @@ export default function TimeSelect(props: TimeSelectProps) {
       const show = !state.focused && !state.reason && state.known && props.displayFormat;
       if (!show) return state.text;
       try {
-        return formatDate(partsOfTime(state.known), props.displayFormat!, props.locale);
+        const parts = partsOfTime(state.known);
+        return formatDate(parts, props.displayFormat!, props.locale, state.formatting);
       } catch (error) {
         if (props.onError) props.onError(error);
         return state.text;

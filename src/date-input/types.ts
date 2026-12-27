@@ -1,4 +1,4 @@
-import type { DateCodec } from '../core/codec';
+import type { DateCodec, FormatContext } from '../core/codec';
 import type { DisplayFormat } from '../formats/display';
 import type { Addon, Picker } from '../core/picker';
 import type { ResolveYear } from '../core/format';
@@ -6,7 +6,7 @@ import type { Messages } from '../core/messages';
 import type { Reason } from '../core/reading';
 import type { Style } from '../core/style';
 
-export type { DateCodec, Messages, Reason, ResolveYear, Style };
+export type { DateCodec, FormatContext, Messages, Reason, ResolveYear, Style };
 
 /** Text by default, or whatever the chosen format uses. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

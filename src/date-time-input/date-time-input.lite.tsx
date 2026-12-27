@@ -46,6 +46,7 @@ import { detachAddons, detachPicker, formatDate, syncAddons, syncPicker } from '
 import { isRuleReason } from '../core/reading';
 import { applyStyle, joinClasses } from '../core/style';
 import { draftOf, timePicking } from '../core/time';
+import type { FormatContext } from '../core/codec';
 import type { DateTimeRules } from '../core/date-time';
 import type { Link } from '../core/field';
 import type { AddonsLink, PickerLink, PickerState } from '../core/picker';
@@ -94,6 +95,10 @@ export default function DateTimeInput(props: DateTimeInputProps) {
         resolveYear: props.resolveYear,
       };
     },
+    // For the formats of the application.
+    get formatting(): FormatContext {
+      return { format: state.pattern, locale: props.locale, displayZone: state.screenZone };
+    },
     get zoneShown(): string {
       return zoneName(state.screenZone);
     },
@@ -128,8 +133,10 @@ export default function DateTimeInput(props: DateTimeInputProps) {
       const show = !state.focused && !state.reason && state.known && props.displayFormat;
       if (!show) return state.text;
       try {
-        const wall = wallOf(Date.parse(state.known), state.screenZone);
-        return formatDate(partsOf(wall), props.displayFormat!, props.locale);
+        const moment = Date.parse(state.known);
+        const parts = partsOf(wallOf(moment, state.screenZone));
+        const context = { ...state.formatting, moment };
+        return formatDate(parts, props.displayFormat!, props.locale, context);
       } catch (error) {
         if (props.onError) props.onError(error);
         return state.text;
@@ -170,7 +177,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
       let problem = reading.reason;
       let output: unknown = null;
       try {
-        output = deliver(reading.moment, props.outputFormat, props.outputZone);
+        output = deliver(reading.moment, props.outputFormat, props.outputZone, state.formatting);
       } catch (error) {
         problem = 'failed';
         if (props.onError) props.onError(error);
@@ -245,7 +252,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
     // A reset gives the initial value back as ISO text, which the input accepts like a paste.
     let initial = '';
     try {
-      initial = receive(props.value, props.valueFormat, props.valueZone);
+      initial = receive(props.value, props.valueFormat, props.valueZone, state.formatting);
     } catch {
       // Already reported when the value was received.
     }
@@ -272,7 +279,9 @@ export default function DateTimeInput(props: DateTimeInputProps) {
     try {
       // The application giving back what it has just received changes nothing.
       const echo = !!state.sent && valueKey(props.value) === state.sent;
-      incoming = echo ? state.known : receive(props.value, props.valueFormat, props.valueZone);
+      incoming = echo
+        ? state.known
+        : receive(props.value, props.valueFormat, props.valueZone, state.formatting);
     } catch (error) {
       incoming = '?';
       if (props.onError) props.onError(error);
@@ -286,7 +295,8 @@ export default function DateTimeInput(props: DateTimeInputProps) {
       let problem = current === '?' ? 'unreadable' : reading?.reason || null;
       let output: unknown = null;
       try {
-        output = deliver(problem ? null : moment, props.outputFormat, props.outputZone);
+        const passed = problem ? null : moment;
+        output = deliver(passed, props.outputFormat, props.outputZone, state.formatting);
       } catch (error) {
         problem = 'failed';
         if (props.onError) props.onError(error);

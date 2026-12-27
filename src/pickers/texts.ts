@@ -12,6 +12,10 @@ export interface PickerTexts {
   cancel: string;
   confirm: string;
   days(amount: number): string;
+  /** Names of the months, from January, instead of the ones of the region. */
+  months?: string[];
+  /** Names of the days of the week, from Sunday, used both short and long. */
+  weekdays?: string[];
 }
 
 const builtIn: Record<Language, PickerTexts> = {

@@ -1,7 +1,7 @@
 // A date with a time. Inside the component a reading of the clock is `yyyy-MM-ddTHH:mm:ss`, and a moment
 // is the number of milliseconds since 1970.
 import { isCalendarDate, pad, parseDate } from './calendar-date';
-import type { MomentCodec } from './codec';
+import type { FormatContext, MomentCodec } from './codec';
 import type { WholeText } from './edit';
 import { type Field, regionalFormat, type ResolveYear, splitText, writeFields } from './format';
 import type { Reason } from './reading';
@@ -189,15 +189,27 @@ export function writeMomentText(moment: number, zone: string): string {
 }
 
 /** The value of the application as ISO text in UTC. A value that cannot be read gives `?`. */
-export function receive(value: unknown, codec?: MomentCodec, zone = 'UTC'): string {
+export function receive(
+  value: unknown,
+  codec?: MomentCodec,
+  zone = 'UTC',
+  context?: FormatContext,
+): string {
   if (value === undefined || value === null || value === '') return '';
-  const moment = codec ? codec.readMoment(value, zone) : momentOfText(value, zone);
+  const moment = codec ? codec.readMoment(value, zone, context) : momentOfText(value, zone);
   return moment === null || !(Math.abs(moment) <= 8.64e15) ? '?' : new Date(moment).toISOString();
 }
 
-export function deliver(moment: number | null, codec?: MomentCodec, zone = 'UTC'): unknown {
+export function deliver(
+  moment: number | null,
+  codec?: MomentCodec,
+  zone = 'UTC',
+  context?: FormatContext,
+): unknown {
   if (moment === null) return null;
-  return codec ? codec.writeMoment(moment, zone) : writeMomentText(moment, zone);
+  if (!codec) return writeMomentText(moment, zone);
+  const parts = wallClock(moment, zone);
+  return codec.writeMoment(moment, zone, { ...context!, moment, parts });
 }
 
 /** Writes a pasted ISO date with time, moment or reading of the clock, in the pattern of the field. */

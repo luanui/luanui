@@ -24,6 +24,7 @@ import { detachAddons, detachPicker, formatDate, syncAddons, syncPicker } from '
 import { applyRules, isRuleReason, readText, readValue } from '../core/reading';
 import { applyStyle, joinClasses } from '../core/style';
 import type { Link } from '../core/field';
+import type { FormatContext } from '../core/codec';
 import type { AddonsLink, PickerLink, PickerState } from '../core/picker';
 import type { Rules } from '../core/reading';
 import type { DateInputChange, DateInputProps } from './types';
@@ -67,6 +68,10 @@ export default function DateInput(props: DateInputProps) {
         resolveYear: props.resolveYear,
       };
     },
+    // For the formats of the application.
+    get formatting(): FormatContext {
+      return { format: state.pattern, locale: props.locale };
+    },
     get isDisabled(): boolean {
       return isOn(props.disabled);
     },
@@ -90,7 +95,7 @@ export default function DateInput(props: DateInputProps) {
       const date = !state.focused && !state.reason && parseDate(state.known);
       if (!date || !props.displayFormat) return state.text;
       try {
-        return formatDate(date, props.displayFormat, props.locale);
+        return formatDate(date, props.displayFormat, props.locale, state.formatting);
       } catch (error) {
         if (props.onError) props.onError(error);
         return state.text;
@@ -125,7 +130,12 @@ export default function DateInput(props: DateInputProps) {
       let problem = reading.reason;
       let output: unknown = null;
       try {
-        output = encode(reading.value || '', props.outputFormat, props.outputZone);
+        output = encode(
+          reading.value || '',
+          props.outputFormat,
+          props.outputZone,
+          state.formatting,
+        );
       } catch (error) {
         problem = 'failed';
         if (props.onError) props.onError(error);
@@ -186,7 +196,7 @@ export default function DateInput(props: DateInputProps) {
     // A reset gives the initial value back as standard text, which the input accepts like a paste.
     let initial = '';
     try {
-      initial = decode(props.value, props.valueFormat, props.valueZone);
+      initial = decode(props.value, props.valueFormat, props.valueZone, state.formatting);
     } catch {
       // Already reported when the value was received.
     }
@@ -213,7 +223,9 @@ export default function DateInput(props: DateInputProps) {
     try {
       // The application giving back what it has just received changes nothing.
       const echo = !!state.sent && valueKey(props.value) === state.sent;
-      incoming = echo ? state.known : decode(props.value, props.valueFormat, props.valueZone);
+      incoming = echo
+        ? state.known
+        : decode(props.value, props.valueFormat, props.valueZone, state.formatting);
     } catch (error) {
       incoming = '?';
       if (props.onError) props.onError(error);
@@ -227,7 +239,12 @@ export default function DateInput(props: DateInputProps) {
       let problem = reading.reason;
       let output: unknown = null;
       try {
-        output = encode(reading.value || '', props.outputFormat, props.outputZone);
+        output = encode(
+          reading.value || '',
+          props.outputFormat,
+          props.outputZone,
+          state.formatting,
+        );
       } catch (error) {
         problem = 'failed';
         if (props.onError) props.onError(error);

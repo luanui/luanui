@@ -25,6 +25,15 @@ Nothing has been published to npm yet.
 - Date Range Input, in the five frameworks: a period as dates or as dates with time, with length limits, unavailable
   days, a calendar that marks the period and wheels.
 - A page for each component on the site, with the same playground, events and sections.
+- `timeSlots()`: the time of a Date Time Input, or of a period with time, chosen from a list that follows the day.
+- `patternDateTime()`, a text format of your own pattern for a date with a time.
+- `partStyles()`, classes and styles for any visible part of one input.
+- Names of the months and days of the week of your own, in the `texts` of a picker.
+- Formats of your own and display functions receive the settings in use.
+
+### Changed
+
+- `renderHeader` of the calendar takes the place of its header instead of adding to it.
 
 ### Fixed
 

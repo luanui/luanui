@@ -1,14 +1,18 @@
 // How a date is shown while the input is not being used.
 import type { CalendarDate } from '../core/calendar-date';
-import type { TimeParts } from '../core/codec';
+import type { FormatContext, TimeParts } from '../core/codec';
 
 /** An input with time also gives the hour, minute and second. */
 type Shown = CalendarDate & { hour?: number; minute?: number; second?: number };
 
 /** How the Time Input shows its value while it is not being used. */
-export type TimeDisplayFormat = (time: TimeParts, locale?: string) => string;
+export type TimeDisplayFormat = (
+  time: TimeParts,
+  locale?: string,
+  context?: FormatContext,
+) => string;
 
-export type DisplayFormat = (date: Shown, locale?: string) => string;
+export type DisplayFormat = (date: Shown, locale?: string, context?: FormatContext) => string;
 
 const asDate = ({ year = 2000, month = 1, day = 1, hour = 0, minute = 0 }: Partial<Shown>) => {
   const date = new Date(0);

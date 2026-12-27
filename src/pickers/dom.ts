@@ -38,11 +38,25 @@ export function today(zone?: string): string {
   );
 }
 
-export const nameOf = (locale: string | undefined, options: Intl.DateTimeFormatOptions) => {
+export const nameOf = (
+  locale: string | undefined,
+  options: Intl.DateTimeFormatOptions,
+  names: { months?: string[]; weekdays?: string[] },
+) => {
   const format = new Intl.DateTimeFormat(locale, {
     calendar: 'gregory',
     timeZone: 'UTC',
     ...options,
   });
-  return (date: Date) => format.format(date);
+  // The order of the region is kept when the application gives its own names.
+  return (date: Date) =>
+    format
+      .formatToParts(date)
+      .map(
+        ({ type, value }) =>
+          (type === 'month' && names.months?.[date.getUTCMonth()]) ||
+          (type === 'weekday' && names.weekdays?.[date.getUTCDay()]) ||
+          value,
+      )
+      .join('');
 };

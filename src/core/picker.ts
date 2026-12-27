@@ -1,5 +1,7 @@
 // What the input and a picker know about each other. A replacement picker uses the same contract.
 
+import type { FormatContext } from './codec';
+
 /** Numbers chosen so far, by name: `d`, `M`, `y`, `H`, `m` and `s`. */
 export type Choice = Record<string, number>;
 
@@ -39,6 +41,8 @@ export interface TimeSlots {
   /** The times of a day, without the unavailable ones when they are hidden. */
   choices(date: string, state: PickerState): TimeChoices['choices'];
   render?(time: string, date: string): Node | string;
+  /** Name of the list, and what it says without times. */
+  texts(locale?: string): { label: string; empty: string };
   /** One wheel, which puts its time in `choice`. */
   column(date: string, state: PickerState, choice: Choice): WheelColumn;
   /** The list of the calendar. `chosen` receives `HH:mm:ss`. */
@@ -119,9 +123,10 @@ export interface Picker {
 /** Calls a function of the application. Some frameworks would take a direct call for an event. */
 export const formatDate = <Date>(
   date: Date,
-  format: (date: Date, locale?: string) => string,
+  format: (date: Date, locale?: string, context?: FormatContext) => string,
   locale?: string,
-): string => format(date, locale);
+  context?: FormatContext,
+): string => format(date, locale, context);
 
 export interface PickerLink {
   type?: string;

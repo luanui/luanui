@@ -10,7 +10,7 @@ export const cases = {
     styles: ['theme', 'date-input'],
   },
   'DateInput, complete': {
-    budget: 14 * 1024,
+    budget: 15 * 1024,
     names: ['DateInput', 'calendar', 'wheels', 'byDevice'],
     styles: ['theme', 'date-input', 'picker', 'calendar', 'wheels'],
   },
@@ -46,7 +46,7 @@ export const cases = {
     styles: ['theme', 'date-input', 'time-select', 'date-range', 'picker', 'calendar', 'wheels'],
   },
   'DateTimeInput, complete': {
-    budget: 17 * 1024,
+    budget: 18 * 1024,
     names: ['DateTimeInput', 'calendar', 'wheels', 'byDevice'],
     styles: ['theme', 'date-input', 'picker', 'calendar', 'wheels'],
   },

@@ -1,6 +1,6 @@
 // A time of day, with no date and no zone. Inside the component it is `HH:mm:ss`.
 import { pad } from './calendar-date';
-import type { TimeCodec } from './codec';
+import type { FormatContext, TimeCodec } from './codec';
 import { type Field, splitText, writeFields } from './format';
 import { languageOf } from './language';
 import type { Messages } from './messages';
@@ -110,16 +110,23 @@ export function readTime(text: string, fields: Field[], rules: TimeRules): TimeR
 }
 
 /** The value of the application. A value that cannot be read gives `?`. */
-export function receiveTime(value: unknown, codec?: TimeCodec): string {
+export function receiveTime(value: unknown, codec?: TimeCodec, context?: FormatContext): string {
   if (value === undefined || value === null || value === '') return '';
   if (!codec) return parseTime(value) || '?';
-  const parts = codec.readTime(value);
+  const parts = codec.readTime(value, context);
   return parts ? joinTime(parts) : '?';
 }
 
-export function deliverTime(time: string | null, seconds: boolean, codec?: TimeCodec): unknown {
+export function deliverTime(
+  time: string | null,
+  seconds: boolean,
+  codec?: TimeCodec,
+  context?: FormatContext,
+): unknown {
   if (!time) return null;
-  return codec ? codec.writeTime(partsOfTime(time)) : timeText(time, seconds);
+  if (!codec) return timeText(time, seconds);
+  const parts = partsOfTime(time);
+  return codec.writeTime(parts, { ...context!, parts });
 }
 
 /** Writes a pasted time in the pattern of the field. */

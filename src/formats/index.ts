@@ -7,7 +7,14 @@ import {
   writeDate,
 } from '../core/calendar-date';
 import type { DateCodec, MomentCodec } from '../core/codec';
-import { momentOfText, wallOf, writeMomentText } from '../core/date-time';
+import {
+  momentOfText,
+  parseDateTimeFormat,
+  readDateTime,
+  wallOf,
+  writeDateTime,
+  writeMomentText,
+} from '../core/date-time';
 import { parseFormat, writeText } from '../core/format';
 import { readText } from '../core/reading';
 import { dayIn, momentsOf, offsetAt, startOfDay, wallClock } from '../core/zone';
@@ -150,6 +157,15 @@ export const dateParts: DateCodec<CalendarDate> & MomentCodec<object> & { calend
   },
   writeMoment: (moment, zone) => wallClock(moment, zone),
 };
+/** Text in a pattern such as `dd/MM/yyyy HH:mm`, a reading of the clock of the zone. */
+export function patternDateTime(pattern: string): MomentCodec<string> {
+  const fields = parseDateTimeFormat(pattern);
+  return {
+    readMoment: (value, zone) => readDateTime(String(value), fields, { zone }).moment,
+    writeMoment: (moment, zone) => writeDateTime(wallOf(moment, zone), fields),
+  };
+}
+
 /** Text in a pattern such as `dd/MM/yyyy`. */
 export function patternText(pattern: string): DateCodec<string> {
   const fields = parseFormat(pattern);

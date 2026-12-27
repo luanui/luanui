@@ -75,7 +75,7 @@ export function wheels(options: WheelsOptions = {}): Picker {
         }
         const texts = textsFor(state.locale, config.texts);
         // With the time beside them, five or six wheels have no room for whole names.
-        const month = nameOf(state.locale, { month: state.time ? 'short' : 'long' });
+        const month = nameOf(state.locale, { month: state.time ? 'short' : 'long' }, texts);
         const date = (name: string, label: string, values: number[]): WheelColumn => ({
           name,
           label,

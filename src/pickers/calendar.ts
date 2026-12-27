@@ -14,6 +14,8 @@ export interface CalendarDay {
 
 export interface CalendarActions {
   value: string;
+  /** A date of the first month on screen, as `yyyy-MM-dd`. */
+  shown: string;
   locale?: string;
   /** Why a date cannot be chosen, or `null`. */
   check(date: string): string | null;
@@ -33,6 +35,7 @@ export interface CalendarOptions extends DialogOptions {
   time?: TimeSlots;
   /** Extra content of a day, such as the number of free slots. */
   renderDay?(day: CalendarDay): Node | string | null;
+  /** Replaces the lists of month and year, and the arrows beside them. */
   renderHeader?(actions: CalendarActions): Node;
   renderFooter?(actions: CalendarActions): Node;
 }
@@ -79,8 +82,9 @@ export function calendar(options: CalendarOptions = {}): Picker {
         render(true);
         if (state.time && config.time) {
           slots = config.time.list((time) => {
-            parts.select(`${dayOf()}T${time}`);
-            popup.close();
+            const stays = config.closeOnSelect === false;
+            parts.select(`${dayOf()}T${time}`, stays);
+            if (!stays) popup.close();
           });
           box.append(slots.element);
           drawSlots();
@@ -131,6 +135,7 @@ export function calendar(options: CalendarOptions = {}): Picker {
       };
       const actions = (): CalendarActions => ({
         value: state.value,
+        shown: toIso(focused),
         locale: state.locale,
         check: state.check,
         select,
@@ -151,7 +156,7 @@ export function calendar(options: CalendarOptions = {}): Picker {
           box.querySelector<HTMLElement>('.lu-calendar__next')!.focus();
         });
 
-        const monthName = nameOf(state.locale, { month: 'long' });
+        const monthName = nameOf(state.locale, { month: 'long' }, texts);
         const month = element('select', {
           class: 'lu-calendar__month',
           'aria-label': texts.month,
@@ -191,10 +196,11 @@ export function calendar(options: CalendarOptions = {}): Picker {
 
       function grid(month: Date): HTMLElement {
         const first = config.firstDay ?? firstDayOf(state.locale || navigator.language);
-        const short = nameOf(state.locale, { weekday: 'short' });
-        const long = nameOf(state.locale, { weekday: 'long' });
-        const full = nameOf(state.locale, { dateStyle: 'full' });
-        const title = nameOf(state.locale, { month: 'long', year: 'numeric' })(month);
+        const texts = textsFor(state.locale, config.texts);
+        const short = nameOf(state.locale, { weekday: 'short' }, texts);
+        const long = nameOf(state.locale, { weekday: 'long' }, texts);
+        const full = nameOf(state.locale, { dateStyle: 'full' }, texts);
+        const title = nameOf(state.locale, { month: 'long', year: 'numeric' }, texts)(month);
         const current = now();
 
         const names = element('tr');
@@ -226,7 +232,7 @@ export function calendar(options: CalendarOptions = {}): Picker {
             };
             const extra = config.renderDay?.(info);
             const label = [full(date), typeof extra === 'string' ? extra : extra?.textContent];
-            if (reason) label.push(textsFor(state.locale, config.texts).unavailable);
+            if (reason) label.push(texts.unavailable);
             const day = button(
               'lu-calendar__day',
               label.filter(Boolean).join(', '),
@@ -257,8 +263,7 @@ export function calendar(options: CalendarOptions = {}): Picker {
         const content = element('div', { class: 'lu-picker__content' });
         const texts = textsFor(state.locale, config.texts);
         box.setAttribute('aria-label', texts.open);
-        if (config.renderHeader) content.append(config.renderHeader(actions()));
-        content.append(header());
+        content.append(config.renderHeader ? config.renderHeader(actions()) : header());
         const months = element('div', { class: 'lu-calendar__months' });
         const start = utcDate(focused.getUTCFullYear(), focused.getUTCMonth() + 1, 1);
         for (let index = 0; index < (config.months || 1); index++)

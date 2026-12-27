@@ -1,6 +1,6 @@
 // A period with a start and an end. Each side is kept as `yyyy-MM-dd`, or with time as ISO text in UTC.
 import { parseDate, writeDate } from './calendar-date';
-import { type DateCodec, decode, encode, type MomentCodec } from './codec';
+import { type DateCodec, decode, encode, type FormatContext, type MomentCodec } from './codec';
 import {
   deliver,
   momentOfText,
@@ -27,6 +27,7 @@ export type EndMoment = 'next-day' | 'last-instant' | 'start-of-day';
 export interface RangeConfig {
   withTime: boolean;
   format: string;
+  locale?: string;
   /** Zone of what is shown and typed, with time. */
   zone: string;
   min?: string;
@@ -56,6 +57,19 @@ export interface Side {
 }
 
 const DAY = 86_400_000;
+
+/** The settings in use, for the formats of the application. */
+const contextOf = ({ format, locale, withTime, zone }: RangeConfig): FormatContext => ({
+  format,
+  locale,
+  displayZone: withTime ? zone : undefined,
+});
+
+/** The same for a display format, with the moment a side has when it has a time. */
+export const shownContext = (value: string, config: RangeConfig): FormatContext => ({
+  ...contextOf(config),
+  moment: config.withTime ? Date.parse(value) : undefined,
+});
 
 const side = (
   value = '',
@@ -118,14 +132,14 @@ const isMoment = (codec: RangeConfig['valueFormat']) => !!codec?.writeMoment && 
 /** One side of the value of the application. A value that cannot be read gives `?`. */
 function receiveSide(value: unknown, which: RangeSide, config: RangeConfig): string {
   const { valueFormat: codec, valueZone = 'UTC' } = config;
-  if (config.withTime) return receive(value, codec, valueZone);
+  if (config.withTime) return receive(value, codec, valueZone, contextOf(config));
   if (value === undefined || value === null || value === '') return '';
   if (which === 'end' && isMoment(codec) && (config.endMoment || 'next-day') === 'next-day') {
-    const moment = codec!.readMoment(value, valueZone);
+    const moment = codec!.readMoment(value, valueZone, contextOf(config));
     // The start of the next day belongs to the day before.
     return moment === null ? '?' : dayText(moment - 1, valueZone);
   }
-  const date = decode(value, codec, valueZone);
+  const date = decode(value, codec, valueZone, contextOf(config));
   return parseDate(date) ? date : '?';
 }
 
@@ -144,15 +158,15 @@ export function receiveRange(value: unknown, config: RangeConfig): [string, stri
 export function deliverSide(value: string, which: RangeSide, config: RangeConfig): unknown {
   if (!value) return null;
   const { outputFormat: codec, outputZone = 'UTC' } = config;
-  if (config.withTime) return deliver(Date.parse(value), codec, outputZone);
+  if (config.withTime) return deliver(Date.parse(value), codec, outputZone, contextOf(config));
   if (which === 'end' && isMoment(codec)) {
     const end = config.endMoment || 'next-day';
     if (end !== 'start-of-day') {
       const next = startOfDay(parseDate(addDays(value, 1))!, outputZone);
-      return codec!.writeMoment(end === 'next-day' ? next : next - 1, outputZone);
+      return deliver(end === 'next-day' ? next : next - 1, codec, outputZone, contextOf(config));
     }
   }
-  return encode(value, codec, outputZone);
+  return encode(value, codec, outputZone, contextOf(config));
 }
 
 /** What a form sends when the output is neither text nor a number. */

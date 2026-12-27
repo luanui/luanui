@@ -129,6 +129,7 @@ Text options can be HTML attributes. Functions, lists and objects are set as pro
 | `messages` | Built in | Replaces the validation messages |
 | `rootClass`, `rootStyle` | None | Classes and styles of the whole component |
 | `fieldClass`, `fieldStyle` | None | Classes and styles of the field |
+| `addons` | None | Extras, such as `clearButton()`. Any other part is styled with [`partStyles()`](#one-input-part-by-part) |
 
 ## Events
 
@@ -187,8 +188,12 @@ A text with an offset, such as `Z` or `-03:00`, is read with that offset.
 A format of your own is an object with `read(value, zone)`, which gives `{ year, month, day }` or `null`, and
 `write({ year, month, day }, zone)`.
 
+Both also receive the settings in use, as a last argument: `{ format, locale, displayZone }`, where `format` is the typing
+format and `displayZone` comes with a time. When a value goes out, it has the `parts` of the value too, and the `moment`
+in milliseconds when there is one. Display functions receive the same, as their third argument.
+
 `displayFormat` takes `displayStyle('long')`, `displayPattern("d 'de' MMMM 'de' yyyy")` or a function
-`(date, locale) => string`.
+`(date, locale, settings) => string`.
 
 ## Pickers and extras
 
@@ -208,10 +213,18 @@ Only what is imported reaches the application.
 | `firstDay` | First day of the week. `0` is Sunday. Follows the region |
 | `closeOnSelect` | `false` keeps it open after a choice |
 | `renderDay` | Extra content of each day, such as free slots |
-| `renderHeader`, `renderFooter` | Content of your own, such as `dayShortcuts([0, 7, 15])` |
+| `renderHeader` | Takes the place of the arrows and the lists of month and year |
+| `renderFooter` | Takes the place of the Today button, such as `dayShortcuts([0, 7, 15])` |
 
 `calendar` and `wheels` also take `typing: false`, to only choose, `zone`, in which today is calculated, and
-`texts`.
+`texts`. The names of the months and of the days of the week follow the region, and `texts` replaces them:
+
+```js
+calendar({ texts: { months: ['Jan', 'Feb', ...], weekdays: ['Sun', 'Mon', ...] } }); // 12 from January, 7 from Sunday
+```
+
+`renderHeader` and `renderFooter` receive `{ value, shown, locale, check, select, show, close }`, where `shown` is a date
+of the month on screen. A header of your own must name that month, and `show(date)` moves to another.
 
 A picker of your own is an object with a `type` and `attach({ container, field, select })`, which returns
 `update(state, config)` and `destroy()`.
@@ -239,6 +252,25 @@ system, and `data-lu-theme="dark"` or `"light"` on any element chooses one.
 
 The library keeps its rules in `@layer luanui`, so a plain class of the application wins. Without
 `date-input.css` the input keeps working, with no appearance of its own.
+
+## One input, part by part
+
+`partStyles()` gives classes and styles to any visible part of one input, by the name of its class. Parts drawn later, such
+as the days of the calendar, receive them too. The component and its field have `rootClass`, `rootStyle`, `fieldClass` and
+`fieldStyle`.
+
+```jsx
+import { DateInput, partStyles } from '@luanui/react';
+
+<DateInput
+  addons={[
+    partStyles({
+      'lu-date-input__button': { class: 'round' },
+      'lu-calendar__day': { style: { borderRadius: 0 } },
+    }),
+  ]}
+/>;
+```
 
 ## Keyboard
 

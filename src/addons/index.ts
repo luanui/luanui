@@ -3,6 +3,7 @@ import { parseDate } from '../core/calendar-date';
 import { parseFormat, splitText } from '../core/format';
 import { languageOf } from '../core/language';
 import type { Picker, PickerState } from '../core/picker';
+import type { Style } from '../core/style';
 import { button, element, toIso, today, utcDate } from '../pickers/dom';
 
 export interface ClearButtonOptions {
@@ -37,6 +38,95 @@ export function clearButton(options: ClearButtonOptions = {}): Picker {
           clear.hidden = !state.filled || state.disabled || state.readOnly;
         },
         destroy: () => clear.remove(),
+      };
+    },
+  };
+}
+
+export interface PartStyle {
+  /** CSS classes added to the ones of the library. */
+  class?: string;
+  /** CSS declarations, as text or as an object such as `{ borderRadius: 8 }`. */
+  style?: Style;
+}
+
+/** A declaration in text, where quotes and parentheses may hold a `;`. */
+const DECLARATION = /([-\w]+)\s*:\s*((?:"[^"]*"|'[^']*'|\((?:[^()]|\([^()]*\))*\)|[^;"'()])+)/g;
+
+function declare(part: HTMLElement, style: Style): void {
+  const declarations =
+    typeof style === 'string'
+      ? Object.fromEntries(
+          Array.from(style.matchAll(DECLARATION), ([, name, value]) => [name, value]),
+        )
+      : style;
+  for (const [key, value] of Object.entries(declarations)) {
+    const name = key.startsWith('--') ? key : key.replace(/[A-Z]/g, '-$&').toLowerCase();
+    const important = /\s*!\s*important\s*$/i;
+    const priority = important.test(String(value)) ? 'important' : '';
+    part.style.setProperty(name, String(value).replace(important, '').trim(), priority);
+    // The browser refuses a number without a unit where a length is expected.
+    if (typeof value === 'number' && !part.style.getPropertyValue(name)) {
+      part.style.setProperty(name, `${value}px`);
+    }
+  }
+}
+
+function withdraw(part: HTMLElement, style: Style): void {
+  const probe = document.createElement('div');
+  declare(probe, style);
+  Array.from(probe.style).forEach((name) => part.style.removeProperty(name));
+}
+
+/**
+ * Classes and declarations for any visible part of one input, by the name of its class, such as
+ * `lu-date-input__button` or `lu-calendar__day`. Parts drawn later receive them too.
+ */
+export function partStyles(parts: Record<string, PartStyle>): Picker {
+  return {
+    type: 'parts',
+    config: parts,
+    attach({ container }) {
+      // The two sides of a period share the component, which also holds what is between them.
+      // Angular has not written the classes of the component yet, only the ones of its sides.
+      const side = container.classList.contains('lu-date-range__side');
+      const root = side ? container.parentElement! : container;
+      let wanted: Record<string, PartStyle> = {};
+
+      const each = (act: (part: HTMLElement, own: PartStyle, classes: string[]) => void) => {
+        for (const [name, own] of Object.entries(wanted)) {
+          const found = Array.from(root.querySelectorAll<HTMLElement>(`.${name}`));
+          if (root.classList.contains(name)) found.push(root);
+          const classes = own.class?.split(/\s+/).filter(Boolean) || [];
+          found.forEach((part) => act(part, own, classes));
+        }
+      };
+      const add = () =>
+        each((part, { style }, classes) => {
+          // Adding a class that is there would be noticed as one more change.
+          for (const name of classes) if (!part.classList.contains(name)) part.classList.add(name);
+          if (style) declare(part, style);
+        });
+      // Only what is drawn again, or has its classes written again, needs them again.
+      const observer = new MutationObserver(add);
+      observer.observe(root, { subtree: true, childList: true, attributeFilter: ['class'] });
+
+      return {
+        update(_, config) {
+          each((part, { style }, classes) => {
+            part.classList.remove(...classes);
+            if (style) withdraw(part, style);
+          });
+          wanted = config as Record<string, PartStyle>;
+          add();
+        },
+        destroy() {
+          observer.disconnect();
+          each((part, { style }, classes) => {
+            part.classList.remove(...classes);
+            if (style) withdraw(part, style);
+          });
+        },
       };
     },
   };
