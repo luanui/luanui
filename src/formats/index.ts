@@ -133,7 +133,9 @@ export const jsDate: Both<Date> = {
 };
 
 /** Year, month and day. A date with a time also has hour, minute and second. */
-export const dateParts: DateCodec<CalendarDate> & MomentCodec<object> = {
+export const dateParts: DateCodec<CalendarDate> & MomentCodec<object> & { calendar: true } = {
+  // Its dates are days, not moments, as the Date Range Input needs to know.
+  calendar: true,
   read: (value) => {
     const { year, month, day } = Object(value) as CalendarDate;
     return isCalendarDate(year, month, day) ? { year, month, day } : null;

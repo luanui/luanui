@@ -6,6 +6,8 @@ export { default as TimeInput } from './time-input/time-input.lite';
 export type * from './time-input/types';
 export { default as TimeSelect } from './time-select/time-select.lite';
 export type * from './time-select/types';
+export { default as DateRangeInput } from './date-range-input/date-range-input.lite';
+export type * from './date-range-input/types';
 export * from './formats/index';
 export * from './pickers/index';
 export * from './addons/index';

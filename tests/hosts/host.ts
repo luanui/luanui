@@ -8,13 +8,15 @@ export interface App {
   remove(): void;
 }
 
-export type Component = 'DateInput' | 'DateTimeInput' | 'TimeInput' | 'TimeSelect';
+export type Component =
+  'DateInput' | 'DateTimeInput' | 'TimeInput' | 'TimeSelect' | 'DateRangeInput';
 
 export const tags: Record<Component, string> = {
   DateInput: 'lu-date-input',
   DateTimeInput: 'lu-date-time-input',
   TimeInput: 'lu-time-input',
   TimeSelect: 'lu-time-select',
+  DateRangeInput: 'lu-date-range-input',
 };
 
 export type Start = (

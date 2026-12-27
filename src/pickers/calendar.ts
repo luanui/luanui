@@ -71,6 +71,7 @@ export function calendar(options: CalendarOptions = {}): Picker {
         focused = new Date(dayOf() || now());
         pending = '';
         box.replaceChildren();
+        state.range?.reset();
         render(true);
         row = state.time?.row({
           time: timeOf(),
@@ -87,6 +88,12 @@ export function calendar(options: CalendarOptions = {}): Picker {
       const { box } = popup;
       const select = (date: string) => {
         if (state.check(date)) return;
+        if (state.range) {
+          const both = state.range.pick(date);
+          if (!both) return show(date, true);
+          parts.select(both);
+          return popup.close();
+        }
         if (state.time) {
           // The time already there is kept. The picker stays open for it.
           const time = timeOf();
@@ -216,7 +223,9 @@ export function calendar(options: CalendarOptions = {}): Picker {
             if (reason) day.setAttribute('aria-disabled', 'true');
             if (info.today) day.setAttribute('aria-current', 'date');
             day.addEventListener('click', () => select(iso));
-            row.append(element('td', { 'aria-selected': String(info.selected) }, day));
+            const holder = element('td', { 'aria-selected': String(info.selected) }, day);
+            state.range?.mark(holder, iso);
+            row.append(holder);
           }
           body.append(row);
         }
@@ -255,6 +264,14 @@ export function calendar(options: CalendarOptions = {}): Picker {
         if (focusDay || hadDay)
           box.querySelector<HTMLElement>('.lu-calendar__day[tabindex="0"]')!.focus();
       }
+
+      // The period follows the pointer and the focus before the end is chosen.
+      const preview = (event: Event) => {
+        const { date } = (event.target as HTMLElement).dataset;
+        if (date) state.range?.preview(box, date);
+      };
+      box.addEventListener('pointerover', preview);
+      box.addEventListener('focusin', preview);
 
       box.addEventListener('keydown', (event) => {
         if (!(event.target as HTMLElement).classList.contains('lu-calendar__day')) return;

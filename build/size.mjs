@@ -24,6 +24,27 @@ export const cases = {
     names: ['TimeSelect', 'clearButton', 'wheels', 'byDevice'],
     styles: ['theme', 'date-input', 'time-select', 'picker', 'wheels'],
   },
+  'DateRangeInput, complete': {
+    budget: 21 * 1024,
+    names: ['DateRangeInput', 'calendar', 'wheels', 'byDevice'],
+    styles: ['theme', 'date-input', 'date-range', 'picker', 'calendar', 'wheels'],
+  },
+  'All five components': {
+    budget: 31 * 1024,
+    names: [
+      'DateInput',
+      'DateTimeInput',
+      'TimeInput',
+      'TimeSelect',
+      'DateRangeInput',
+      'calendar',
+      'wheels',
+      'byDevice',
+      'clearButton',
+      'arrowKeys',
+    ],
+    styles: ['theme', 'date-input', 'time-select', 'date-range', 'picker', 'calendar', 'wheels'],
+  },
   'DateTimeInput, complete': {
     budget: 17 * 1024,
     names: ['DateTimeInput', 'calendar', 'wheels', 'byDevice'],

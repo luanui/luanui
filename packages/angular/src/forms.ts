@@ -8,6 +8,7 @@ import {
   type Validator,
 } from '@angular/forms';
 import DateInput from '../../../output/angular/src/date-input/date-input';
+import DateRangeInput from '../../../output/angular/src/date-range-input/date-range-input';
 import DateTimeInput from '../../../output/angular/src/date-time-input/date-time-input';
 import TimeInput from '../../../output/angular/src/time-input/time-input';
 import TimeSelect from '../../../output/angular/src/time-select/time-select';
@@ -19,6 +20,8 @@ const itselfWithTime = forwardRef(() => DateTimeInputForms);
 const itselfForTime = forwardRef(() => TimeInputForms);
 
 const itselfForSelect = forwardRef(() => TimeSelectForms);
+
+const itselfForRange = forwardRef(() => DateRangeInputForms);
 
 // A text the input never holds, so the next value is always taken as new.
 const FORGOTTEN = '\u0000';
@@ -32,11 +35,12 @@ const FORGOTTEN = '\u0000';
   ],
 })
 export class DateInputForms implements ControlValueAccessor, Validator {
-  protected readonly input: DateInput | DateTimeInput | TimeInput | TimeSelect =
+  protected readonly input: DateInput | DateTimeInput | TimeInput | TimeSelect | DateRangeInput =
     inject(DateInput, { self: true, optional: true }) ??
     inject(DateTimeInput, { self: true, optional: true }) ??
     inject(TimeInput, { self: true, optional: true }) ??
-    inject(TimeSelect, { self: true });
+    inject(TimeSelect, { self: true, optional: true }) ??
+    inject(DateRangeInput, { self: true });
   private readonly view = inject(ChangeDetectorRef);
   private revalidate?: () => void;
 
@@ -109,3 +113,15 @@ export class TimeInputForms extends DateInputForms {}
   ],
 })
 export class TimeSelectForms extends DateInputForms {}
+
+/** The same for the Date Range Input. */
+@Directive({
+  selector:
+    'lu-date-range-input[ngModel], lu-date-range-input[formControl], lu-date-range-input[formControlName]',
+  standalone: true,
+  providers: [
+    { provide: NG_VALUE_ACCESSOR, useExisting: itselfForRange, multi: true },
+    { provide: NG_VALIDATORS, useExisting: itselfForRange, multi: true },
+  ],
+})
+export class DateRangeInputForms extends DateInputForms {}

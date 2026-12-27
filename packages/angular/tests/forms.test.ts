@@ -8,6 +8,8 @@ import { userEvent } from 'vitest/browser';
 import {
   DateInput,
   DateInputForms,
+  DateRangeInput,
+  DateRangeInputForms,
   DateTimeInput,
   DateTimeInputForms,
   TimeInput,
@@ -183,6 +185,32 @@ test('a form control works with the Time Select', async () => {
   await press('{ArrowDown}{ArrowDown}{Enter}');
   expect(host.at.value).toBe('09:30');
   host.at.reset();
+  await settle();
+  expect(field.value).toBe('');
+});
+
+@Component({
+  selector: 'test-stay',
+  imports: [DateRangeInput, DateRangeInputForms, ReactiveFormsModule],
+  template: '<lu-date-range-input [formControl]="stay" format="dd/MM/yyyy" />',
+})
+class Stay {
+  stay = new FormControl<{ start: string; end: string } | null>({
+    start: '2026-01-01',
+    end: '2026-01-05',
+  });
+}
+
+test('a form control works with the Date Range Input', async () => {
+  const { host, field, press, settle } = await open(Stay);
+  expect(field.value).toBe('01/01/2026');
+  field.select();
+  await press('02012026');
+  expect(host.stay.value).toEqual({ start: '2026-01-02', end: '2026-01-05' });
+  field.select();
+  await press('09012026');
+  expect(host.stay.errors).toEqual({ date: 'wrong-order' });
+  host.stay.reset();
   await settle();
   expect(field.value).toBe('');
 });

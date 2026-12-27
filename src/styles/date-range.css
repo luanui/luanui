@@ -1,0 +1,27 @@
+/* The Date Range Input: two fields, and the period marked in the calendar. */
+@layer luanui {
+  .lu-date-range-input {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+  }
+  .lu-date-range__side {
+    display: inline-flex;
+    flex: 1 1 10em;
+    min-width: 0;
+    align-items: stretch;
+  }
+  .lu-date-range__side[data-invalid] .lu-date-input__field {
+    border-color: var(--lu-date-input-invalid-color, var(--lu-color-danger, #b3261e));
+    box-shadow: inset 0 0 0 1px var(--lu-date-input-invalid-color, var(--lu-color-danger, #b3261e));
+  }
+  .lu-date-range__separator {
+    opacity: 0.6;
+  }
+  .lu-calendar__grid td[data-between] {
+    background: color-mix(in srgb, var(--lu-color-primary, #3b3bd8) 18%, transparent);
+  }
+  .lu-wheels__title {
+    font-weight: 600;
+  }
+}

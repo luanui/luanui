@@ -32,6 +32,19 @@ export interface TimePicking {
   move(value: string, text: string, caret: number, amount: number): string;
 }
 
+export interface RangePicking {
+  /** The start already chosen while the end is not, or an empty text. */
+  from(): string;
+  /** Name of the date being chosen. */
+  title(): string;
+  reset(): void;
+  /** Marks the cell of a day. */
+  mark(cell: HTMLElement, date: string): void;
+  preview(box: HTMLElement, date: string): void;
+  /** Gives the value to select once both are chosen, or an empty text. */
+  pick(date: string): string;
+}
+
 export interface TimeChoices {
   choices: { value: string; text: string; disabled: boolean }[];
   label: string;
@@ -59,6 +72,8 @@ export interface PickerState {
   time?: TimePicking;
   /** Given by an input that only chooses from a list, where values are `HH:mm:ss`. */
   list?: TimeChoices;
+  /** Given by an input with a start and an end, to choose both. */
+  range?: RangePicking;
   /** Given by an input of time alone, where values are `HH:mm:ss`. */
   move?: TimePicking['move'];
 }

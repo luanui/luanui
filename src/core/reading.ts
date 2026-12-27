@@ -8,6 +8,9 @@ export type Reason =
   | 'after-max'
   | 'unavailable'
   | 'off-interval'
+  | 'wrong-order'
+  | 'too-short'
+  | 'too-long'
   | 'unreadable'
   | 'failed';
 

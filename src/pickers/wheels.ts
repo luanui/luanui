@@ -28,6 +28,7 @@ export function wheels(options: WheelsOptions = {}): Picker {
       const timers: Record<string, ReturnType<typeof setTimeout>> = {};
       const popup = dialog(parts, 'wheels', (box) => {
         Object.keys(timers).forEach(rest);
+        state.range?.reset();
         if (state.list) {
           const at = state.list.choices.findIndex((item) => item.value === state.value);
           choice = { t: Math.max(0, at) };
@@ -198,13 +199,27 @@ export function wheels(options: WheelsOptions = {}): Picker {
         confirm.addEventListener('click', () => {
           for (const name of Object.keys(timers)) set(named(name), shownBy(named(name)));
           if (refused(choice)) return;
-          parts.select(valueOf(choice));
+          if (!state.range) parts.select(valueOf(choice));
+          else {
+            const both = state.range.pick(valueOf(choice));
+            // Then the wheels of the end.
+            if (!both) return show(box);
+            parts.select(both);
+          }
           popup.close();
         });
         return element(
           'div',
           { class: 'lu-picker__content' },
-          element('div', { class: 'lu-wheels__header' }, cancel, confirm),
+          element(
+            'div',
+            { class: 'lu-wheels__header' },
+            cancel,
+            ...(state.range
+              ? [element('span', { class: 'lu-wheels__title' }, state.range.title())]
+              : []),
+            confirm,
+          ),
           element(
             'div',
             { class: 'lu-wheels__columns' },

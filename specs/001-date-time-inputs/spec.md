@@ -481,8 +481,8 @@ with the wheels.
   | Time Select, complete | 14 KB |
   | Date Input, complete: with calendar and wheels | 14 KB |
   | Date Time Input, complete | 17 KB |
-  | Date Range Input, complete | 16 KB |
-  | All five components | 26 KB |
+  | Date Range Input, complete | 21 KB |
+  | All five components | 31 KB |
 
 - **FR-064**: Components MUST NOT run background work while idle or after being removed from the screen.
 

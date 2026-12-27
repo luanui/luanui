@@ -1,0 +1,631 @@
+import {
+  onMount,
+  onUnMount,
+  onUpdate,
+  Show,
+  useMetadata,
+  useRef,
+  useStore,
+} from '@builder.io/mitosis';
+import { formText, valueKey } from '../core/codec';
+import {
+  regionalDateTimeFormat,
+  dayOfLimit,
+  checkWall,
+  wholeDateTime,
+  zoneName,
+} from '../core/date-time';
+import { editText } from '../core/edit';
+import {
+  browserEvent,
+  focusMoved,
+  noteChange,
+  followFocus,
+  hasLeft,
+  erasesForward,
+  followReset,
+  isFinished,
+  isOn,
+  showReason,
+  stopFollowing,
+  takeChange,
+} from '../core/field';
+import { parseFormat, regionalFormat } from '../core/format';
+import { detachAddons, detachPicker, formatDate, syncAddons, syncPicker } from '../core/picker';
+import {
+  deliverSide,
+  judgeRange,
+  judgeSide,
+  partsOfSide,
+  rangeMessages,
+  rangePicking,
+  rangeTexts,
+  readSide,
+  receiveRange,
+  standardSide,
+  writeSide,
+} from '../core/range';
+import { applyRules } from '../core/reading';
+import { applyStyle, joinClasses } from '../core/style';
+import { timePicking } from '../core/time';
+import { parseDateTimeFormat } from '../core/date-time';
+import type { Link } from '../core/field';
+import type { Messages } from '../core/messages';
+import type { AddonsLink, PickerLink, PickerState } from '../core/picker';
+import type { RangeChoosing, RangeConfig, Side } from '../core/range';
+import type { Reason } from '../core/reading';
+import type { DateRangeInputChange, DateRangeInputProps } from './types';
+
+useMetadata({
+  angular: {
+    selector: 'lu-date-range-input',
+    nativeAttributes: ['value', 'disabled', 'readOnly', 'required'],
+  },
+});
+
+export default function DateRangeInput(props: DateRangeInputProps) {
+  const container = useRef<HTMLDivElement>(null);
+  const startBox = useRef<HTMLSpanElement>(null);
+  const endBox = useRef<HTMLSpanElement>(null);
+  const startField = useRef<HTMLInputElement>(null);
+  const endField = useRef<HTMLInputElement>(null);
+
+  // State never shares a name with an option, because some targets would mix them.
+  const state = useStore({
+    startText: '',
+    endText: '',
+    reason: '',
+    // The side with the problem, or an empty text.
+    side: '',
+    startSubmitted: '',
+    endSubmitted: '',
+    // Both values as `start|end`. See the Date Input for how the two are used.
+    received: '',
+    known: '',
+    typing: false,
+    sent: '',
+    focused: false,
+    link: {} as Link,
+    startLink: {} as Link,
+    endLink: {} as Link,
+    // What is on screen, kept here because React effects may hold an older state.
+    screen: {
+      start: '',
+      end: '',
+      startDraft: '',
+      endDraft: '',
+      startRange: null as RangeChoosing | null,
+      endRange: null as RangeChoosing | null,
+    },
+    startPicker: {} as PickerLink,
+    endPicker: {} as PickerLink,
+    startAddons: {} as AddonsLink,
+    endAddons: {} as AddonsLink,
+    get hasTime(): boolean {
+      return isOn(props.withTime);
+    },
+    get screenZone(): string {
+      return props.displayZone || 'local';
+    },
+    get pattern(): string {
+      if (props.format) return props.format;
+      return state.hasTime ? regionalDateTimeFormat(props.locale) : regionalFormat(props.locale);
+    },
+    get config(): RangeConfig {
+      return {
+        withTime: state.hasTime,
+        format: state.pattern,
+        zone: state.screenZone,
+        min: props.min,
+        max: props.max,
+        step: Number(props.step) || 0,
+        repeatedTime: props.repeatedTime,
+        isUnavailable: props.isUnavailable,
+        unavailableWeekdays: props.unavailableWeekdays,
+        resolveYear: props.resolveYear,
+        minDays: Number(props.minDays) || 0,
+        maxDays: Number(props.maxDays) || 0,
+        allowUnavailable: isOn(props.allowUnavailable),
+        valueFormat: props.valueFormat as RangeConfig['valueFormat'],
+        outputFormat: props.outputFormat as RangeConfig['outputFormat'],
+        valueZone: props.valueZone,
+        outputZone: props.outputZone,
+        endMoment: props.endMoment,
+      };
+    },
+    get texts(): Messages {
+      return { ...rangeMessages(props.locale), ...props.messages };
+    },
+    get startAccessible(): string {
+      return props.startLabel || (props.inputId ? '' : rangeTexts(props.locale).start);
+    },
+    get endAccessible(): string {
+      return props.endLabel || (props.endInputId ? '' : rangeTexts(props.locale).end);
+    },
+    get zoneShown(): string {
+      return zoneName(state.screenZone);
+    },
+    get isZoneVisible(): boolean {
+      return state.hasTime && isOn(props.showZone);
+    },
+    get keyboard(): 'text' | 'numeric' {
+      return state.pattern.includes('a') ? 'text' : 'numeric';
+    },
+    get isDisabled(): boolean {
+      return isOn(props.disabled);
+    },
+    get isReadOnly(): boolean {
+      return isOn(props.readOnly);
+    },
+    get isRequired(): boolean {
+      return isOn(props.required);
+    },
+    get isStartWrong(): boolean {
+      const unfinished = state.typing && state.reason === 'incomplete';
+      return isOn(props.invalid) || (!!state.reason && state.side !== 'end' && !unfinished);
+    },
+    get isEndWrong(): boolean {
+      const unfinished = state.typing && state.reason === 'incomplete';
+      return isOn(props.invalid) || (!!state.reason && state.side !== 'start' && !unfinished);
+    },
+    get rootClasses(): string {
+      return joinClasses('lu-date-input lu-date-range-input', props.rootClass);
+    },
+    get fieldClasses(): string {
+      return joinClasses('lu-date-input__field', props.fieldClass);
+    },
+    // Everything that changes the text is read in these getters, where Svelte sees it.
+    get startShown(): string {
+      const format = state.focused || state.reason ? undefined : props.displayFormat;
+      return state.display(state.startText, state.known.split('|')[0], format, props.locale);
+    },
+    get endShown(): string {
+      const format = state.focused || state.reason ? undefined : props.displayFormat;
+      return state.display(state.endText, state.known.split('|')[1] || '', format, props.locale);
+    },
+    display(
+      text: string,
+      value: string,
+      format: DateRangeInputProps['displayFormat'],
+      locale?: string,
+    ): string {
+      if (!value || !format) return text;
+      try {
+        return formatDate(partsOfSide(value, state.config), format, locale);
+      } catch (error) {
+        if (props.onError) props.onError(error);
+        return text;
+      }
+    },
+    /** Says why a date cannot be chosen, also as the end of a period already started. */
+    refusal(date: string, from: string): string | null {
+      const own = applyRules(date, state.config).reason;
+      return own || (from && date >= from ? judgeRange(from, date, state.config) : null);
+    },
+    pickerState(draft: string, text: string, range: RangeChoosing | null): PickerState {
+      const limits = state.config;
+      const zone = limits.zone;
+      return {
+        value: draft,
+        filled: !!text,
+        format: limits.format,
+        locale: props.locale,
+        disabled: state.isDisabled,
+        readOnly: state.isReadOnly,
+        min: state.hasTime ? dayOfLimit(props.min, zone) : props.min,
+        max: state.hasTime ? dayOfLimit(props.max, zone) : props.max,
+        time: state.hasTime
+          ? timePicking(
+              zone,
+              limits.step || 0,
+              parseDateTimeFormat(limits.format, limits.resolveYear),
+            )
+          : undefined,
+        check: (value: string) =>
+          state.hasTime ? checkWall(value, limits) : state.refusal(value, range?.from() || ''),
+        range: range || undefined,
+        onOpen: () => {
+          if (props.onOpen) props.onOpen();
+        },
+        onClose: () => {
+          state.handleCommit();
+          if (props.onClose) props.onClose();
+        },
+      };
+    },
+    refreshPickers() {
+      const { startDraft, endDraft, start, end } = state.screen;
+      // With dates, each button chooses the period. With time, each side has its own date and time.
+      if (!state.hasTime && !state.screen.startRange) {
+        state.screen.startRange = rangePicking('start');
+        state.screen.endRange = rangePicking('end');
+      }
+      const startRange = state.hasTime ? null : state.screen.startRange;
+      const endRange = state.hasTime ? null : state.screen.endRange;
+      const labels = rangeTexts(props.locale);
+      if (startRange) startRange.update(startDraft, endDraft, labels);
+      if (endRange) endRange.update(startDraft, endDraft, labels);
+      syncPicker(
+        state.startPicker,
+        props.picker,
+        startBox,
+        startField,
+        state.pickerState(startDraft, start, startRange),
+      );
+      // An empty end opens on the month of the start.
+      syncPicker(
+        state.endPicker,
+        props.picker,
+        endBox,
+        endField,
+        state.pickerState(endRange ? endDraft || startDraft : endDraft, end, endRange),
+      );
+      syncAddons(
+        state.startAddons,
+        props.addons,
+        startBox,
+        startField,
+        state.pickerState(startDraft, start, null),
+      );
+      syncAddons(
+        state.endAddons,
+        props.addons,
+        endBox,
+        endField,
+        state.pickerState(endDraft, end, null),
+      );
+    },
+    /** Each field carries its own problem, and the end the one of the period. */
+    showProblems(message: string, at: string) {
+      const first = at === 'start' || message === 'failed' ? message : '';
+      showReason(startField, first, state.texts, props.locale);
+      showReason(endField, at !== 'start' ? message : '', state.texts, props.locale);
+    },
+    /** Judges both texts and shows the result. Gives what to tell the application. */
+    judge(start: Side, end: Side, startWritten: string, endWritten: string): DateRangeInputChange {
+      let problem: Reason | null = start.reason || end.reason;
+      let at = start.reason ? 'start' : end.reason ? 'end' : '';
+      if (!problem && (startWritten || endWritten)) {
+        if (!startWritten || !endWritten) {
+          problem = 'incomplete';
+          at = startWritten ? 'end' : 'start';
+        } else {
+          problem = judgeRange(start.value, end.value, state.config);
+          // The end is the one to change.
+          at = '';
+        }
+      }
+      let output: DateRangeInputChange['value'] = null;
+      if (!problem && startWritten) {
+        try {
+          output = {
+            start: deliverSide(start.value, 'start', state.config),
+            end: deliverSide(end.value, 'end', state.config),
+          };
+        } catch (error) {
+          problem = 'failed';
+          if (props.onError) props.onError(error);
+        }
+      }
+      const first = output ? start.value : '';
+      const last = output ? end.value : '';
+      const message = problem || '';
+      state.showProblems(message, at);
+      // Before the state, because some targets react to each change at once.
+      state.screen.start = startWritten;
+      state.screen.end = endWritten;
+      state.screen.startDraft = start.draft;
+      state.screen.endDraft = end.draft;
+      state.startText = startWritten;
+      state.endText = endWritten;
+      state.reason = message;
+      state.side = at;
+      state.startSubmitted = formText(output?.start, standardSide(first, state.config));
+      state.endSubmitted = formText(output?.end, standardSide(last, state.config));
+      state.known = `${first}|${last}`;
+      return {
+        value: output,
+        reason: problem,
+        field: (at || null) as DateRangeInputChange['field'],
+        text: { start: startWritten, end: endWritten },
+        ...(state.hasTime && {
+          zone: zoneName(state.screenZone),
+          ambiguous: start.ambiguous || end.ambiguous,
+        }),
+      };
+    },
+    /** Tells the application what the user has written. */
+    take(startWritten: string, endWritten: string) {
+      const change = state.judge(
+        readSide(startWritten, state.config),
+        readSide(endWritten, state.config),
+        startWritten,
+        endWritten,
+      );
+      state.sent = valueKey(change.value);
+      state.typing = true;
+      noteChange(state.link, change);
+      if (props.onValueChange) props.onValueChange(change);
+    },
+    sideOf(element: HTMLElement): string {
+      return element.closest('.lu-date-range__side--start') ? 'start' : 'end';
+    },
+    handleInput(event: Event) {
+      const input = event.target as HTMLInputElement;
+      const which = state.sideOf(input);
+      // Both dates, chosen in the picker.
+      const both = !state.hasTime && /^(\d{4}-\d\d-\d\d)\/(\d{4}-\d\d-\d\d)$/.exec(input.value);
+      if (both) {
+        const start = writeSide(both[1], state.config);
+        const end = writeSide(both[2], state.config);
+        input.value = which === 'start' ? start : end;
+        state.take(start, end);
+        state.handleCommit();
+        state.refreshPickers();
+        return;
+      }
+      const previous = which === 'start' ? state.screen.start : state.screen.end;
+      const limits = state.config;
+      const fields = state.hasTime
+        ? parseDateTimeFormat(limits.format, limits.resolveYear)
+        : parseFormat(limits.format, limits.resolveYear);
+      const whole = state.hasTime ? wholeDateTime(limits.zone) : undefined;
+      const caret = input.selectionStart || 0;
+      // A moment with its offset is read as it is, before it is written as a reading of the clock.
+      const offset = state.hasTime && /(Z|[+-]\d\d:?\d\d)\s*$/.test(input.value) ? input.value : '';
+      const edit = editText(previous, input.value, caret, fields, erasesForward(event), whole);
+      const changed = edit.text !== previous;
+      input.value = edit.text;
+      input.setSelectionRange(edit.caret, edit.caret);
+      if (!changed) return;
+      const other = which === 'start' ? state.screen.end : state.screen.start;
+      if (offset) {
+        const exact = readSide(offset, limits);
+        const rest = readSide(other, limits);
+        const change =
+          which === 'start'
+            ? state.judge(exact, rest, edit.text, other)
+            : state.judge(rest, exact, other, edit.text);
+        state.sent = valueKey(change.value);
+        noteChange(state.link, change);
+        if (props.onValueChange) props.onValueChange(change);
+      } else if (which === 'start') state.take(edit.text, other);
+      else state.take(other, edit.text);
+      if (isFinished(event, input)) state.handleCommit();
+      state.refreshPickers();
+    },
+    handleFocus(event: FocusEvent) {
+      const which = state.sideOf(event.target as HTMLElement);
+      // The typing format is back before the user can change anything.
+      if (!state.focused) {
+        (event.target as HTMLInputElement).value =
+          which === 'start' ? state.screen.start : state.screen.end;
+      }
+      state.focused = true;
+      if (focusMoved(state.link, true) && props.onFocus) props.onFocus(browserEvent(event));
+    },
+    handleCommit() {
+      // Called here, not in a helper, so that Angular sees an event.
+      const change = takeChange(state.link) as DateRangeInputChange | undefined;
+      if (change && props.onChange) props.onChange(change);
+    },
+    handleKey(event: KeyboardEvent) {
+      if (event.key === 'Enter') state.handleCommit();
+    },
+    handleBlur(event: FocusEvent) {
+      if (!hasLeft(container, event.relatedTarget) || !focusMoved(state.link, false)) return;
+      state.typing = false;
+      state.focused = false;
+      state.handleCommit();
+      if (props.onBlur) props.onBlur(browserEvent(event));
+    },
+  });
+
+  onMount(() => {
+    // A reset gives the initial values back as standard text, which the fields accept like a paste.
+    let initial = ['', ''];
+    try {
+      initial = receiveRange(props.value, state.config);
+    } catch {
+      // Already reported when the value was received.
+    }
+    followReset(state.startLink, startField, initial[0] === '?' ? '' : initial[0]);
+    followReset(state.endLink, endField, initial[1] === '?' ? '' : initial[1]);
+    state.showProblems(state.reason, state.side);
+    applyStyle(container, props.rootStyle);
+    applyStyle(startField, props.fieldStyle);
+    applyStyle(endField, props.fieldStyle);
+    followFocus(container, startField);
+    state.refreshPickers();
+    if (props.fieldRef) props.fieldRef(startField);
+    // After the framework has put the input on the page.
+    if (isOn(props.autoFocus)) setTimeout(() => startField?.focus());
+  });
+
+  onUnMount(() => {
+    if (props.fieldRef) props.fieldRef(null);
+    detachAddons(state.startAddons);
+    detachAddons(state.endAddons);
+    detachPicker(state.startPicker);
+    detachPicker(state.endPicker);
+    stopFollowing(state.startLink);
+    stopFollowing(state.endLink);
+  });
+
+  onUpdate(() => {
+    let incoming = '';
+    try {
+      // The application giving back what it has just received changes nothing.
+      const echo = !!state.sent && valueKey(props.value) === state.sent;
+      incoming = echo ? state.known : receiveRange(props.value, state.config).join('|');
+    } catch (error) {
+      incoming = '?|?';
+      if (props.onError) props.onError(error);
+    }
+    const isNew = incoming !== state.received && incoming !== state.known;
+    const current = isNew ? incoming : state.known;
+    state.received = incoming;
+    if (isNew || current !== '|') {
+      const [first, last] = current.split('|');
+      if (first === '?') {
+        state.judge(judgeSide('', state.config), judgeSide('', state.config), '', '');
+        state.reason = 'unreadable';
+        state.known = current;
+        state.showProblems('unreadable', '');
+      } else {
+        state.judge(
+          judgeSide(first || '', state.config),
+          judgeSide(last || '', state.config),
+          writeSide(first || '', state.config),
+          writeSide(last || '', state.config),
+        );
+        // A value of the application that a rule refuses is still the value on screen.
+        state.known = current;
+      }
+    } else if (state.screen.start || state.screen.end) {
+      // What the user wrote may be judged differently by new rules.
+      const start = state.screen.start;
+      const end = state.screen.end;
+      const before = state.reason;
+      const change = state.judge(
+        readSide(start, state.config),
+        readSide(end, state.config),
+        start,
+        end,
+      );
+      if ((change.reason || '') !== before) {
+        noteChange(state.link, change);
+        state.sent = valueKey(change.value);
+        if (props.onValueChange) props.onValueChange(change);
+        state.handleCommit();
+      }
+    } else {
+      state.known = current;
+      state.showProblems(state.reason, state.side);
+    }
+    if (isNew) {
+      // A value of the application leaves nothing of the user to report.
+      state.sent = '';
+      noteChange(state.link, undefined);
+    }
+    state.refreshPickers();
+  }, [
+    props.value,
+    props.withTime,
+    props.valueZone,
+    props.outputZone,
+    props.displayZone,
+    props.format,
+    props.locale,
+    props.min,
+    props.max,
+    props.step,
+    props.minDays,
+    props.maxDays,
+    props.allowUnavailable,
+    props.unavailableWeekdays,
+    props.endMoment,
+    props.messages,
+  ]);
+
+  onUpdate(() => {
+    applyStyle(container, props.rootStyle);
+    applyStyle(startField, props.fieldStyle);
+    applyStyle(endField, props.fieldStyle);
+  }, [props.rootStyle, props.fieldStyle]);
+
+  onUpdate(() => {
+    state.refreshPickers();
+  }, [
+    state.known,
+    state.reason,
+    state.startText,
+    state.endText,
+    props.picker,
+    props.addons,
+    props.disabled,
+    props.readOnly,
+    props.isUnavailable,
+  ]);
+
+  return (
+    <div
+      ref={container}
+      role="group"
+      class={state.rootClasses}
+      aria-describedby={props.describedBy}
+      data-size={props.size || 'medium'}
+      data-disabled={state.isDisabled ? '' : undefined}
+      data-readonly={state.isReadOnly ? '' : undefined}
+    >
+      <span
+        ref={startBox}
+        class="lu-date-range__side lu-date-range__side--start"
+        data-invalid={state.isStartWrong ? '' : undefined}
+      >
+        <input
+          class={state.fieldClasses}
+          type="text"
+          inputMode={state.keyboard}
+          autoComplete="off"
+          ref={startField}
+          id={props.inputId}
+          aria-label={state.startAccessible || undefined}
+          value={state.startShown}
+          placeholder={props.placeholder || state.pattern}
+          disabled={state.isDisabled}
+          readOnly={state.isReadOnly}
+          required={state.isRequired}
+          aria-invalid={state.isStartWrong ? 'true' : undefined}
+          onInput={(event) => state.handleInput(event)}
+          onKeyDown={(event) => state.handleKey(event)}
+          onFocus={(event) => state.handleFocus(event)}
+          onBlur={(event) => state.handleBlur(event)}
+        />
+      </span>
+      <span class="lu-date-range__separator" aria-hidden="true">
+        –
+      </span>
+      <span
+        ref={endBox}
+        class="lu-date-range__side lu-date-range__side--end"
+        data-invalid={state.isEndWrong ? '' : undefined}
+      >
+        <input
+          class={state.fieldClasses}
+          type="text"
+          inputMode={state.keyboard}
+          autoComplete="off"
+          ref={endField}
+          id={props.endInputId}
+          aria-label={state.endAccessible || undefined}
+          value={state.endShown}
+          placeholder={props.placeholder || state.pattern}
+          disabled={state.isDisabled}
+          readOnly={state.isReadOnly}
+          required={state.isRequired}
+          aria-invalid={state.isEndWrong ? 'true' : undefined}
+          onInput={(event) => state.handleInput(event)}
+          onKeyDown={(event) => state.handleKey(event)}
+          onFocus={(event) => state.handleFocus(event)}
+          onBlur={(event) => state.handleBlur(event)}
+        />
+      </span>
+      <Show when={state.isZoneVisible}>
+        <span class="lu-date-input__zone">{state.zoneShown}</span>
+      </Show>
+      <input
+        type="hidden"
+        name={props.startName}
+        value={state.startSubmitted}
+        disabled={state.isDisabled}
+      />
+      <input
+        type="hidden"
+        name={props.endName}
+        value={state.endSubmitted}
+        disabled={state.isDisabled}
+      />
+    </div>
+  );
+}

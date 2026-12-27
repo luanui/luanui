@@ -22,6 +22,9 @@ Nothing has been published to npm yet.
   button, the arrow keys and formats of its own.
 - Time Select, in the five frameworks: times generated or given, unavailable ones shown or hidden, found by their
   digits, with content of your own, and a single wheel.
+- Date Range Input, in the five frameworks: a period as dates or as dates with time, with length limits, unavailable
+  days, a calendar that marks the period and wheels.
+- A page for each component on the site, with the same playground, events and sections.
 
 ### Fixed
 
