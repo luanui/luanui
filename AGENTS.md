@@ -26,6 +26,7 @@ UI component library written once in Mitosis and compiled to Angular, React, Vue
 - `npm run size`: checks the size budgets
 - `npm run check`: everything above, as on GitHub
 - `npm run playground`: React page for manual checks
+- `npm run site`: builds the same page to `dist/site/`
 
 On Windows, if PowerShell blocks `npm`, use `npm.cmd`. The tests need `npx playwright install` once.
 

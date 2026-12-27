@@ -97,3 +97,6 @@ A date without a time is `incomplete`. Midnight is never assumed.
 The maintainer raised the budgets to 14 KB for the complete Date Input and 17 KB for the complete Date Time Input.
 
 Found on the way and fixed, also in the Date Input: a refused typed value is checked again when a limit changes.
+
+Checked on 2026-12-26: 20 consecutive runs of the complete suite without a failure, and the complete suite with React
+18.3.1 and Angular 21.2.28. Still to do by hand: a real phone, Safari on a real device and a screen reader.

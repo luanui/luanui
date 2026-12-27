@@ -10,7 +10,7 @@ Accessible, open source UI components for Angular, React, Vue, Svelte and Web Co
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-3b3bd8)](LICENSE)
 [![Built with Mitosis](https://img.shields.io/badge/built%20with-Mitosis-3b3bd8)](https://mitosis.builder.io/)
-![Status: in design](https://img.shields.io/badge/status-in%20design-f59e0b)
+![Status: early development](https://img.shields.io/badge/status-early%20development-f59e0b)
 
 [Why LuanUI](#why-luanui) · [Components](#components) · [How it works](#how-it-works) · [Development](#development) · [Current spec](specs/001-date-time-inputs/spec.md)
 

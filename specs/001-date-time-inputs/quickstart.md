@@ -2,7 +2,7 @@
 
 **Plan**: [plan.md](./plan.md) | **Contract**: [contracts/date-input.md](./contracts/date-input.md)
 
-This guide describes how to check the sprint once it is implemented. The commands marked as new do not exist yet.
+This guide describes how to check the sprint.
 
 ## Prerequisites
 
@@ -18,13 +18,13 @@ On Windows, use `npm.cmd` and `npx.cmd` if PowerShell blocks the scripts.
 |---------|-----------------|
 | `npm run build` | Code generated and packaged for the five targets |
 | `npm run typecheck` | No errors |
-| `npm run lint` (new) | No errors |
-| `npm run format` (new) | Files formatted with Prettier |
-| `npm test` (new) | All scenarios pass in every target and browser |
-| `npm run coverage` (new) | 100% of statements, branches, functions and lines |
-| `npm run size` (new) | Date Input at or below 9 KB in every target |
-| `npm run check` (new) | Build, types, lint, tests, coverage and size, as run for each proposed change |
-| `npm run playground` (new) | A page for trying the component in React |
+| `npm run lint` | No errors |
+| `npm run format` | Files formatted with Prettier |
+| `npm test` | All scenarios pass in every target and browser |
+| `npm run coverage` | 100% of statements, branches, functions and lines |
+| `npm run size` | In every target, Date Input within 9 KB with typing only and 14 KB complete, Date Time Input within 17 KB |
+| `npm run check` | Build, types, lint, tests, time zones, coverage and size, as run for each proposed change |
+| `npm run playground` | A page for trying the components in React |
 
 ## Manual Validation
 
