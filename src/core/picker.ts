@@ -32,6 +32,13 @@ export interface TimePicking {
   move(value: string, text: string, caret: number, amount: number): string;
 }
 
+export interface TimeChoices {
+  choices: { value: string; text: string; disabled: boolean }[];
+  label: string;
+  empty: string;
+  render?(value: string): Node | string;
+}
+
 /** Situation of the input, given to the picker whenever it changes. */
 export interface PickerState {
   /** The valid date on screen as `yyyy-MM-dd`, or an empty text. */
@@ -50,6 +57,8 @@ export interface PickerState {
   onOpen?(): void;
   onClose?(): void;
   time?: TimePicking;
+  /** Given by an input that only chooses from a list, where values are `HH:mm:ss`. */
+  list?: TimeChoices;
   /** Given by an input of time alone, where values are `HH:mm:ss`. */
   move?: TimePicking['move'];
 }

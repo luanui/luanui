@@ -10,12 +10,15 @@ import {
 import DateInput from '../../../output/angular/src/date-input/date-input';
 import DateTimeInput from '../../../output/angular/src/date-time-input/date-time-input';
 import TimeInput from '../../../output/angular/src/time-input/time-input';
+import TimeSelect from '../../../output/angular/src/time-select/time-select';
 
 // Read only when Angular asks, after the classes exist.
 const itself = forwardRef(() => DateInputForms);
 const itselfWithTime = forwardRef(() => DateTimeInputForms);
 
 const itselfForTime = forwardRef(() => TimeInputForms);
+
+const itselfForSelect = forwardRef(() => TimeSelectForms);
 
 // A text the input never holds, so the next value is always taken as new.
 const FORGOTTEN = '\u0000';
@@ -29,10 +32,11 @@ const FORGOTTEN = '\u0000';
   ],
 })
 export class DateInputForms implements ControlValueAccessor, Validator {
-  protected readonly input: DateInput | DateTimeInput | TimeInput =
+  protected readonly input: DateInput | DateTimeInput | TimeInput | TimeSelect =
     inject(DateInput, { self: true, optional: true }) ??
     inject(DateTimeInput, { self: true, optional: true }) ??
-    inject(TimeInput, { self: true });
+    inject(TimeInput, { self: true, optional: true }) ??
+    inject(TimeSelect, { self: true });
   private readonly view = inject(ChangeDetectorRef);
   private revalidate?: () => void;
 
@@ -94,3 +98,14 @@ export class DateTimeInputForms extends DateInputForms {}
   ],
 })
 export class TimeInputForms extends DateInputForms {}
+
+/** The same for the Time Select. */
+@Directive({
+  selector: 'lu-time-select[ngModel], lu-time-select[formControl], lu-time-select[formControlName]',
+  standalone: true,
+  providers: [
+    { provide: NG_VALUE_ACCESSOR, useExisting: itselfForSelect, multi: true },
+    { provide: NG_VALIDATORS, useExisting: itselfForSelect, multi: true },
+  ],
+})
+export class TimeSelectForms extends DateInputForms {}

@@ -4,6 +4,8 @@ export { default as DateTimeInput } from './date-time-input/date-time-input.lite
 export type * from './date-time-input/types';
 export { default as TimeInput } from './time-input/time-input.lite';
 export type * from './time-input/types';
+export { default as TimeSelect } from './time-select/time-select.lite';
+export type * from './time-select/types';
 export * from './formats/index';
 export * from './pickers/index';
 export * from './addons/index';

@@ -11,6 +11,7 @@ const declarations = {
 export declare function DateInput(props: DateInputProps): JSX.Element;
 export declare function DateTimeInput(props: DateTimeInputProps): JSX.Element;
 export declare function TimeInput(props: TimeInputProps): JSX.Element;
+export declare function TimeSelect(props: TimeSelectProps): JSX.Element;
 `,
   vue: `import type { DefineComponent } from 'vue';
 export declare const DateInput: DefineComponent<
@@ -34,11 +35,19 @@ export declare const TimeInput: DefineComponent<
     'onUpdate:modelValue'?: (value: TimeInputProps['value']) => void;
   }
 >;
+export declare const TimeSelect: DefineComponent<
+  TimeSelectProps & {
+    /** Bound with v-model. */
+    modelValue?: TimeSelectProps['value'];
+    'onUpdate:modelValue'?: (value: TimeSelectProps['value']) => void;
+  }
+>;
 `,
   svelte: `import type { Component } from 'svelte';
 export declare const DateInput: Component<DateInputProps>;
 export declare const DateTimeInput: Component<DateTimeInputProps>;
 export declare const TimeInput: Component<TimeInputProps>;
+export declare const TimeSelect: Component<TimeSelectProps>;
 `,
   webcomponent: `export declare class DateInput extends HTMLElement {}
 export interface DateInput extends DateInputProps {}
@@ -46,11 +55,14 @@ export declare class DateTimeInput extends HTMLElement {}
 export interface DateTimeInput extends DateTimeInputProps {}
 export declare class TimeInput extends HTMLElement {}
 export interface TimeInput extends TimeInputProps {}
+export declare class TimeSelect extends HTMLElement {}
+export interface TimeSelect extends TimeSelectProps {}
 declare global {
   interface HTMLElementTagNameMap {
     'lu-date-input': DateInput;
     'lu-date-time-input': DateTimeInput;
     'lu-time-input': TimeInput;
+    'lu-time-select': TimeSelect;
   }
 }
 `,
@@ -64,7 +76,7 @@ for (const target of Object.keys(entries)) {
 
 for (const [target, declaration] of Object.entries(declarations)) {
   execSync(
-    `npx tsc src/date-input/types.ts src/date-time-input/types.ts src/time-input/types.ts src/formats/index.ts src/pickers/index.ts src/addons/index.ts src/core/picker.ts --declaration --emitDeclarationOnly --target es2022 --lib es2022,dom,dom.iterable --module esnext --moduleResolution bundler --rootDir src --outDir "${dist(target)}types"`,
+    `npx tsc src/date-input/types.ts src/date-time-input/types.ts src/time-input/types.ts src/time-select/types.ts src/formats/index.ts src/pickers/index.ts src/addons/index.ts src/core/picker.ts --declaration --emitDeclarationOnly --target es2022 --lib es2022,dom,dom.iterable --module esnext --moduleResolution bundler --rootDir src --outDir "${dist(target)}types"`,
     { cwd: root },
   );
   writeFileSync(
@@ -72,9 +84,11 @@ for (const [target, declaration] of Object.entries(declarations)) {
     `import type { DateInputProps } from './types/date-input/types';
 import type { DateTimeInputProps } from './types/date-time-input/types';
 import type { TimeInputProps } from './types/time-input/types';
+import type { TimeSelectProps } from './types/time-select/types';
 export type * from './types/date-input/types';
 export type * from './types/date-time-input/types';
 export type * from './types/time-input/types';
+export type * from './types/time-select/types';
 export * from './types/formats/index';
 export * from './types/pickers/index';
 export * from './types/addons/index';

@@ -20,6 +20,8 @@ Nothing has been published to npm yet.
   calendar, the wheels, the extras and the formats of the Date Input.
 - Time Input, in the five frameworks: a time of day with limits that may cross midnight, an interval, the clear
   button, the arrow keys and formats of its own.
+- Time Select, in the five frameworks: times generated or given, unavailable ones shown or hidden, found by their
+  digits, with content of your own, and a single wheel.
 
 ### Fixed
 

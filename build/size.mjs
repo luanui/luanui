@@ -19,6 +19,11 @@ export const cases = {
     names: ['TimeInput', 'clearButton', 'arrowKeys'],
     styles: ['theme', 'date-input'],
   },
+  'TimeSelect, complete': {
+    budget: 14 * 1024,
+    names: ['TimeSelect', 'clearButton', 'wheels', 'byDevice'],
+    styles: ['theme', 'date-input', 'time-select', 'picker', 'wheels'],
+  },
   'DateTimeInput, complete': {
     budget: 17 * 1024,
     names: ['DateTimeInput', 'calendar', 'wheels', 'byDevice'],

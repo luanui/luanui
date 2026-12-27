@@ -12,6 +12,8 @@ import {
   DateTimeInputForms,
   TimeInput,
   TimeInputForms,
+  TimeSelect,
+  TimeSelectForms,
 } from '../../../output/angular-compiled/packages/angular/src/index.js';
 
 let destroy = () => {};
@@ -161,6 +163,25 @@ test('a form control works with the Time Input', async () => {
   field.select();
   await press('0800');
   expect(host.at.value).toBe('08:00');
+  host.at.reset();
+  await settle();
+  expect(field.value).toBe('');
+});
+
+@Component({
+  selector: 'test-slot',
+  imports: [TimeSelect, TimeSelectForms, ReactiveFormsModule],
+  template: '<lu-time-select [formControl]="at" format="HH:mm" />',
+})
+class Slot {
+  at = new FormControl<string | null>('09:00');
+}
+
+test('a form control works with the Time Select', async () => {
+  const { host, field, press, settle } = await open(Slot);
+  expect(field.value).toBe('09:00');
+  await press('{ArrowDown}{ArrowDown}{Enter}');
+  expect(host.at.value).toBe('09:30');
   host.at.reset();
   await settle();
   expect(field.value).toBe('');

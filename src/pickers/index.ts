@@ -6,6 +6,7 @@ export { dayShortcuts } from './shortcuts';
 export type { ShortcutOptions } from './shortcuts';
 export type { PickerTexts } from './texts';
 export type { CalendarActions, CalendarDay, CalendarOptions } from './calendar';
+export { timeList } from './time-list';
 export { wheels } from './wheels';
 export type { WheelsOptions } from './wheels';
 

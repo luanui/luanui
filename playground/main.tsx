@@ -8,12 +8,14 @@ import '../src/styles/date-input.css';
 import '../src/styles/picker.css';
 import '../src/styles/calendar.css';
 import '../src/styles/wheels.css';
+import '../src/styles/time-select.css';
 import './site.css';
 import { categories } from './components';
 import { DateInputPage, dateInputSections } from './date-input';
 import { DateTimeInputPage, dateTimeInputSections } from './date-time-input';
 import { Home } from './home';
 import { TimeInputPage, timeInputSections } from './time-input';
+import { TimeSelectPage, timeSelectSections } from './time-select';
 import { pathOf } from './paths';
 
 const pages = {
@@ -24,6 +26,7 @@ const pages = {
     Page: DateTimeInputPage,
   },
   'time-input': { title: 'Time Input', sections: timeInputSections, Page: TimeInputPage },
+  'time-select': { title: 'Time Select', sections: timeSelectSections, Page: TimeSelectPage },
 };
 
 const themes = ['system', 'light', 'dark'];

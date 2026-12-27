@@ -16,7 +16,7 @@ export const categories: { name: string; components: Component[] }[] = [
         path: 'date-time-input',
       },
       { name: 'Time Input', about: 'A time of day, typed.', path: 'time-input' },
-      { name: 'Time Select', about: 'A time of day, chosen from a list.' },
+      { name: 'Time Select', about: 'A time of day, chosen from a list.', path: 'time-select' },
       { name: 'Date Range Input', about: 'A period with a start and an end.' },
     ],
   },

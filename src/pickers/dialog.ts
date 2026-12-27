@@ -54,7 +54,8 @@ export function dialog(
     if (!typing) open();
   };
   const onKey = (event: KeyboardEvent) => {
-    if (event.key === 'ArrowDown' && (event.altKey || !typing)) {
+    const chooses = events?.list && (event.key === 'Enter' || event.key === ' ');
+    if (chooses || (event.key === 'ArrowDown' && (event.altKey || !typing))) {
       event.preventDefault();
       open();
     }
@@ -79,10 +80,11 @@ export function dialog(
     close,
     update(state: PickerState, options: DialogOptions) {
       events = state;
-      typing = options.typing !== false;
+      typing = !state.list && options.typing !== false;
       locked = state.disabled || state.readOnly;
       trigger.disabled = locked;
-      trigger.setAttribute('aria-label', textsFor(state.locale, options.texts).open);
+      const label = state.list?.label || textsFor(state.locale, options.texts).open;
+      trigger.setAttribute('aria-label', label);
       field.inputMode = typing ? mode : 'none';
       if (locked && box.open) close();
     },

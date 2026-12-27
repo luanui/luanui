@@ -1,0 +1,100 @@
+/* The Time Select: a field that is chosen, not typed, and its list. */
+@layer luanui {
+  .lu-time-select .lu-date-input__field {
+    padding-inline-end: 2.5em;
+    caret-color: transparent;
+    cursor: pointer;
+  }
+  .lu-time-select:has(.lu-date-input__clear) .lu-date-input__field {
+    padding-inline-end: 4.5em;
+  }
+  /* An arrow drawn here, so nothing is requested. */
+  .lu-time-select::after {
+    content: '';
+    align-self: center;
+    width: 0.45em;
+    height: 0.45em;
+    margin-inline-start: -1.5em;
+    margin-inline-end: 1.05em;
+    border: solid currentcolor;
+    border-width: 0 2px 2px 0;
+    opacity: 0.75;
+    rotate: 45deg;
+    translate: 0 -0.1em;
+    pointer-events: none;
+  }
+  .lu-time-select .lu-date-input__clear {
+    margin-inline: -4.5em 2em;
+  }
+  /* The button of the wheel takes the place of the arrow. */
+  .lu-time-select:has(.lu-date-input__button)::after {
+    display: none;
+  }
+  .lu-time-select .lu-date-input__icon {
+    width: 0.45em;
+    height: 0.45em;
+    border: solid currentcolor;
+    border-width: 0 2px 2px 0;
+    background: none;
+    mask: none;
+    rotate: 45deg;
+  }
+
+  .lu-time-list {
+    position: fixed;
+    inset: auto;
+    box-sizing: border-box;
+    max-width: calc(100vw - 8px);
+    max-height: min(18rem, calc(100vh - 8px));
+    margin: 0;
+    padding: 0.25rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid color-mix(in srgb, var(--lu-color-border, #73738c) 45%, transparent);
+    border-radius: var(--lu-radius, 0.5rem);
+    background: var(--lu-color-surface, Canvas);
+    color: var(--lu-color-text, CanvasText);
+    font: 1rem var(--lu-font, system-ui);
+    font-variant-numeric: tabular-nums;
+    box-shadow:
+      0 1rem 3rem rgb(0 0 0 / 22%),
+      0 0.25rem 0.75rem rgb(0 0 0 / 12%);
+  }
+  .lu-time-list__item,
+  .lu-time-list__empty {
+    display: flex;
+    align-items: center;
+    min-height: 2.25em;
+    padding: 0 0.75em;
+    border-radius: var(--lu-radius, 0.5rem);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  /* The pointer only paints: a list that scrolls under it must not change what Enter chooses. */
+  .lu-time-list__item:hover:not([aria-disabled='true']) {
+    background: color-mix(in srgb, var(--lu-color-primary, #3b3bd8) 10%, transparent);
+  }
+  .lu-time-list__item[data-active] {
+    background: color-mix(in srgb, var(--lu-color-primary, #3b3bd8) 16%, transparent);
+    outline: 2px solid var(--lu-color-primary, #3b3bd8);
+    outline-offset: -2px;
+  }
+  .lu-time-list__item[aria-selected='true'] {
+    background: var(--lu-color-primary, #3b3bd8);
+    color: var(--lu-color-on-primary, #fff);
+    font-weight: 600;
+  }
+  .lu-time-list__item[aria-disabled='true'] {
+    opacity: 0.45;
+    text-decoration: line-through;
+    cursor: default;
+  }
+  .lu-time-list__empty {
+    cursor: default;
+  }
+  @media (pointer: coarse) {
+    .lu-time-list__item {
+      min-height: 44px;
+    }
+  }
+}
