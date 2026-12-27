@@ -30,6 +30,7 @@ Nothing has been published to npm yet.
 - `partStyles()`, classes and styles for any visible part of one input.
 - Names of the months and days of the week of your own, in the `texts` of a picker.
 - Formats of your own and display functions receive the settings in use.
+- `listLabel` of the Time Select, the name of its list.
 
 ### Changed
 

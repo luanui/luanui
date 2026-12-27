@@ -12,6 +12,12 @@ export interface PickerTexts {
   cancel: string;
   confirm: string;
   days(amount: number): string;
+  /** Of an input with time, built in with the time itself. */
+  time?: string;
+  hour?: string;
+  minute?: string;
+  /** Name of the choice between AM and PM. */
+  half?: string;
   /** Names of the months, from January, instead of the ones of the region. */
   months?: string[];
   /** Names of the days of the week, from Sunday, used both short and long. */

@@ -19,7 +19,7 @@ Accessible, open source UI components for Angular, React, Vue, Svelte and Web Co
 ---
 
 > [!NOTE]
-> LuanUI is in its early days. The date and time inputs work and can be tried in the playground (`npm run playground`); the other components are specified but not built, and nothing has been published to npm.
+> LuanUI is in its early days. The date and time inputs work and can be tried [on the site](https://luanui.github.io/) or, from the source, with `npm run playground`; the other components are specified but not built, and nothing has been published to npm.
 
 ## Why LuanUI
 

@@ -138,7 +138,7 @@ export default function TimeSelect(props: TimeSelectProps) {
         check: (value: string) => state.refusal(value),
         list: {
           choices,
-          label: texts.label,
+          label: props.listLabel || texts.label,
           empty: props.emptyText || texts.empty,
           render: props.renderTime,
         },
@@ -308,6 +308,7 @@ export default function TimeSelect(props: TimeSelectProps) {
     props.hideUnavailable,
     props.renderTime,
     props.emptyText,
+    props.listLabel,
   ]);
 
   return (

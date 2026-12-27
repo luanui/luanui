@@ -14,6 +14,8 @@ export interface TimeSelectProps extends Omit<TimeInputProps, 'min' | 'max'> {
   renderTime?: (time: string) => Node | string;
   /** Shown when there is no time to choose. */
   emptyText?: string;
+  /** Name of the list, also of its button and wheel. "Time" in the language by default. */
+  listLabel?: string;
   /** The list by default. */
   picker?: Picker;
   onOpen?: () => void;

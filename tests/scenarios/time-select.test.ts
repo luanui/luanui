@@ -147,6 +147,14 @@ inEveryTarget(
       expect(screen.field.validationMessage).not.toBe('');
     });
 
+    test('names the list as the application says', async () => {
+      const screen = await open({ locale: 'pt-BR' });
+      await screen.press('{ArrowDown}');
+      expect(list(screen).getAttribute('aria-label')).toBe('Horário');
+      await screen.set({ listLabel: 'Vaga' });
+      expect(list(screen).getAttribute('aria-label')).toBe('Vaga');
+    });
+
     test('says when there is no time to choose', async () => {
       const screen = await open({ times: [], locale: 'pt-BR' });
       await screen.press('{ArrowDown}{Enter}');

@@ -112,6 +112,7 @@ const options = [
   ['`hideUnavailable`', '`false`', 'Leaves unavailable times out.'],
   ['`renderTime`', 'none', 'Content of each time of the list.'],
   ['`emptyText`', 'built in', 'Shown when there is no time to choose.'],
+  ['`listLabel`', 'built in', 'Name of the list.'],
   ['`picker`', '`timeList()`', '`wheels()` shows one wheel.'],
   ['`format`', 'of the region', '`HH:mm` or `hh:mm a`, each with optional `:ss`.'],
   ['`displayFormat`', 'typing pattern', 'How the time reads while the field is not focused.'],
@@ -141,7 +142,7 @@ export function TimeSelectPage() {
         ],
       }}
       formats={timeFormats}
-      texts="`messages`, `emptyText` and `label` of `clearButton`"
+      texts="`messages`, `emptyText`, `listLabel` and `label` of `clearButton`"
       keys={[
         ['↓ ↑, Enter, Space', 'Opens the list.'],
         ['↓ ↑, Page Down, Page Up, Home, End', 'Moves through the times.'],

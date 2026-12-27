@@ -46,6 +46,7 @@ reactive forms in Angular, and `<lu-time-select>` as a Web Component.
 | `hideUnavailable` | `false` | Leaves unavailable times out of the list |
 | `renderTime` | None | Returns the text or the element of each time of the list |
 | `emptyText` | Built in | Shown when there is no time to choose |
+| `listLabel` | Time, in the language | Name of the list, for screen readers and the wheel |
 | `picker` | The list | `wheels()` shows one wheel |
 
 `value`, `valueFormat`, `outputFormat`, `format`, `displayFormat`, `locale`, `addons`, `messages`, `size`, the states,

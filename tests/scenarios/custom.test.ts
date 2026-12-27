@@ -230,6 +230,16 @@ inEveryTarget(
 inEveryTarget(
   'parts and formats of a period',
   (start) => {
+    test('name each side of the wheels as the fields are named', async () => {
+      const screen = await start({
+        format: 'dd/MM/yyyy',
+        startLabel: 'Entrada',
+        picker: wheels({ texts: { hour: 'Hora' } }),
+      } as never);
+      await open(screen);
+      expect(part(screen, 'lu-wheels__title').textContent).toBe('Entrada');
+    });
+
     test('style what is between the sides', async () => {
       const screen = await start({
         format: 'dd/MM/yyyy',

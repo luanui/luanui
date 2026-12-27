@@ -128,7 +128,7 @@ when their sprint is planned.
 - [ ] T050 Review Date Input with a screen reader, and record the result in specs/001-date-time-inputs/reviews.md
 - [x] T051 Check the previous major version of each framework, and record the supported versions in the package.json of each package in packages/
 - [x] T052 Run the complete suite 20 times in a row and fix any intermittent failure in tests/
-- [ ] T053 Complete every step in specs/001-date-time-inputs/quickstart.md, and update README.md and AGENTS.md with the real status and commands
+- [x] T053 Complete every step in specs/001-date-time-inputs/quickstart.md, and update README.md and AGENTS.md with the real status and commands (manual step 10, the screen reader, stays in T050)
 
 ---
 
@@ -209,3 +209,11 @@ The maintainer asked to finish Date Input before any other component. These task
 - [x] T069 Keep the calendar open after a time is chosen from the list when `closeOnSelect` is `false`, in src/pickers/calendar.ts, per FR-039 (partial)
 - [x] T070 Record the time chosen from a list in CHANGELOG.md, per plan-time-list.md step 4 (partial)
 - [x] T071 Add `arrowKeys()` to specs/001-date-time-inputs/spec.md or remove it, as no requirement asks for it, per FR-047 (unrequested)
+
+---
+
+## Phase 8: Convergence
+
+- [x] T072 Let the developer replace the name of the list of the Time Select, with `listLabel` in src/time-select/time-select.lite.tsx, per FR-057 (partial)
+- [x] T073 Name the sides in the title of the wheels with `startLabel` and `endLabel` in src/date-range-input/date-range-input.lite.tsx, per FR-057 (partial)
+- [x] T074 Type the texts of the time, `time`, `hour`, `minute` and `half`, so they can be replaced, in src/pickers/texts.ts, per FR-057 (partial)

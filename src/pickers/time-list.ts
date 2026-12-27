@@ -51,7 +51,8 @@ export function timeList(): Picker {
       }
 
       function draw(): void {
-        const { render, empty } = state.list!;
+        const { render, empty, label } = state.list!;
+        box.setAttribute('aria-label', label);
         const key = JSON.stringify([choices(), state.value, empty, String(render)]);
         if (key === drawn) return;
         drawn = key;
@@ -86,7 +87,6 @@ export function timeList(): Picker {
 
       function open(): void {
         if (isOpen() || state.disabled || state.readOnly) return;
-        box.setAttribute('aria-label', state.list!.label);
         draw();
         box.showPopover();
         field.setAttribute('aria-expanded', 'true');

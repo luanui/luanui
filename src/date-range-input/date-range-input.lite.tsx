@@ -245,7 +245,8 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       }
       const startRange = state.hasTime ? null : state.screen.startRange;
       const endRange = state.hasTime ? null : state.screen.endRange;
-      const labels = rangeTexts(props.locale);
+      const built = rangeTexts(props.locale);
+      const labels = { start: props.startLabel || built.start, end: props.endLabel || built.end };
       if (startRange) startRange.update(startDraft, endDraft, labels);
       if (endRange) endRange.update(startDraft, endDraft, labels);
       syncPicker(
