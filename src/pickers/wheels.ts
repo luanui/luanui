@@ -1,12 +1,14 @@
 import { isCalendarDate, parseDate, writeDate } from '../core/calendar-date';
 import { regionalFormat } from '../core/format';
-import type { Choice, Picker, PickerState, WheelColumn } from '../core/picker';
+import type { Choice, Picker, PickerState, TimeSlots, WheelColumn } from '../core/picker';
 import { dialog, type DialogOptions } from './dialog';
 import { textsFor } from './texts';
 import { button, element, nameOf, today, utcDate, yearRange } from './dom';
 
 export interface WheelsOptions extends DialogOptions {
   zone?: string;
+  /** The available times, from `timeSlots()`, in one wheel. */
+  time?: TimeSlots;
 }
 
 const ROW = 44;
@@ -92,7 +94,10 @@ export function wheels(options: WheelsOptions = {}): Picker {
           y: () => date('y', texts.year, numbers(first, last)),
         };
         const order = regionalFormat(state.locale).match(/d+|M+|y+/g)!;
-        const time = state.time?.columns(state.locale, config.texts) || [];
+        const time =
+          state.time && config.time
+            ? [config.time.column(dateOf(choice), state, choice)]
+            : state.time?.columns(state.locale, config.texts) || [];
         return [...order.map((name) => all[name[0]]()), ...time];
       }
 
@@ -120,7 +125,9 @@ export function wheels(options: WheelsOptions = {}): Picker {
         for (const column of columns()) {
           const { name, values } = column;
           const list = lists[name];
-          const key = state.list ? values.map(column.text).join() : `${values[0]}:${values.length}`;
+          // Times of a list change with the day.
+          const listed = state.list || name === 't';
+          const key = listed ? values.map(column.text).join() : `${values[0]}:${values.length}`;
           const rebuilt = list.dataset.values !== key;
           if (rebuilt) {
             list.dataset.values = key;
@@ -155,7 +162,7 @@ export function wheels(options: WheelsOptions = {}): Picker {
             list.scrollTop = values.indexOf(chosen) * ROW;
           }
         }
-        confirm.disabled = refused(choice);
+        confirm.disabled = refused(choice) || columns().some((column) => column.none);
       }
 
       function wheel({ name, label }: WheelColumn): HTMLElement {
@@ -198,7 +205,7 @@ export function wheels(options: WheelsOptions = {}): Picker {
         cancel.addEventListener('click', popup.close);
         confirm.addEventListener('click', () => {
           for (const name of Object.keys(timers)) set(named(name), shownBy(named(name)));
-          if (refused(choice)) return;
+          if (confirm.disabled) return;
           if (!state.range) parts.select(valueOf(choice));
           else {
             const both = state.range.pick(valueOf(choice));

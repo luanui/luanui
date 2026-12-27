@@ -1,4 +1,4 @@
-import type { Picker, PickerState } from '../core/picker';
+import type { Picker, PickerState, TimeSlots } from '../core/picker';
 import { dialog, type DialogOptions } from './dialog';
 import { textsFor } from './texts';
 import { button, element, nameOf, today, toIso, utcDate, yearRange } from './dom';
@@ -29,6 +29,8 @@ export interface CalendarOptions extends DialogOptions {
   closeOnSelect?: boolean;
   /** Zone in which "today" is calculated. */
   zone?: string;
+  /** The available times, from `timeSlots()`, instead of the field of an input with time. */
+  time?: TimeSlots;
   /** Extra content of a day, such as the number of free slots. */
   renderDay?(day: CalendarDay): Node | string | null;
   renderHeader?(actions: CalendarActions): Node;
@@ -63,6 +65,7 @@ export function calendar(options: CalendarOptions = {}): Picker {
       let focused = new Date(0);
       // With time: the row below the days, and a time chosen before any day.
       let row: HTMLElement | undefined;
+      let slots: ReturnType<TimeSlots['list']> | undefined;
       let pending = '';
       const dayOf = () => state.value.slice(0, 10);
       const timeOf = () => state.value.slice(11) || pending;
@@ -72,7 +75,17 @@ export function calendar(options: CalendarOptions = {}): Picker {
         pending = '';
         box.replaceChildren();
         state.range?.reset();
+        row = slots = undefined;
         render(true);
+        if (state.time && config.time) {
+          slots = config.time.list((time) => {
+            parts.select(`${dayOf()}T${time}`);
+            popup.close();
+          });
+          box.append(slots.element);
+          drawSlots();
+          return;
+        }
         row = state.time?.row({
           time: timeOf(),
           locale: state.locale,
@@ -86,6 +99,8 @@ export function calendar(options: CalendarOptions = {}): Picker {
         if (row) box.append(row);
       });
       const { box } = popup;
+      const drawSlots = () =>
+        config.time && slots?.draw(config.time, dayOf(), state.value.slice(11), state);
       const select = (date: string) => {
         if (state.check(date)) return;
         if (state.range) {
@@ -263,6 +278,7 @@ export function calendar(options: CalendarOptions = {}): Picker {
         else box.prepend(content);
         if (focusDay || hadDay)
           box.querySelector<HTMLElement>('.lu-calendar__day[tabindex="0"]')!.focus();
+        drawSlots();
       }
 
       // The period follows the pointer and the focus before the end is chosen.

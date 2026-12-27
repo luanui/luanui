@@ -36,6 +36,21 @@ export function listTimes({ start, end, step, times }: TimeRange): string[] {
   return list;
 }
 
+/** Finds the first time that starts with what was typed in one go, such as `230p` for `02:30 PM`. */
+export function typeAhead(): (texts: string[], key: string) => number {
+  let typed = '';
+  let last = 0;
+  return (all, key) => {
+    typed = (Date.now() - last > 1000 ? '' : typed) + key.toLowerCase();
+    last = Date.now();
+    return all.findIndex((text) => {
+      // Digits and half of the day, without separators.
+      const digits = text.toLowerCase().replace(/[^\dap]/g, '');
+      return digits.startsWith(typed) || digits.replace(/^0/, '').startsWith(typed);
+    });
+  };
+}
+
 const texts = {
   en: { label: 'Time', empty: 'No times available.' },
   pt: { label: 'Horário', empty: 'Nenhum horário disponível.' },

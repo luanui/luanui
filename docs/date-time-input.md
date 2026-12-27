@@ -92,6 +92,38 @@ The calendar has a time field below the days, the one of the browser, and keeps 
 closes with its confirm button, or on choosing a day with `closeOnSelect: true` once there is a time. The wheels add
 hour and minute, and AM or PM in regions with a 12-hour clock.
 
+## Times from a list
+
+`timeSlots()`, given to the calendar or to the wheels, offers the available times instead of an hour and a minute.
+
+```jsx
+import { DateTimeInput, byDevice, calendar, timeSlots, wheels } from '@luanui/react';
+import '@luanui/react/time-slots.css';
+
+const slots = timeSlots({ start: '08:00', end: '18:00', step: 30 });
+
+<DateTimeInput
+  picker={byDevice(wheels({ time: slots }), calendar({ time: slots }))}
+  isUnavailable={(dateTime) => taken.includes(dateTime)} // "2026-12-24T09:30:00"
+/>;
+```
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `start`, `end` | `00:00`, `23:59` | First and last time |
+| `step` | `30` | Minutes between the times |
+| `times` | None | Your own list, or a function of the day: `(date) => string[]` |
+| `hideUnavailable` | `false` | Leaves unavailable times out |
+| `renderTime` | None | Content of each time, such as "10:30, 2 places left". Receives the time and the day |
+
+- A time is unavailable when the input refuses it on that day: `min`, `max`, `isUnavailable` and clock changes.
+- The list appears once a day is chosen, and follows the day. The time is kept if it is offered there.
+- In the calendar, choosing a time closes it. In the wheels, one wheel of times takes the place of the others.
+- The list offers times and does not validate typed ones. To refuse those, use `step`, `min`, `max` or `isUnavailable`.
+- When the times come from a server, give a new function as they arrive. An open picker is drawn again.
+
+The list has `.lu-slots`, `.lu-slots__item` and `.lu-slots__empty`.
+
 ## Not checked yet
 
 - Use on a real phone and with a screen reader.

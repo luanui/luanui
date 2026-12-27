@@ -10,6 +10,8 @@ export interface WheelColumn {
   read(choice: Choice): number;
   write(choice: Choice, value: number): void;
   text(value: number): string;
+  /** Has nothing to choose, so the picker cannot be confirmed. */
+  none?: boolean;
 }
 
 export interface TimeRow {
@@ -30,6 +32,20 @@ export interface TimePicking {
   columns(locale?: string, custom?: object): WheelColumn[];
   /** Moves the part under the cursor. Gives an empty text when there is nothing to move. */
   move(value: string, text: string, caret: number, amount: number): string;
+}
+
+/** Times offered by the application instead of an hour and a minute. */
+export interface TimeSlots {
+  /** The times of a day, without the unavailable ones when they are hidden. */
+  choices(date: string, state: PickerState): TimeChoices['choices'];
+  render?(time: string, date: string): Node | string;
+  /** One wheel, which puts its time in `choice`. */
+  column(date: string, state: PickerState, choice: Choice): WheelColumn;
+  /** The list of the calendar. `chosen` receives `HH:mm:ss`. */
+  list(chosen: (time: string) => void): {
+    element: HTMLElement;
+    draw(slots: TimeSlots, date: string, time: string, state: PickerState): void;
+  };
 }
 
 export interface RangePicking {

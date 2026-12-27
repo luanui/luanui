@@ -1,0 +1,58 @@
+/* The list of times beside the days of the calendar. It goes below them when there is no room. */
+@layer luanui {
+  .lu-calendar:has(> .lu-slots)[open] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+  }
+  .lu-slots {
+    flex: 1 0 8.5rem;
+    box-sizing: border-box;
+    max-height: 18rem;
+    margin: calc(var(--lu-space, 0.5rem) * 1.5);
+    padding: 0.25rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid color-mix(in srgb, var(--lu-color-border, #73738c) 35%, transparent);
+    border-radius: var(--lu-radius, 0.5rem);
+    font-variant-numeric: tabular-nums;
+  }
+  .lu-slots__item,
+  .lu-slots__empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.25em;
+    padding: 0 0.75em;
+    border-radius: var(--lu-radius, 0.5rem);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .lu-slots__item:hover:not([aria-disabled='true']) {
+    background: color-mix(in srgb, var(--lu-color-primary, #3b3bd8) 10%, transparent);
+  }
+  .lu-slots:focus-visible .lu-slots__item[data-active] {
+    outline: 2px solid var(--lu-color-primary, #3b3bd8);
+    outline-offset: -2px;
+  }
+  .lu-slots__item[aria-selected='true'] {
+    background: var(--lu-color-primary, #3b3bd8);
+    color: var(--lu-color-on-primary, #fff);
+    font-weight: 600;
+  }
+  .lu-slots__item[aria-disabled='true'] {
+    opacity: 0.45;
+    text-decoration: line-through;
+    cursor: default;
+  }
+  .lu-slots__empty {
+    white-space: normal;
+    cursor: default;
+  }
+  @media (pointer: coarse) {
+    .lu-slots__item {
+      min-height: 44px;
+    }
+  }
+}

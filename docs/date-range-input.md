@@ -80,7 +80,8 @@ moments, and are not changed.
 
 Each field has its button. With dates, the calendar or the wheels choose the start and then the end, and the calendar
 marks the days between. The button of the end keeps the start already filled and changes only the end. A date before the
-start begins again. With `withTime`, each button chooses the date and time of its own side.
+start begins again. With `withTime`, each button chooses the date and time of its own side, and
+[`timeSlots()`](date-time-input.md#times-from-a-list) offers those times as a list.
 
 ## Styles
 

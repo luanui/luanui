@@ -13,6 +13,7 @@ import {
   dotNetTicks,
   jsDate,
   timestamp,
+  timeSlots,
   wheels,
 } from '../output/react/src/index';
 import { calendarExtras, calendarKeys } from './date-input';
@@ -53,21 +54,23 @@ const initial = {
   max: '',
   arrows: true,
   showZone: false,
+  fromList: false,
 };
+const slots = timeSlots({ start: '08:00', end: '18:00' });
 
 function Playground() {
   const demo = useDemo(initial);
   const { set } = demo;
-  const picker = useMemo(
-    () =>
-      ({
-        'by device': byDevice(wheels(), calendar()),
-        calendar: calendar(),
-        wheels: wheels(),
-        none: undefined,
-      })[set.picker],
-    [set.picker],
-  );
+  const picker = useMemo(() => {
+    const time = set.fromList ? slots : undefined;
+    return {
+      'by device': byDevice(wheels({ time }), calendar({ time })),
+      calendar: calendar({ time }),
+      wheels: wheels({ time }),
+      none: undefined,
+    }[set.picker];
+  }, [set.picker, set.fromList]);
+  const time = set.fromList ? '{ time: slots }' : '';
   const addons = useMemo(
     () => [...(set.clear ? [clearButton()] : []), ...(set.arrows ? [arrowKeys()] : [])],
     [set.clear, set.arrows],
@@ -88,9 +91,12 @@ function Playground() {
         set.step !== '1' && `step={${set.step}}`,
         set.min && `min="${set.min}"`,
         set.max && `max="${set.max}"`,
+        set.fromList &&
+          set.picker !== 'none' &&
+          "// slots = timeSlots({ start: '08:00', end: '18:00' })",
         set.picker === 'by device'
-          ? 'picker={byDevice(wheels(), calendar())}'
-          : set.picker !== 'none' && `picker={${set.picker}()}`,
+          ? `picker={byDevice(wheels(${time}), calendar(${time}))}`
+          : set.picker !== 'none' && `picker={${set.picker}(${time})}`,
         extras.length > 0 && `addons={[${extras.join(', ')}]}`,
         set.showZone && 'showZone',
       ]}
@@ -105,6 +111,7 @@ function Playground() {
           {demo.input('max', 'date')}
           {demo.check('arrows')}
           {demo.check('showZone')}
+          {demo.check('fromList')}
           {demo.commonControls(dateDisplays)}
         </>
       }
@@ -149,6 +156,14 @@ const zoneRows = [
   ['A named zone', '`outputZone="Asia/Tokyo"`', '`2026-12-25T02:30:00+09:00`'],
 ];
 
+const pickerExtras = [
+  ...calendarExtras,
+  [
+    '`calendar({ time: timeSlots() })`',
+    'The times are chosen from a list that follows the day. Also in `wheels`. Needs `time-slots.css`.',
+  ],
+];
+
 const options = [
   ['`value`', 'ISO text', 'A moment. Other types need `valueFormat`.'],
   ['`valueFormat`, `outputFormat`', 'ISO text', 'How the moment comes in and goes out.'],
@@ -189,7 +204,7 @@ export function DateTimeInputPage() {
         </section>
       }
       options={options}
-      extras={{ rows: calendarExtras }}
+      extras={{ rows: pickerExtras }}
       formats={{
         about: 'Choose what your server expects. Here, for 24 December 2026, 17:30 in UTC.',
         rows: [

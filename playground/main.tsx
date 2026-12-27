@@ -10,6 +10,7 @@ import '../src/styles/calendar.css';
 import '../src/styles/wheels.css';
 import '../src/styles/time-select.css';
 import '../src/styles/date-range.css';
+import '../src/styles/time-slots.css';
 import './site.css';
 import { categories } from './components';
 import { DateInputPage, dateInputSections } from './date-input';

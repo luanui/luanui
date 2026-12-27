@@ -1,10 +1,8 @@
 // The list of the Time Select, following the select-only combobox pattern of WAI-ARIA.
 // The focus stays in the field, which says which time is active.
 import type { Picker, PickerState } from '../core/picker';
+import { typeAhead } from '../core/time-list';
 import { element } from './dom';
-
-/** Digits and half of the day, without separators, so that `230p` finds `02:30 PM`. */
-const plain = (text: string) => text.toLowerCase().replace(/[^\dap]/g, '');
 
 export function timeList(): Picker {
   return {
@@ -12,8 +10,7 @@ export function timeList(): Picker {
     attach({ container, field, select }) {
       let state: PickerState;
       let active = -1;
-      let typed = '';
-      let timer: ReturnType<typeof setTimeout>;
+      const search = typeAhead();
       let drawn = '';
       const id = `lu-list-${Math.random().toString(36).slice(2, 8)}`;
       const box = element('div', { class: 'lu-time-list', role: 'listbox', id, popover: 'manual' });
@@ -119,13 +116,10 @@ export function timeList(): Picker {
 
       /** Makes active the first time that starts with what was typed. */
       function find(key: string): void {
-        clearTimeout(timer);
-        typed += key.toLowerCase();
-        timer = setTimeout(() => (typed = ''), 1000);
-        const index = choices().findIndex(({ text }) => {
-          const digits = plain(text);
-          return digits.startsWith(typed) || digits.replace(/^0/, '').startsWith(typed);
-        });
+        const index = search(
+          choices().map((choice) => choice.text),
+          key,
+        );
         if (index >= 0) activate(index);
       }
 
@@ -177,7 +171,6 @@ export function timeList(): Picker {
           place();
         },
         destroy() {
-          clearTimeout(timer);
           close();
           field.removeEventListener('keydown', onKey);
           field.removeEventListener('click', onClick);
