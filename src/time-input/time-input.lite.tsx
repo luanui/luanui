@@ -1,0 +1,327 @@
+import { onMount, onUnMount, onUpdate, useMetadata, useRef, useStore } from '@builder.io/mitosis';
+import { formText, valueKey } from '../core/codec';
+import { editText } from '../core/edit';
+import {
+  browserEvent,
+  dateOf,
+  focusMoved,
+  noteChange,
+  noteShown,
+  followFocus,
+  hasLeft,
+  isFilled,
+  erasesForward,
+  followReset,
+  isFinished,
+  isOn,
+  showReason,
+  stopFollowing,
+  takeChange,
+} from '../core/field';
+import { detachAddons, formatDate, syncAddons } from '../core/picker';
+import { isRuleReason } from '../core/reading';
+import { applyStyle, joinClasses } from '../core/style';
+import {
+  checkTime,
+  deliverTime,
+  moveTime,
+  parseTimeFormat,
+  partsOfTime,
+  readTime,
+  receiveTime,
+  regionalTimeFormat,
+  timeMessages,
+  timeText,
+  wholeTime,
+  writeTime,
+} from '../core/time-of-day';
+import type { TimeRules } from '../core/time-of-day';
+import type { Link } from '../core/field';
+import type { Messages } from '../core/messages';
+import type { AddonsLink, PickerState } from '../core/picker';
+import type { DateInputChange } from '../date-input/types';
+import type { TimeInputProps } from './types';
+
+useMetadata({
+  angular: {
+    selector: 'lu-time-input',
+    nativeAttributes: ['value', 'disabled', 'readOnly', 'required'],
+  },
+});
+
+export default function TimeInput(props: TimeInputProps) {
+  const container = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+
+  // State never shares a name with an option, because some targets would mix them.
+  const state = useStore({
+    text: '',
+    reason: '',
+    submitted: '',
+    // Times are kept as `HH:mm:ss`. See the Date Input for how the two are used.
+    received: '',
+    known: '',
+    typing: false,
+    sent: '',
+    link: {} as Link,
+    addonsLink: {} as AddonsLink,
+    focused: false,
+    get pattern(): string {
+      return props.format || regionalTimeFormat(props.locale);
+    },
+    get withSeconds(): boolean {
+      return state.pattern.includes('ss');
+    },
+    get rules(): TimeRules {
+      return {
+        min: props.min,
+        max: props.max,
+        step: Number(props.step) || 0,
+        isUnavailable: props.isUnavailable,
+      };
+    },
+    get texts(): Messages {
+      return { ...timeMessages(props.locale), ...props.messages };
+    },
+    get keyboard(): 'text' | 'numeric' {
+      // The half of the day needs letters.
+      return state.pattern.includes('a') ? 'text' : 'numeric';
+    },
+    get isDisabled(): boolean {
+      return isOn(props.disabled);
+    },
+    get isReadOnly(): boolean {
+      return isOn(props.readOnly);
+    },
+    get isRequired(): boolean {
+      return isOn(props.required);
+    },
+    get isWrong(): boolean {
+      const unfinished = state.typing && state.reason === 'incomplete';
+      return isOn(props.invalid) || (!!state.reason && !unfinished);
+    },
+    get rootClasses(): string {
+      return joinClasses('lu-date-input lu-time-input', props.rootClass);
+    },
+    get fieldClasses(): string {
+      return joinClasses('lu-date-input__field', props.fieldClass);
+    },
+    get shown(): string {
+      const show = !state.focused && !state.reason && state.known && props.displayFormat;
+      if (!show) return state.text;
+      try {
+        return formatDate(partsOfTime(state.known), props.displayFormat!, props.locale);
+      } catch (error) {
+        if (props.onError) props.onError(error);
+        return state.text;
+      }
+    },
+    refreshExtras() {
+      const limits = state.rules;
+      const fields = parseTimeFormat(state.pattern);
+      const situation: PickerState = {
+        value: dateOf(state.link),
+        filled: isFilled(state.link),
+        format: state.pattern,
+        locale: props.locale,
+        disabled: state.isDisabled,
+        readOnly: state.isReadOnly,
+        check: (value: string) => checkTime(value, limits),
+        move: (value: string, text: string, caret: number, amount: number) =>
+          moveTime(value, text, fields, caret, amount, limits.step || 0),
+      };
+      syncAddons(state.addonsLink, props.addons, container, field, situation);
+    },
+    /** Reads what the user has written and tells the application. */
+    take(input: HTMLInputElement, written: string) {
+      const reading = readTime(written, parseTimeFormat(state.pattern), state.rules);
+      let problem = reading.reason;
+      let output: unknown = null;
+      try {
+        output = deliverTime(reading.value, state.withSeconds, props.outputFormat);
+      } catch (error) {
+        problem = 'failed';
+        if (props.onError) props.onError(error);
+      }
+      const time = problem ? '' : reading.value || '';
+      showReason(input, problem || '', state.texts, props.locale);
+      // Before the state, because some targets react to each change at once.
+      noteShown(state.link, reading.time, written);
+      state.text = written;
+      state.reason = problem || '';
+      state.submitted = formText(output, time && timeText(time, state.withSeconds));
+      state.known = time;
+      state.sent = valueKey(output);
+      state.typing = true;
+      const change = { value: output, reason: problem, text: written };
+      noteChange(state.link, change);
+      if (props.onValueChange) props.onValueChange(change);
+    },
+    handleInput(event: Event) {
+      const input = event.target as HTMLInputElement;
+      const fields = parseTimeFormat(state.pattern);
+      const caret = input.selectionStart || 0;
+      const forward = erasesForward(event);
+      const edit = editText(state.text, input.value, caret, fields, forward, wholeTime);
+      const changed = edit.text !== state.text;
+      input.value = edit.text;
+      input.setSelectionRange(edit.caret, edit.caret);
+      if (changed) {
+        state.take(input, edit.text);
+        if (isFinished(event, input)) state.handleCommit();
+        // Not every target tells the extras about what was typed.
+        state.refreshExtras();
+      }
+    },
+    handleFocus(event: FocusEvent) {
+      // The typing format is back before the user can change anything.
+      if (!state.focused) (event.target as HTMLInputElement).value = state.text;
+      state.focused = true;
+      if (focusMoved(state.link, true) && props.onFocus) props.onFocus(browserEvent(event));
+    },
+    handleCommit() {
+      // Called here, not in a helper, so that Angular sees an event.
+      const change = takeChange(state.link) as DateInputChange | undefined;
+      if (change && props.onChange) props.onChange(change);
+    },
+    handleKey(event: KeyboardEvent) {
+      if (event.key === 'Enter') state.handleCommit();
+    },
+    handleBlur(event: FocusEvent) {
+      if (!hasLeft(container, event.relatedTarget) || !focusMoved(state.link, false)) return;
+      state.typing = false;
+      state.focused = false;
+      state.handleCommit();
+      if (props.onBlur) props.onBlur(browserEvent(event));
+    },
+  });
+
+  onMount(() => {
+    // A reset gives the initial value back as standard text, which the input accepts like a paste.
+    let initial = '';
+    try {
+      initial = receiveTime(props.value, props.valueFormat);
+    } catch {
+      // Already reported when the value was received.
+    }
+    followReset(state.link, field, initial === '?' ? '' : initial);
+    showReason(field, state.reason, state.texts, props.locale);
+    applyStyle(container, props.rootStyle);
+    applyStyle(field, props.fieldStyle);
+    followFocus(container, field);
+    state.refreshExtras();
+    if (props.fieldRef) props.fieldRef(field);
+    // After the framework has put the input on the page.
+    if (isOn(props.autoFocus)) setTimeout(() => field?.focus());
+  });
+
+  onUnMount(() => {
+    if (props.fieldRef) props.fieldRef(null);
+    detachAddons(state.addonsLink);
+    stopFollowing(state.link);
+  });
+
+  onUpdate(() => {
+    let incoming = '';
+    try {
+      // The application giving back what it has just received changes nothing.
+      const echo = !!state.sent && valueKey(props.value) === state.sent;
+      incoming = echo ? state.known : receiveTime(props.value, props.valueFormat);
+    } catch (error) {
+      incoming = '?';
+      if (props.onError) props.onError(error);
+    }
+    const isNew = incoming !== state.received && incoming !== state.known;
+    const current = isNew ? incoming : state.known;
+    const fields = parseTimeFormat(state.pattern);
+    if (isNew || current) {
+      const time = current === '?' ? '' : current;
+      let problem = current === '?' ? 'unreadable' : time ? checkTime(time, state.rules) : null;
+      let output: unknown = null;
+      try {
+        output = deliverTime(problem ? null : time, state.withSeconds, props.outputFormat);
+      } catch (error) {
+        problem = 'failed';
+        if (props.onError) props.onError(error);
+      }
+      // Kept in a variable, because React would still give the previous text here
+      const written = time ? writeTime(time, fields) : '';
+      state.text = written;
+      noteShown(state.link, time, written);
+      state.reason = problem || '';
+      state.submitted = formText(output, problem || !time ? '' : timeText(time, state.withSeconds));
+      showReason(field, problem || '', state.texts, props.locale);
+    } else {
+      showReason(field, state.reason, state.texts, props.locale);
+    }
+    state.received = incoming;
+    state.known = current;
+    if (isNew) {
+      // A value of the application leaves nothing of the user to report.
+      state.sent = '';
+      noteChange(state.link, undefined);
+    } else if (!current && isRuleReason(state.reason) && field) {
+      // What the user wrote was refused by a rule, which may have changed.
+      const reading = readTime(state.text, fields, state.rules);
+      if (reading.reason !== state.reason) {
+        state.take(field, state.text);
+        state.handleCommit();
+      }
+    }
+    state.refreshExtras();
+  }, [props.value, props.format, props.locale, props.min, props.max, props.step, props.messages]);
+
+  onUpdate(() => {
+    applyStyle(container, props.rootStyle);
+    applyStyle(field, props.fieldStyle);
+  }, [props.rootStyle, props.fieldStyle]);
+
+  onUpdate(() => {
+    state.refreshExtras();
+  }, [
+    state.known,
+    state.reason,
+    state.text,
+    props.addons,
+    props.format,
+    props.locale,
+    props.min,
+    props.max,
+    props.step,
+    props.disabled,
+    props.readOnly,
+    props.isUnavailable,
+  ]);
+
+  return (
+    <div
+      ref={container}
+      class={state.rootClasses}
+      data-size={props.size || 'medium'}
+      data-invalid={state.isWrong ? '' : undefined}
+      data-disabled={state.isDisabled ? '' : undefined}
+      data-readonly={state.isReadOnly ? '' : undefined}
+    >
+      <input
+        class={state.fieldClasses}
+        type="text"
+        inputMode={state.keyboard}
+        autoComplete="off"
+        ref={field}
+        id={props.inputId}
+        value={state.shown}
+        placeholder={props.placeholder || state.pattern}
+        disabled={state.isDisabled}
+        readOnly={state.isReadOnly}
+        required={state.isRequired}
+        aria-invalid={state.isWrong ? 'true' : undefined}
+        aria-describedby={props.describedBy}
+        onInput={(event) => state.handleInput(event)}
+        onKeyDown={(event) => state.handleKey(event)}
+        onFocus={(event) => state.handleFocus(event)}
+        onBlur={(event) => state.handleBlur(event)}
+      />
+      <input type="hidden" name={props.name} value={state.submitted} disabled={state.isDisabled} />
+    </div>
+  );
+}

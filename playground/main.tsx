@@ -13,6 +13,7 @@ import { categories } from './components';
 import { DateInputPage, dateInputSections } from './date-input';
 import { DateTimeInputPage, dateTimeInputSections } from './date-time-input';
 import { Home } from './home';
+import { TimeInputPage, timeInputSections } from './time-input';
 import { pathOf } from './paths';
 
 const pages = {
@@ -22,6 +23,7 @@ const pages = {
     sections: dateTimeInputSections,
     Page: DateTimeInputPage,
   },
+  'time-input': { title: 'Time Input', sections: timeInputSections, Page: TimeInputPage },
 };
 
 const themes = ['system', 'light', 'dark'];

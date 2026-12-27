@@ -34,6 +34,20 @@ export function valueKey(value: unknown): string {
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
+/** A time of day with no date and no zone. */
+export interface TimeParts {
+  hour: number;
+  minute: number;
+  second: number;
+}
+
+/** How a time comes from the application, or goes to it. */
+export interface TimeCodec<Value = unknown> {
+  /** Gives `null` when the value is not understood. */
+  readTime(value: Value): TimeParts | null;
+  writeTime(time: TimeParts): Value;
+}
+
 /** How a date with a time comes from the application, or goes to it. */
 export interface MomentCodec<Value = unknown> {
   /** Gives the milliseconds since 1970, or `null` when the value is not understood. */

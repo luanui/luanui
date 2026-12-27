@@ -1,8 +1,8 @@
 import '../../output/webcomponent/src/index';
-import { keepValue, type Options, type Start } from './host';
+import { keepValue, tags, type Options, type Start } from './host';
 
 export const start: Start = (container, initial, component = 'DateInput') => {
-  const tag = component === 'DateInput' ? 'lu-date-input' : 'lu-date-time-input';
+  const tag = tags[component];
   const element = document.createElement(tag) as HTMLElement & Options;
   Object.assign(
     element,

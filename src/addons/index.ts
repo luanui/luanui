@@ -11,6 +11,7 @@ export interface ClearButtonOptions {
 }
 
 const clearLabels = { en: 'Clear date', pt: 'Limpar data', es: 'Borrar fecha' };
+const clearTimeLabels = { en: 'Clear time', pt: 'Limpar horário', es: 'Borrar hora' };
 
 export function clearButton(options: ClearButtonOptions = {}): Picker {
   return {
@@ -30,7 +31,9 @@ export function clearButton(options: ClearButtonOptions = {}): Picker {
       return {
         update(state, config) {
           const { label } = config as ClearButtonOptions;
-          clear.setAttribute('aria-label', label || clearLabels[languageOf(state.locale)]);
+          // Only a field with a date has a year in its format.
+          const built = state.format.includes('y') ? clearLabels : clearTimeLabels;
+          clear.setAttribute('aria-label', label || built[languageOf(state.locale)]);
           clear.hidden = !state.filled || state.disabled || state.readOnly;
         },
         destroy: () => clear.remove(),
@@ -77,9 +80,8 @@ export function arrowKeys(): Picker {
         if (state.disabled || state.readOnly || (field.value && !state.value)) return;
         event.preventDefault();
         const caret = field.selectionStart || 0;
-        const next = state.time
-          ? state.time.move(state.value, field.value, caret, amount)
-          : moveDay(caret, amount);
+        const move = state.time?.move || state.move;
+        const next = move ? move(state.value, field.value, caret, amount) : moveDay(caret, amount);
         if (!next || state.check(next)) return;
         select(next, true);
         field.setSelectionRange(caret, caret);

@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { createApp, h, nextTick, ref } from 'vue';
-import { DateInput, DateTimeInput } from '../src/index';
+import { DateInput, DateTimeInput, TimeInput } from '../src/index';
 
 let unmount = () => {};
 
@@ -90,4 +90,24 @@ test('the Date Time Input has v-model too', async () => {
   field.select();
   await type(field, '010220270800');
   expect(value.value).toBe('2027-02-01T08:00:00Z');
+});
+
+test('the Time Input has v-model too', async () => {
+  const value = ref<string | null>('14:30');
+  const container = document.body.appendChild(document.createElement('div'));
+  const app = createApp({
+    render: () =>
+      h(TimeInput, {
+        format: 'HH:mm',
+        modelValue: value.value,
+        'onUpdate:modelValue': (next: string | null) => (value.value = next),
+      }),
+  });
+  app.mount(container);
+  unmount = () => app.unmount();
+  const field = container.querySelector<HTMLInputElement>('.lu-date-input__field')!;
+  expect(field.value).toBe('14:30');
+  field.select();
+  await type(field, '0800');
+  expect(value.value).toBe('08:00');
 });

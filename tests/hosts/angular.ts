@@ -3,11 +3,11 @@ import '@angular/compiler';
 import { createComponent, type OutputEmitterRef, type Type } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
 import * as library from '../../output/angular-compiled/packages/angular/src/index.js';
-import { keepValue, type Options, type Start } from './host';
+import { keepValue, tags, type Options, type Start } from './host';
 
 export const start: Start = async (container, initial, component = 'DateInput') => {
   const app = await createApplication();
-  const tag = component === 'DateInput' ? 'lu-date-input' : 'lu-date-time-input';
+  const tag = tags[component];
   const hostElement = document.createElement(tag);
   container.append(hostElement);
   const view = createComponent(library[component] as Type<unknown>, {

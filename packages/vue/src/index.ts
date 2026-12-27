@@ -4,5 +4,6 @@ export * from '../../../output/vue/src/pickers/index';
 export * from '../../../output/vue/src/addons/index';
 export type * from '../../../output/vue/src/date-input/types';
 export type * from '../../../output/vue/src/core/picker';
-export { DateInput, DateTimeInput } from './model';
+export { DateInput, DateTimeInput, TimeInput } from './model';
+export type * from '../../../output/vue/src/time-input/types';
 export type * from '../../../output/vue/src/date-time-input/types';

@@ -1,35 +1,49 @@
 // How a date is shown while the input is not being used.
 import type { CalendarDate } from '../core/calendar-date';
+import type { TimeParts } from '../core/codec';
 
 /** An input with time also gives the hour, minute and second. */
 type Shown = CalendarDate & { hour?: number; minute?: number; second?: number };
 
+/** How the Time Input shows its value while it is not being used. */
+export type TimeDisplayFormat = (time: TimeParts, locale?: string) => string;
+
 export type DisplayFormat = (date: Shown, locale?: string) => string;
 
-const asDate = ({ year, month, day, hour = 0, minute = 0 }: Shown) => {
+const asDate = ({ year = 2000, month = 1, day = 1, hour = 0, minute = 0 }: Partial<Shown>) => {
   const date = new Date(0);
   date.setUTCFullYear(year, month - 1, day);
   date.setUTCHours(hour, minute);
   return date;
 };
 
-const format = (date: Shown, locale: string | undefined, options: Intl.DateTimeFormatOptions) =>
+const format = (
+  date: Partial<Shown>,
+  locale: string | undefined,
+  options: Intl.DateTimeFormatOptions,
+) =>
   new Intl.DateTimeFormat(locale, { calendar: 'gregory', timeZone: 'UTC', ...options }).format(
     asDate(date),
   );
 
 /** One of the formats of the region. */
-export function displayStyle(style: 'short' | 'medium' | 'long' | 'full'): DisplayFormat {
-  return (date, locale) =>
-    format(date, locale, {
-      dateStyle: style,
-      ...(date.hour !== undefined && { timeStyle: 'short' }),
-    });
+export function displayStyle(
+  style: 'short' | 'medium' | 'long' | 'full',
+): DisplayFormat & TimeDisplayFormat {
+  return (date: Partial<Shown>, locale?: string) =>
+    format(
+      date,
+      locale,
+      // A time alone has no year.
+      date.year === undefined
+        ? { timeStyle: style === 'short' ? 'short' : 'medium' }
+        : { dateStyle: style, ...(date.hour !== undefined && { timeStyle: 'short' }) },
+    );
 }
 
 /** A pattern such as `EEEE, d 'de' MMMM 'de' yyyy`, with `HH:mm` or `hh:mm a` for a time. */
-export function displayPattern(pattern: string): DisplayFormat {
-  return (date, locale) =>
+export function displayPattern(pattern: string): DisplayFormat & TimeDisplayFormat {
+  return (date: Partial<Shown>, locale?: string) =>
     pattern.replace(
       /'([^']*)'|E{3,4}|M{1,4}|d{1,2}|yyyy|yy|HH|hh|mm|ss|a/g,
       (token, quoted?: string) => {
@@ -42,6 +56,8 @@ export function displayPattern(pattern: string): DisplayFormat {
           const time = { H: hour, h: hour % 12 || 12, m: minute!, s: second };
           return String(time[token[0] as 'H' | 'h' | 'm' | 's']).padStart(2, '0');
         }
+        // And a time without date keeps those of the date.
+        if (date.year === undefined) return token;
         if (token[0] === 'E')
           return format(date, locale, { weekday: token.length === 4 ? 'long' : 'short' });
         if (token.length > 2 && token[0] === 'M') {

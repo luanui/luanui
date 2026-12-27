@@ -10,6 +10,8 @@ import {
   DateInputForms,
   DateTimeInput,
   DateTimeInputForms,
+  TimeInput,
+  TimeInputForms,
 } from '../../../output/angular-compiled/packages/angular/src/index.js';
 
 let destroy = () => {};
@@ -139,6 +141,26 @@ test('a form control works with the Date Time Input', async () => {
   field.select();
   await press('010220270800');
   expect(host.at.value).toBe('2027-02-01T08:00:00Z');
+  host.at.reset();
+  await settle();
+  expect(field.value).toBe('');
+});
+
+@Component({
+  selector: 'test-hour',
+  imports: [TimeInput, TimeInputForms, ReactiveFormsModule],
+  template: '<lu-time-input [formControl]="at" format="HH:mm" />',
+})
+class Hour {
+  at = new FormControl<string | null>('14:30');
+}
+
+test('a form control works with the Time Input', async () => {
+  const { host, field, press, settle } = await open(Hour);
+  expect(field.value).toBe('14:30');
+  field.select();
+  await press('0800');
+  expect(host.at.value).toBe('08:00');
   host.at.reset();
   await settle();
   expect(field.value).toBe('');

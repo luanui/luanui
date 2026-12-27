@@ -22,7 +22,7 @@ On Windows, use `npm.cmd` and `npx.cmd` if PowerShell blocks the scripts.
 | `npm run format` | Files formatted with Prettier |
 | `npm test` | All scenarios pass in every target and browser |
 | `npm run coverage` | 100% of statements, branches, functions and lines |
-| `npm run size` | In every target, Date Input within 9 KB with typing only and 14 KB complete, Date Time Input within 17 KB |
+| `npm run size` | In every target, Date Input within 9 KB with typing only and 14 KB complete, Time Input within 10 KB, Date Time Input within 17 KB |
 | `npm run check` | Build, types, lint, tests, time zones, coverage and size, as run for each proposed change |
 | `npm run playground` | A page for trying the components in React |
 

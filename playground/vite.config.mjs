@@ -1,7 +1,7 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
-const pages = ['date-input', 'date-time-input'];
+const pages = ['date-input', 'date-time-input', 'time-input'];
 
 export default defineConfig({
   plugins: [

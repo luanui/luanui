@@ -50,6 +50,8 @@ export interface PickerState {
   onOpen?(): void;
   onClose?(): void;
   time?: TimePicking;
+  /** Given by an input of time alone, where values are `HH:mm:ss`. */
+  move?: TimePicking['move'];
 }
 
 export interface PickerParts {

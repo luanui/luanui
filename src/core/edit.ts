@@ -103,7 +103,9 @@ export function editText(
   const added = raw.slice(start, caret);
 
   // Pasting over everything may keep the first characters, so `added` may not have the whole date.
-  const text = (caret === raw.length && whole(raw, fields)) || whole(added, fields);
+  // What is typed one character at a time is never completed, even when it already reads as a value.
+  const text =
+    added.length > 1 && ((caret === raw.length && whole(raw, fields)) || whole(added, fields));
   if (text) return { text, caret: text.length };
 
   const empty = fields.map(() => '');

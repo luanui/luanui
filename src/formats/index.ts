@@ -13,7 +13,9 @@ import { readText } from '../core/reading';
 import { dayIn, momentsOf, offsetAt, startOfDay, wallClock } from '../core/zone';
 
 export * from './display';
+export * from './time';
 export type { CalendarDate, DateCodec, MomentCodec };
+export type { TimeCodec, TimeParts } from '../core/codec';
 export { dayIn, startOfDay };
 
 /** Ticks of .NET count from year 1, in units of 100 nanoseconds. */

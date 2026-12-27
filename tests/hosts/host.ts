@@ -8,7 +8,13 @@ export interface App {
   remove(): void;
 }
 
-export type Component = 'DateInput' | 'DateTimeInput';
+export type Component = 'DateInput' | 'DateTimeInput' | 'TimeInput';
+
+export const tags: Record<Component, string> = {
+  DateInput: 'lu-date-input',
+  DateTimeInput: 'lu-date-time-input',
+  TimeInput: 'lu-time-input',
+};
 
 export type Start = (
   container: HTMLElement,

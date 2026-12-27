@@ -18,6 +18,8 @@ Nothing has been published to npm yet.
 - Support for React 18 and 19 and for Angular 21 and 22.
 - Date Time Input, in the five frameworks: a moment in UTC or in a zone, shown and typed in another, with the
   calendar, the wheels, the extras and the formats of the Date Input.
+- Time Input, in the five frameworks: a time of day with limits that may cross midnight, an interval, the clear
+  button, the arrow keys and formats of its own.
 
 ### Fixed
 

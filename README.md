@@ -19,7 +19,7 @@ Accessible, open source UI components for Angular, React, Vue, Svelte and Web Co
 ---
 
 > [!NOTE]
-> LuanUI is in its early days. The Date Input and the Date Time Input work and can be tried in the playground (`npm run playground`); the other components are specified but not built, and nothing has been published to npm.
+> LuanUI is in its early days. The Date Input, the Date Time Input and the Time Input work and can be tried in the playground (`npm run playground`); the other components are specified but not built, and nothing has been published to npm.
 
 ## Why LuanUI
 
@@ -50,7 +50,7 @@ The toolset grows as real projects need it, starting with one of the hardest par
 |---|---|---|
 | **[Date Input](docs/date-input.md)** | A calendar date, such as a date of birth | ✅ Built, not on npm yet |
 | **[Date Time Input](docs/date-time-input.md)** | A date with a time, such as an appointment | ✅ Built, not on npm yet |
-| **Time Input** | A time of day, typed | 📝 Specified |
+| **[Time Input](docs/time-input.md)** | A time of day, typed | ✅ Built, not on npm yet |
 | **Time Select** | A time of day, chosen from a dropdown | 📝 Specified |
 | **Date Range Input** | A period, as dates or as dates with time | 📝 Specified |
 | **Dropdown with autocomplete** | Choosing from large or remote lists | 💡 Planned |
