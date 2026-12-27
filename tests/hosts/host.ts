@@ -9,7 +9,13 @@ export interface App {
 }
 
 export type Component =
-  'DateInput' | 'DateTimeInput' | 'TimeInput' | 'TimeSelect' | 'DateRangeInput';
+  | 'DateInput'
+  | 'DateTimeInput'
+  | 'TimeInput'
+  | 'TimeSelect'
+  | 'DateRangeInput'
+  | 'Lookup'
+  | 'TagInput';
 
 export const tags: Record<Component, string> = {
   DateInput: 'lu-date-input',
@@ -17,6 +23,8 @@ export const tags: Record<Component, string> = {
   TimeInput: 'lu-time-input',
   TimeSelect: 'lu-time-select',
   DateRangeInput: 'lu-date-range-input',
+  Lookup: 'lu-lookup',
+  TagInput: 'lu-tag-input',
 };
 
 export type Start = (

@@ -12,6 +12,10 @@ import {
   DateRangeInputForms,
   DateTimeInput,
   DateTimeInputForms,
+  Lookup,
+  LookupForms,
+  TagInput,
+  TagInputForms,
   TimeInput,
   TimeInputForms,
   TimeSelect,
@@ -213,4 +217,74 @@ test('a form control works with the Date Range Input', async () => {
   host.stay.reset();
   await settle();
   expect(field.value).toBe('');
+});
+
+const options = [
+  { id: 1, name: 'One' },
+  { id: 2, name: 'Two' },
+];
+
+@Component({
+  selector: 'test-chooser',
+  imports: [Lookup, LookupForms, ReactiveFormsModule],
+  template: '<lu-lookup [formControl]="record" [options]="options" />',
+})
+class Chosen {
+  options = options;
+  record = new FormControl<number | null>(1);
+}
+
+test('a form control works with the Lookup', async () => {
+  const { host, settle } = await open(Chosen);
+  const field = document.querySelector<HTMLInputElement>('.lu-lookup__field')!;
+  const clear = document.querySelector<HTMLButtonElement>('.lu-lookup__clear')!;
+  expect(field.value).toBe('One');
+  clear.click();
+  await settle();
+  expect(host.record.value).toBeNull();
+  host.record.setValue(2);
+  await settle();
+  expect(field.value).toBe('Two');
+  // Equal to the last one written, after the person chose something else.
+  clear.click();
+  await settle();
+  host.record.setValue(2);
+  await settle();
+  expect(field.value).toBe('Two');
+  host.record.reset();
+  await settle();
+  expect(field.value).toBe('');
+  expect(host.record.errors).toBeNull();
+  host.record.setValue(7);
+  await settle();
+  expect(host.record.errors).toEqual({ lookup: 'unavailable' });
+  host.record.disable();
+  await settle();
+  expect(field.disabled).toBe(true);
+  field.focus();
+  field.blur();
+  await settle();
+  expect(host.record.touched).toBe(true);
+});
+
+@Component({
+  selector: 'test-tags',
+  imports: [TagInput, TagInputForms, ReactiveFormsModule],
+  template: '<lu-tag-input [formControl]="records" [options]="options" />',
+})
+class Tagged {
+  options = options;
+  records = new FormControl<number[] | null>([1, 2]);
+}
+
+test('a form control works with the Tag Input', async () => {
+  const { host, settle } = await open(Tagged);
+  const tags = () => document.querySelectorAll('.lu-tag').length;
+  expect(tags()).toBe(2);
+  document.querySelector<HTMLButtonElement>('.lu-tag__remove')!.click();
+  await settle();
+  expect(host.records.value).toEqual([2]);
+  host.records.reset();
+  await settle();
+  expect(tags()).toBe(0);
 });

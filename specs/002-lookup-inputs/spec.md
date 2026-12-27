@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-24
 
-**Status**: Draft
+**Status**: Implemented, waiting for the maintainer's review
 
 **Input**: User description (translated and condensed): "A dropdown that brings its data from the database, with
 autocomplete, and other components such as multiple tags."
@@ -299,7 +299,8 @@ by the developer. In each one, filter, choose, cancel and check the value delive
 - **FR-041**: Developers MUST be able to choose, for each instance, between two modes. In the **select** mode, the closed
   input looks and works like a select, and the search field is at the top of the list it opens. In the **lookup** mode, the
   user types in the input itself and the list appears under it. Both modes MUST share the data, search, choice, sub-search
-  and accessibility rules, and only deliver a record chosen from the list.
+  and accessibility rules, and only deliver a record chosen from the list. Lookup MUST start in the select mode and Tag
+  Input in the lookup mode. In the select mode, opening MUST show the first records, also from a server.
 - **FR-024**: Lists MUST remain responsive with 10,000 records given directly.
 - **FR-025**: On phones, the search MUST take the full screen by default, and developers MUST be able to turn it off.
 - **FR-026**: Developers MUST be able to replace the entire list while keeping search, choice and accessibility.
@@ -307,9 +308,9 @@ by the developer. In each one, filter, choose, cancel and check the value delive
 
   | What the application uses | Budget |
   |---------------------------|--------|
-  | Lookup | 8 KB |
-  | Tag Input | 10 KB |
-  | Both components | 12 KB |
+  | Lookup | 15 KB |
+  | Tag Input | 17 KB |
+  | Both components | 19 KB |
   | Sub-search, in addition to the above | 4 KB |
 
 #### Sub-search
@@ -340,6 +341,23 @@ by the developer. In each one, filter, choose, cancel and check the value delive
 - **FR-039**: The application MUST be notified when the sub-search opens, closes and changes filters, and MUST be able to prevent
   it from opening or closing.
 - **FR-040**: The modal window MUST use the browser's own dialog, keep focus inside while open and return it when closed.
+
+#### Templates
+
+Asked by the maintainer on 2026-12-27.
+
+- **FR-042**: Developers MUST be able to draw, with the templates of their framework, each item of the list, the chosen
+  record of the Lookup, each tag of the Tag Input, the title of a group and the message of nothing found. They are render
+  functions in React, slots in Vue, `ng-template` in Angular, snippets in Svelte and functions that return elements in Web
+  Components.
+- **FR-043**: A template MUST receive what it draws, keep the context of the application that wrote it, follow its state and
+  be discarded when what it drew leaves the screen. Without a template, the built-in content is shown.
+- **FR-044**: A template of the chosen record MUST NOT change the value, the accessible name or what a form sends. While the
+  user types in the lookup mode, the plain text is shown.
+- **FR-045**: A template MUST accept any content, such as images, several lines, icons and components of the application,
+  and the item, tag or field MUST grow to fit it, also when an image loads later. Using a button or a link inside a
+  template MUST NOT choose the item or open the list. Such a button cannot be reached by keyboard inside an item of the
+  list, which the documentation MUST say.
 
 ### Key Entities
 
@@ -381,6 +399,8 @@ by the developer. In each one, filter, choose, cancel and check the value delive
   delay of 250 milliseconds and 20 records per part.
 - The list behavior created for Time Select in 001-date-time-inputs is reused.
 - "Dropdown DB" in the original request became Lookup, and "multitag" became Tag Input.
-- The acceptance scenarios describe the lookup mode. Those of the select mode are still to be written, and the maintainer
-  has not chosen which mode is the default.
-- Size budgets are initial targets, to be checked in the plan of this feature.
+- The scenarios of the user stories describe the lookup mode. In the select mode, scenarios 1 to 3 of User Story 1 apply
+  to the search field of the panel, scenarios 4 and 5 do not exist because nothing is typed in the input, and Enter,
+  Space, the arrows or any character open the panel.
+- The first size budgets, 8, 10 and 12 KB, were targets. They were raised after measuring, and again for the
+  templates (see the plan).

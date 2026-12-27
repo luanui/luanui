@@ -1,0 +1,119 @@
+/* The Tag Input, on top of lookup.css: the box holds the tags and the field. */
+@layer luanui {
+  .lu-tag-input {
+    box-sizing: border-box;
+    min-height: 2.5em;
+    padding: 0.1875em;
+    border: 1px solid var(--lu-lookup-line);
+    border-radius: var(--lu-lookup-radius, var(--lu-radius, 0.5rem));
+    background: var(--lu-lookup-background, var(--lu-color-surface, Canvas));
+    cursor: text;
+  }
+  .lu-tag-input:focus-within {
+    border-color: var(--lu-lookup-accent);
+    outline: 2px solid transparent;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--lu-lookup-accent) 45%, transparent);
+  }
+  .lu-tag-input > .lu-lookup__field,
+  .lu-tag-input > .lu-lookup__field:focus-visible {
+    flex: 1 1 8em;
+    width: auto;
+    min-height: 2em;
+    padding: 0 0.5em;
+    border: 0;
+    background: transparent;
+    outline: 0;
+    box-shadow: none;
+  }
+  .lu-tag-input[data-mode='select'] {
+    cursor: pointer;
+  }
+  .lu-tag-input[data-mode='select'] > .lu-lookup__field {
+    padding-inline-end: 2em;
+  }
+  /* Inside the box, as tall as a tag, so the box is as tall as the other fields. */
+  .lu-tag-input > .lu-lookup__open-search {
+    width: 2em;
+    min-height: 2em;
+  }
+  .lu-tags {
+    display: contents;
+  }
+  .lu-tags[hidden] {
+    display: none;
+  }
+  .lu-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+    max-width: 100%;
+    min-height: 2em;
+    box-sizing: border-box;
+    padding-inline: 0.625em 0.25em;
+    border: 1px solid transparent;
+    border-radius: var(--lu-tag-radius, var(--lu-radius, 0.5rem));
+    background: var(
+      --lu-tag-background,
+      color-mix(in srgb, var(--lu-color-primary, #3b3bd8) 14%, transparent)
+    );
+    overflow-wrap: anywhere;
+    cursor: default;
+  }
+  /* A new word is not a record, and says so by more than color. */
+  .lu-tag[data-new] {
+    border: 1px dashed var(--lu-color-primary, #3b3bd8);
+    background: transparent;
+  }
+  .lu-tag[data-flash],
+  .lu-tag:focus-visible {
+    outline: 2px solid var(--lu-color-primary, #3b3bd8);
+    outline-offset: 1px;
+  }
+  .lu-tag__remove,
+  .lu-tags__more {
+    min-width: 1.75em;
+    min-height: 1.75em;
+    padding: 0;
+    border: 0;
+    border-radius: var(--lu-radius, 0.5rem);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .lu-tag__remove:hover {
+    background: color-mix(in srgb, var(--lu-color-primary, #3b3bd8) 20%, transparent);
+  }
+  .lu-tags__more {
+    padding: 0 0.5em;
+    font-weight: 600;
+  }
+  .lu-tags__values {
+    display: none;
+  }
+  /* Read aloud, not shown. */
+  .lu-tags__live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .lu-tag-input[data-invalid] {
+    border-color: var(--lu-lookup-invalid-color, var(--lu-color-danger, #b3261e));
+    box-shadow: inset 0 0 0 1px var(--lu-lookup-invalid-color, var(--lu-color-danger, #b3261e));
+  }
+  .lu-tag-input[data-invalid] > .lu-lookup__field {
+    box-shadow: none;
+  }
+  .lu-tag-input[data-readonly] {
+    border-style: dashed;
+  }
+  @media (pointer: coarse) {
+    .lu-tag__remove {
+      min-width: 2.25em;
+      min-height: 2.25em;
+    }
+  }
+}

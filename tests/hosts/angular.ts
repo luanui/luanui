@@ -25,12 +25,23 @@ export const start: Start = async (container, initial, component = 'DateInput') 
     'onOpen',
     'onClose',
     'fieldRef',
+    'onSearch',
+    'onResults',
+    'onCreate',
+    'onAdd',
+    'onRemove',
+    'onRefuse',
+    'onSearchOpen',
+    'onSearchClose',
+    'onFilterChange',
   ]) {
     outputs[name]?.subscribe((event) => (listeners[name] as (event: unknown) => void)?.(event));
   }
   const set = (next: Options) => {
     for (const [name, value] of Object.entries(next)) {
-      if (!(name in outputs) || !outputs[name]?.subscribe) view.setInput(name, value);
+      // A listener the component does not have, such as of a Tag Input, is left out.
+      const listener = name.startsWith('on') && typeof value === 'function';
+      if (!listener && !outputs[name]?.subscribe) view.setInput(name, value);
     }
     listeners = {
       ...listeners,

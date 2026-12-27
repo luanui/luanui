@@ -45,6 +45,26 @@ export const cases = {
     ],
     styles: ['theme', 'date-input', 'time-select', 'date-range', 'picker', 'calendar', 'wheels'],
   },
+  Lookup: {
+    budget: 15 * 1024,
+    names: ['Lookup'],
+    styles: ['theme', 'lookup'],
+  },
+  TagInput: {
+    budget: 17 * 1024,
+    names: ['TagInput'],
+    styles: ['theme', 'lookup', 'tag-input'],
+  },
+  'Lookup and TagInput': {
+    budget: 19 * 1024,
+    names: ['Lookup', 'TagInput'],
+    styles: ['theme', 'lookup', 'tag-input'],
+  },
+  'Lookup and TagInput with sub-search': {
+    budget: 23 * 1024,
+    names: ['Lookup', 'TagInput', 'subSearch'],
+    styles: ['theme', 'lookup', 'tag-input', 'sub-search'],
+  },
   'DateTimeInput, complete': {
     budget: 18 * 1024,
     names: ['DateTimeInput', 'calendar', 'wheels', 'byDevice'],

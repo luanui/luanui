@@ -31,6 +31,11 @@ export default defineConfig(({ mode }) => ({
         test: {
           name: 'browser',
           include: ['tests/{core,scenarios}/**/*.test.ts', 'packages/*/tests/**/*.test.ts'],
+          // Nothing of the choosers depends on the time zone of the device.
+          exclude:
+            mode === 'zones'
+              ? ['**/{chooser-*,lookup,sub-search,tag-input,templates}.test.ts']
+              : [],
           browser: {
             enabled: true,
             headless: true,
@@ -53,9 +58,9 @@ export default defineConfig(({ mode }) => ({
       // The React output stands in for the .lite.tsx source, which never runs. See research R5.
       include: [
         'build/**/*.{cjs,mjs}',
-        'src/{core,pickers,formats,addons}/**/*.ts',
+        'src/{core,pickers,formats,addons,lookup,tag-input}/**/*.ts',
         'output/react/src/**/*.tsx',
-        'packages/*/src/**/*.ts',
+        'packages/*/src/**/*.{ts,svelte}',
         'output/angular-compiled/packages/**/*.js',
       ],
       thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },

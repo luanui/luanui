@@ -372,14 +372,18 @@ function Frameworks({ usage }: { usage: Usage }) {
 }
 
 /** The list of sections of a page, the same for every component. */
-export const sectionsOf = (extras = 'Pickers and extras', more: string[][] = []) => [
+export const sectionsOf = (
+  extras = 'Pickers and extras',
+  more: string[][] = [],
+  withFormats = true,
+) => [
   ['playground', 'Playground'],
   ['frameworks', 'Your framework'],
   ...more,
   ['options', 'Options'],
   ['events', 'Events'],
   ['pickers', extras],
-  ['formats', 'Formats'],
+  ...(withFormats ? [['formats', 'Formats']] : []),
   ['languages', 'Languages'],
   ['keyboard', 'Keyboard'],
 ];
@@ -392,6 +396,7 @@ export function ComponentPage({
   before,
   options,
   opens = true,
+  events = [],
   extras,
   formats,
   texts,
@@ -406,8 +411,10 @@ export function ComponentPage({
   options: string[][];
   /** Whether it has a picker or a list. */
   opens?: boolean;
+  /** Events of this component only. */
+  events?: string[][];
   extras: { title?: string; about?: string; rows: string[][] };
-  formats: { about: string; rows: string[][] };
+  formats?: { about: string; rows: string[][] };
   /** What replaces the built-in texts. */
   texts: string;
   keys: string[][];
@@ -431,7 +438,7 @@ export function ComponentPage({
         <h2>Events</h2>
         <Table
           head={['Event', 'When']}
-          rows={eventRows.filter(([name]) => opens || !name.includes('onOpen'))}
+          rows={[...eventRows.filter(([name]) => opens || !name.includes('onOpen')), ...events]}
         />
       </section>
       <section id="pickers">
@@ -441,11 +448,13 @@ export function ComponentPage({
         </p>
         <Table head={['Code', 'Result']} rows={extras.rows} />
       </section>
-      <section id="formats">
-        <h2>Formats</h2>
-        <p>{rich(formats.about)}</p>
-        <Table head={['Format', 'Value']} rows={formats.rows} />
-      </section>
+      {formats && (
+        <section id="formats">
+          <h2>Formats</h2>
+          <p>{rich(formats.about)}</p>
+          <Table head={['Format', 'Value']} rows={formats.rows} />
+        </section>
+      )}
       <section id="languages">
         <h2>Languages</h2>
         <p>

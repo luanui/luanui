@@ -19,7 +19,13 @@
     "./date-input.css": "./dist/date-input.css",
     "./picker.css": "./dist/picker.css",
     "./calendar.css": "./dist/calendar.css",
-    "./wheels.css": "./dist/wheels.css"
+    "./wheels.css": "./dist/wheels.css",
+    "./date-range.css": "./dist/date-range.css",
+    "./lookup.css": "./dist/lookup.css",
+    "./sub-search.css": "./dist/sub-search.css",
+    "./tag-input.css": "./dist/tag-input.css",
+    "./time-select.css": "./dist/time-select.css",
+    "./time-slots.css": "./dist/time-slots.css"
   },
   "files": [
     "dist"
@@ -28,6 +34,7 @@
     "*.css"
   ],
   "peerDependencies": {
-    "react": ">=18"
+    "react": ">=18",
+    "react-dom": ">=18"
   }
 }

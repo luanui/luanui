@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { createApp, h, nextTick, ref } from 'vue';
-import { DateInput, DateTimeInput, TimeInput, TimeSelect } from '../src/index';
+import { DateInput, DateTimeInput, Lookup, TagInput, TimeInput, TimeSelect } from '../src/index';
 
 let unmount = () => {};
 
@@ -129,4 +129,31 @@ test('the Time Select has v-model too', async () => {
   expect(field.value).toBe('09:00');
   await type(field, '{ArrowDown}{ArrowDown}{Enter}');
   expect(value.value).toBe('09:30');
+});
+
+test.each([
+  ['Lookup', Lookup, 1, '.lu-lookup__clear', null],
+  ['TagInput', TagInput, [1, 2], '.lu-tag__remove', [2]],
+] as const)('v-model binds the %s both ways', async (_name, component, start, button, after) => {
+  const value = ref<unknown>(start);
+  const options = [
+    { id: 1, name: 'One' },
+    { id: 2, name: 'Two' },
+  ];
+  const container = document.body.appendChild(document.createElement('div'));
+  const app = createApp({
+    render: () =>
+      h(component, {
+        options,
+        modelValue: value.value,
+        'onUpdate:modelValue': (next: unknown) => (value.value = next),
+      }),
+  });
+  app.mount(container);
+  unmount = () => app.unmount();
+  await nextTick();
+  expect(container.textContent + container.querySelector('input')!.value).toContain('One');
+  container.querySelector<HTMLButtonElement>(button)!.click();
+  await nextTick();
+  expect(value.value).toEqual(after);
 });

@@ -28,6 +28,13 @@ Nothing has been published to npm yet.
 - `timeSlots()`: the time of a Date Time Input, or of a period with time, chosen from a list that follows the day.
 - `patternDateTime()`, a text format of your own pattern for a date with a time.
 - `partStyles()`, classes and styles for any visible part of one input.
+- Lookup, in the five frameworks: one record of a list or of the server of the application, as a select with a search
+  field or as an input that searches while typing, with details, groups, parts, full screen on phones and `v-model`,
+  `ngModel` and reactive forms.
+- Tag Input, in the five frameworks: several records or words as tags, with limits, pasted lists and keyboard removal.
+- `subSearch()`: a larger search for both, with filters, steps, places to open and areas that can be replaced.
+- Templates of the items, the chosen record, the tags, the group titles and nothing found: render functions in React,
+  slots in Vue, `ng-template` in Angular, snippets in Svelte and functions in Web Components.
 - Names of the months and days of the week of your own, in the `texts` of a picker.
 - Formats of your own and display functions receive the settings in use.
 - `listLabel` of the Time Select, the name of its list.

@@ -1,0 +1,378 @@
+/* The Lookup: a field and what opens from it. The Tag Input uses it too. */
+@layer luanui {
+  .lu-lookup {
+    position: relative;
+    --lu-lookup-line: var(--lu-lookup-border-color, var(--lu-color-border, #73738c));
+    --lu-lookup-accent: var(--lu-lookup-focus-color, var(--lu-color-primary, #3b3bd8));
+    min-width: 0;
+    max-width: 100%;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25em;
+    font: var(--lu-lookup-font, 1rem var(--lu-font, system-ui));
+    color: var(--lu-lookup-text-color, var(--lu-color-text, CanvasText));
+  }
+  /* The content of the application for the chosen record lies over the field, which grows to hold it. */
+  .lu-lookup[data-face] > .lu-lookup__field {
+    min-height: max(2.5em, calc(var(--lu-lookup-face, 0px) + 0.75em));
+    color: transparent;
+  }
+  .lu-lookup__selected {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    padding-inline: 0.75em 2.25em;
+    pointer-events: none;
+  }
+  .lu-lookup[data-mode='select'] > .lu-lookup__selected {
+    padding-inline-end: 4.25em;
+  }
+  .lu-lookup__selected[hidden] {
+    display: none;
+  }
+  .lu-lookup__selected-content {
+    flex: 1;
+    min-width: 0;
+  }
+  .lu-lookup__selected :is(a, button, input, select, textarea, label) {
+    pointer-events: auto;
+  }
+  .lu-template {
+    display: block;
+  }
+  .lu-lookup[data-size='small'] {
+    font-size: 0.875rem;
+  }
+  .lu-lookup[data-size='large'] {
+    font-size: 1.25rem;
+  }
+  .lu-lookup__field {
+    flex: 1 1 0;
+    min-width: 4em;
+    width: 100%;
+    min-height: 2.5em;
+    box-sizing: border-box;
+    padding: 0 0.75em;
+    border: 1px solid var(--lu-lookup-line);
+    border-radius: var(--lu-lookup-radius, var(--lu-radius, 0.5rem));
+    background: var(--lu-lookup-background, var(--lu-color-surface, Canvas));
+    color: inherit;
+    font: inherit;
+    text-overflow: ellipsis;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  .lu-lookup__field::placeholder {
+    color: inherit;
+    opacity: 0.45;
+  }
+  .lu-lookup__field:hover:not(:disabled, :focus) {
+    border-color: var(--lu-lookup-accent);
+  }
+  .lu-lookup__field:focus-visible {
+    border-color: var(--lu-lookup-accent);
+    /* The outline stays for forced colors, where shadows disappear. */
+    outline: 2px solid transparent;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--lu-lookup-accent) 45%, transparent);
+  }
+  /* A select is chosen, not typed. */
+  .lu-lookup[data-mode='select'] > .lu-lookup__field {
+    padding-inline-end: 4.25em;
+    caret-color: transparent;
+    cursor: pointer;
+  }
+  .lu-lookup[data-mode='select']:not(.lu-tag-input) > .lu-lookup__field {
+    margin-inline-end: -0.25em;
+  }
+  /* An arrow drawn here, so nothing is requested. */
+  .lu-lookup[data-mode='select']::after {
+    content: '';
+    order: 1;
+    width: 0.45em;
+    height: 0.45em;
+    margin-inline: -1.5em 1em;
+    border: solid currentcolor;
+    border-width: 0 2px 2px 0;
+    opacity: 0.75;
+    rotate: 45deg;
+    translate: 0 -0.1em;
+    pointer-events: none;
+  }
+  .lu-lookup__clear {
+    order: 1;
+    min-width: 2em;
+    min-height: 2em;
+    padding: 0;
+    border: 0;
+    border-radius: var(--lu-radius, 0.5rem);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 1.1em;
+    cursor: pointer;
+  }
+  .lu-lookup__clear[hidden] {
+    display: none;
+  }
+  .lu-lookup:not([data-mode='select']) > .lu-lookup__clear,
+  .lu-lookup[data-mode='select'] > .lu-lookup__clear {
+    margin-inline-start: -2.25em;
+  }
+  .lu-lookup[data-mode='select'] > .lu-lookup__clear {
+    margin-inline: -4em 1.75em;
+  }
+  .lu-lookup__clear:hover {
+    color: var(--lu-lookup-accent);
+  }
+  .lu-lookup__open-search,
+  .lu-lookup__action,
+  .lu-lookup__retry {
+    order: 2;
+    min-height: 2.5em;
+    padding: 0 0.75em;
+    border: 1px solid var(--lu-lookup-line);
+    border-radius: var(--lu-radius, 0.5rem);
+    background: var(--lu-color-surface, Canvas);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  /* Quieter than a button of the application: a tint of the accent, without a line around it. */
+  .lu-lookup__open-search {
+    display: grid;
+    place-items: center;
+    width: 2.5em;
+    padding: 0;
+    border-color: transparent;
+    background: color-mix(in srgb, var(--lu-lookup-accent) 14%, transparent);
+    color: var(--lu-lookup-accent);
+    transition: background-color 0.15s;
+  }
+  .lu-lookup__open-search:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--lu-lookup-accent) 26%, transparent);
+  }
+  .lu-lookup__open-search[hidden] {
+    display: none;
+  }
+  /* A magnifying glass drawn inside the file, so nothing is requested. */
+  .lu-lookup__magnifier {
+    width: 1.2em;
+    height: 1.2em;
+    background: currentcolor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 20 20'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+  .lu-lookup :is(button):disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .lu-lookup button:focus-visible {
+    outline: 2px solid var(--lu-lookup-accent);
+    outline-offset: 1px;
+  }
+  .lu-lookup__details {
+    order: 3;
+    flex-basis: 100%;
+    font-size: 0.8125em;
+    opacity: 0.75;
+  }
+  .lu-lookup__details[hidden] {
+    display: none;
+  }
+  .lu-lookup[data-invalid] > .lu-lookup__field {
+    border-color: var(--lu-lookup-invalid-color, var(--lu-color-danger, #b3261e));
+    box-shadow: inset 0 0 0 1px var(--lu-lookup-invalid-color, var(--lu-color-danger, #b3261e));
+  }
+  .lu-lookup[data-disabled] {
+    opacity: 0.55;
+  }
+  .lu-lookup[data-disabled] input {
+    cursor: not-allowed;
+  }
+  .lu-lookup[data-readonly] > .lu-lookup__field {
+    border-style: dashed;
+  }
+
+  .lu-lookup__panel {
+    position: fixed;
+    inset: var(--lu-lookup-top, 0) auto var(--lu-lookup-bottom, auto) var(--lu-lookup-left, 0);
+    box-sizing: border-box;
+    width: max(var(--lu-lookup-width, 16rem), 16rem);
+    max-width: calc(100vw - 8px);
+    /* The room above or below the field. */
+    max-height: min(22rem, var(--lu-lookup-room, 100vh));
+    margin: 0;
+    padding: 0.25rem;
+    flex-direction: column;
+    gap: 0.25rem;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--lu-color-border, #73738c) 45%, transparent);
+    border-radius: var(--lu-radius, 0.5rem);
+    background: var(--lu-color-surface, Canvas);
+    color: var(--lu-color-text, CanvasText);
+    box-shadow:
+      0 1rem 3rem rgb(0 0 0 / 22%),
+      0 0.25rem 0.75rem rgb(0 0 0 / 12%);
+  }
+  .lu-lookup__panel[open],
+  .lu-lookup__panel:popover-open {
+    display: flex;
+  }
+  .lu-lookup__panel::backdrop {
+    background: transparent;
+  }
+  .lu-lookup__panel--full {
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .lu-lookup__header {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .lu-lookup__header[hidden] {
+    display: none;
+  }
+  .lu-lookup__search {
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    min-height: 2.5rem;
+    padding: 0 0.75em;
+    border: 1px solid var(--lu-color-border, #73738c);
+    border-radius: var(--lu-radius, 0.5rem);
+    background: var(--lu-color-surface, Canvas);
+    color: inherit;
+    /* A smaller text would make some phones zoom in. */
+    font: inherit;
+    font-size: max(1em, 16px);
+  }
+  .lu-lookup__search:focus-visible {
+    outline: 2px solid var(--lu-color-primary, #3b3bd8);
+    outline-offset: -1px;
+  }
+  .lu-lookup__cancel {
+    display: none;
+  }
+  .lu-lookup__panel--full .lu-lookup__cancel {
+    display: block;
+    border: 0;
+    background: transparent;
+    color: var(--lu-color-primary, #3b3bd8);
+    font: inherit;
+  }
+  .lu-lookup__list {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .lu-lookup__option {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 2.25em;
+    padding: 0.25em 0.75em;
+    border-radius: var(--lu-radius, 0.5rem);
+    /* A long name is never cut, so two records never look the same. */
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .lu-lookup__option mark {
+    background: transparent;
+    color: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .lu-lookup__extra {
+    font-size: 0.8125em;
+    opacity: 0.75;
+  }
+  .lu-lookup__option:hover:not([aria-disabled='true']) {
+    background: color-mix(in srgb, var(--lu-color-primary, #3b3bd8) 10%, transparent);
+  }
+  .lu-lookup__option[aria-selected='true'] {
+    background: var(--lu-color-primary, #3b3bd8);
+    color: var(--lu-color-on-primary, #fff);
+  }
+  .lu-lookup__option[data-active] {
+    outline: 2px solid var(--lu-color-primary, #3b3bd8);
+    outline-offset: -2px;
+  }
+  .lu-lookup__option[data-active]:not([aria-selected='true']) {
+    background: color-mix(in srgb, var(--lu-color-primary, #3b3bd8) 16%, transparent);
+  }
+  .lu-lookup__option[aria-selected='true'][data-active] {
+    outline-color: var(--lu-color-on-primary, #fff);
+    outline-offset: -4px;
+  }
+  .lu-lookup__option[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .lu-lookup__option[data-create] {
+    color: var(--lu-color-primary, #3b3bd8);
+    font-weight: 600;
+  }
+  .lu-lookup__group-name {
+    padding: 0.5em 0.75em 0.125em;
+    font-size: 0.75em;
+    font-weight: 700;
+    text-transform: uppercase;
+    opacity: 0.6;
+  }
+  .lu-lookup__status {
+    padding: 0 0.75rem;
+    font-size: 0.875em;
+    line-height: 2.5;
+    opacity: 0.75;
+  }
+  .lu-lookup__status:empty,
+  .lu-lookup__retry[hidden] {
+    display: none;
+  }
+  .lu-lookup__retry {
+    flex: none;
+    min-height: 2.25rem;
+  }
+  .lu-lookup__footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding-top: 0.25rem;
+    border-top: 1px solid color-mix(in srgb, var(--lu-color-border, #73738c) 35%, transparent);
+  }
+  .lu-lookup__footer[hidden] {
+    display: none;
+  }
+
+  @media (pointer: coarse) {
+    .lu-lookup__option {
+      min-height: 44px;
+    }
+  }
+  @media (forced-colors: active) {
+    .lu-lookup__magnifier {
+      background: ButtonText;
+    }
+    .lu-lookup__field:focus-visible {
+      outline-color: Highlight;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lu-lookup * {
+      transition: none;
+    }
+  }
+}

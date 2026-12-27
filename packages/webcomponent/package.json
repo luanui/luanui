@@ -17,11 +17,22 @@
     },
     "./date-input": "./dist/date-input/date-input.js",
     "./date-time-input": "./dist/date-time-input/date-time-input.js",
+    "./time-input": "./dist/time-input/time-input.js",
+    "./time-select": "./dist/time-select/time-select.js",
+    "./date-range-input": "./dist/date-range-input/date-range-input.js",
+    "./lookup": "./dist/lookup/lookup.js",
+    "./tag-input": "./dist/tag-input/tag-input.js",
     "./theme.css": "./dist/theme.css",
     "./date-input.css": "./dist/date-input.css",
     "./picker.css": "./dist/picker.css",
     "./calendar.css": "./dist/calendar.css",
-    "./wheels.css": "./dist/wheels.css"
+    "./wheels.css": "./dist/wheels.css",
+    "./date-range.css": "./dist/date-range.css",
+    "./lookup.css": "./dist/lookup.css",
+    "./sub-search.css": "./dist/sub-search.css",
+    "./tag-input.css": "./dist/tag-input.css",
+    "./time-select.css": "./dist/time-select.css",
+    "./time-slots.css": "./dist/time-slots.css"
   },
   "files": [
     "dist"

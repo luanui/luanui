@@ -19,7 +19,7 @@ Accessible, open source UI components for Angular, React, Vue, Svelte and Web Co
 ---
 
 > [!NOTE]
-> LuanUI is in its early days. The date and time inputs work and can be tried [on the site](https://luanui.github.io/) or, from the source, with `npm run playground`; the other components are specified but not built, and nothing has been published to npm.
+> LuanUI is in its early days. The date and time inputs, the Lookup and the Tag Input work and can be tried [on the site](https://luanui.github.io/) or, from the source, with `npm run playground`; nothing has been published to npm.
 
 ## Why LuanUI
 
@@ -44,7 +44,7 @@ These are the goals that guide the project. The first real-world use is a medica
 
 ## Components
 
-The toolset grows as real projects need it, starting with one of the hardest parts of any form: dates.
+The toolset grows as real projects need it, starting with two of the hardest parts of any form: dates and choosing a record.
 
 | Component | For | Status |
 |---|---|---|
@@ -53,7 +53,8 @@ The toolset grows as real projects need it, starting with one of the hardest par
 | **[Time Input](docs/time-input.md)** | A time of day, typed | ✅ Built, not on npm yet |
 | **[Time Select](docs/time-select.md)** | A time of day, chosen from a dropdown | ✅ Built, not on npm yet |
 | **[Date Range Input](docs/date-range-input.md)** | A period, as dates or as dates with time | ✅ Built, not on npm yet |
-| **Dropdown with autocomplete** | Choosing from large or remote lists | 💡 Planned |
+| **[Lookup](docs/lookup.md)** | One record of a long list or of your database | ✅ Built, not on npm yet |
+| **[Tag Input](docs/tag-input.md)** | Several records or words | ✅ Built, not on npm yet |
 
 What the date inputs are designed to do:
 

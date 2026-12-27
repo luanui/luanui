@@ -327,7 +327,33 @@ h3 {
 .stage label {
   font-weight: 600;
 }
-.stage .lu-date-input {
+.sample {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  text-align: start;
+}
+.sample img {
+  width: 2em;
+  height: 2em;
+}
+.sample > span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.sample small {
+  opacity: 0.7;
+}
+.sample-small {
+  gap: 0.35em;
+}
+.sample-small img {
+  width: 1.4em;
+  height: 1.4em;
+}
+.stage .lu-date-input,
+.stage .lu-lookup {
   width: 100%;
 }
 .actions {

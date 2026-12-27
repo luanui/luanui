@@ -21,7 +21,7 @@ UI component library written once in Mitosis and compiled to Angular, React, Vue
 - `npm run build`: generates, then writes `packages/<framework>/dist/`
 - `npm run typecheck`, `npm run lint`, `npm run format`
 - `npm test`: every scenario in the five targets and three browsers. Generate first
-- `npm run test:zones`: the scenarios on a device set to each of six time zones
+- `npm run test:zones`: the date and time scenarios on a device set to each of six time zones
 - `npm run coverage`: requires 100%
 - `npm run size`: checks the size budgets
 - `npm run check`: everything above, as on GitHub
@@ -34,6 +34,7 @@ On Windows, if PowerShell blocks `npm`, use `npm.cmd`. The tests need `npx playw
 
 - `src/<name>/<name>.lite.tsx`: components, exported from `src/index.ts`. Their options are in `types.ts`
 - `src/core/`: logic in plain TypeScript, tested directly
+- `src/lookup/`, `src/tag-input/`: the Lookup and the Tag Input draw themselves in plain TypeScript
 - `build/`: Mitosis plugins, packaging and size
 - `packages/<framework>/`: what will be published. `dist/` is generated
 - `tests/scenarios/`: behavior, run in every target through `tests/hosts/`
