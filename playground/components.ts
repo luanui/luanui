@@ -22,6 +22,8 @@ export const categories: { name: string; components: Component[] }[] = [
         about: 'A period with a start and an end.',
         path: 'date-range-input',
       },
+      { name: 'Time Range', about: 'A period within a day, such as working hours.' },
+      { name: 'Schedule', about: 'Appointments by day and week.' },
     ],
   },
   {
@@ -41,6 +43,14 @@ export const categories: { name: string; components: Component[] }[] = [
       { name: 'Masked Input', about: 'Text with a fixed shape, such as a phone number.' },
       { name: 'Number Input', about: 'An exact decimal number.' },
       { name: 'Attachment Input', about: 'One or more files.' },
+      { name: 'Signature Input', about: 'A signature drawn on the screen.' },
+    ],
+  },
+  {
+    name: 'Lists and messages',
+    components: [
+      { name: 'Data Table', about: 'Records in columns, page by page.' },
+      { name: 'Toast', about: 'Short messages over the screen.' },
     ],
   },
 ];
