@@ -1,6 +1,6 @@
 // Every event reaches the application, everything works without listeners, and the cases where
 // little happens.
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { PickerState } from '../../src/core/picker';
 import { createLookup } from '../../src/lookup/lookup-field';
 import { subSearch, type SubSearchApi } from '../../src/lookup/sub-search';
@@ -196,3 +196,18 @@ test('a value written by a form wins over what the person chose', () => {
   tags.destroy();
   root.remove();
 });
+
+for (const component of ['Lookup', 'TagInput'] as const) {
+  inEveryTarget(`the field of the ${component}`, component, (open) => {
+    test('is given to the application, can take the focus and is taken back', async () => {
+      const fieldRef = vi.fn();
+      const screen = await open({ options: cities, autoFocus: true, fieldRef });
+      await wait(20);
+      expect(fieldRef).toHaveBeenLastCalledWith(screen.field);
+      expect(document.activeElement).toBe(screen.field);
+      screen.remove();
+      await settle();
+      expect(fieldRef).toHaveBeenLastCalledWith(null);
+    });
+  });
+}

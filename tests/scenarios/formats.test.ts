@@ -1,10 +1,10 @@
 import { expect, test, vi } from 'vitest';
 import { aspNetDateTimeOffset, jsDate, timestamp } from '../../src/formats/index';
-import { inEveryTarget } from './run';
+import { inReact } from './run';
 
 const midnight = Date.UTC(2026, 11, 24);
 
-inEveryTarget('formats', (open) => {
+inReact('formats', (open) => {
   test('receives one format and delivers another', async () => {
     const screen = await open({
       name: 'birth',

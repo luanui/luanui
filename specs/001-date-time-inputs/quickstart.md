@@ -20,7 +20,7 @@ On Windows, use `npm.cmd` and `npx.cmd` if PowerShell blocks the scripts.
 | `npm run typecheck` | No errors |
 | `npm run lint` | No errors |
 | `npm run format` | Files formatted with Prettier |
-| `npm test` | All scenarios pass in every target and browser |
+| `npm test` | All tests pass in Chromium, and the scenarios in Firefox and WebKit |
 | `npm run coverage` | 100% of statements, branches, functions and lines |
 | `npm run size` | In every target, Date Input within 9 KB with typing only and 15 KB complete, Time Input within 10 KB, Time Select within 14 KB, Date Time Input within 18 KB, Date Range Input within 21 KB and all five within 31 KB |
 | `npm run check` | Build, types, lint, tests, time zones, coverage and size, as run for each proposed change |

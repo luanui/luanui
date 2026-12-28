@@ -10,13 +10,13 @@ import {
   jsDate,
   timestamp,
 } from '../../src/formats/index';
-import { inEveryTarget, type Screen } from './run';
+import { inReact, type Screen } from './run';
 
 const stored = '2026-12-24T17:30:00Z';
 const options = { format: 'dd/MM/yyyy HH:mm', displayZone: 'America/Sao_Paulo' };
 const last = (screen: Screen) => screen.last() as unknown as Record<string, unknown> | undefined;
 
-inEveryTarget(
+inReact(
   'date and time',
   (start) => {
     const open = (more: Record<string, unknown> = {}) => start({ ...options, ...more });

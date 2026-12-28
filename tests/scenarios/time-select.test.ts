@@ -5,7 +5,7 @@ import { clearButton } from '../../src/addons/index';
 import { aspNetTimeOnly, displayPattern, jsDateOn } from '../../src/formats/index';
 import { byDevice, timeList, wheels } from '../../src/pickers/index';
 import '../../src/styles/time-select.css';
-import { inEveryTarget, type Screen } from './run';
+import { inReact, type Screen } from './run';
 
 const morning = { start: '08:00', end: '12:00', step: 30 };
 const list = (screen: Screen) => screen.root.querySelector<HTMLElement>('.lu-time-list')!;
@@ -19,7 +19,7 @@ const isOpen = (screen: Screen) => list(screen).matches(':popover-open');
 const hidden = (screen: Screen) =>
   screen.form.querySelector<HTMLInputElement>('input[type=hidden]')!.value;
 
-inEveryTarget(
+inReact(
   'time select',
   (start) => {
     const open = (more: Record<string, unknown> = {}) =>

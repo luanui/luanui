@@ -493,10 +493,12 @@ with the wheels.
 - **FR-065**: Automated tests MUST cover 100% of the statements, branches, functions and lines written for the library.
   Code MUST NOT be excluded to reach the target. An unavoidable exclusion MUST be explained next to it and approved by
   the maintainer.
-- **FR-066**: Every acceptance scenario MUST have an automated test in a real browser for each supported framework.
-  Checks that cannot be automated, such as screen reader reviews, MUST be recorded.
+- **FR-066**: Every acceptance scenario MUST have an automated test in a real browser. Behavior is written once, so
+  its scenarios run in one target. What connects a component to a framework (options, values, events, templates and
+  forms of the framework) MUST be tested in each supported framework. Checks that cannot be automated, such as screen
+  reader reviews, MUST be recorded.
 - **FR-067**: Conversions MUST be tested with the device set to at least São Paulo, UTC, New York, Kolkata, Tokyo and
-  Honolulu, including days with clock changes.
+  Honolulu, including days with clock changes. Only the conversions need to be repeated in each zone.
 - **FR-068**: Every proposed change MUST pass type, style, test, coverage, accessibility, appearance and size checks.
   Failing checks MUST NOT be skipped, and every fixed defect MUST gain a test.
 - **FR-069**: Every component MUST have documentation in English with its options, events, style settings and keyboard

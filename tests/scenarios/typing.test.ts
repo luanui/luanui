@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { inEveryTarget } from './run';
+import { inReact } from './run';
 
 // The eight acceptance scenarios of User Story 1, followed by the rest of the entry behavior.
-inEveryTarget('typing', (open) => {
+inReact('typing', (open) => {
   test('1. separators are added and the date is delivered', async () => {
     const screen = await open();
     await screen.press('24122026');

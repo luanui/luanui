@@ -13,7 +13,7 @@ import { calendar, wheels } from '../../src/pickers/index';
 import '../../src/styles/theme.css';
 import '../../src/styles/date-input.css';
 import '../../src/styles/date-range.css';
-import { inEveryTarget, type Screen } from './run';
+import { inReact, type Screen } from './run';
 
 const fields = (screen: Screen) => [
   ...screen.form.querySelectorAll<HTMLInputElement>('.lu-date-input__field'),
@@ -47,7 +47,7 @@ const openPicker = async (screen: Screen, which: 0 | 1 = 0) => {
 
 const january = { start: '2026-01-10', end: '2026-01-20' };
 
-inEveryTarget(
+inReact(
   'date range',
   (start) => {
     const open = (more: Record<string, unknown> = {}) => start({ format: 'dd/MM/yyyy', ...more });

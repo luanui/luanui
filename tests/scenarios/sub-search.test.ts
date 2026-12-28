@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import type { SearchQuery } from '../../src/core/lookup';
 import { subSearch, type SubSearchApi } from '../../src/lookup/sub-search';
-import { inEveryTarget, settle, wait, type Person, type Screen } from './chooser-run';
+import { inSource, settle, wait, type Person, type Screen } from './chooser-run';
 
 const patients = [
   { id: 1, name: 'Ana', city: 'Recife', active: true },
@@ -62,7 +62,7 @@ const rows = (records: Person[]) => {
   return list;
 };
 
-inEveryTarget('sub-search', 'Lookup', (open) => {
+inSource('sub-search', 'Lookup', (open) => {
   test('opens with the text already typed and delivers as the list would', async () => {
     const api = server();
     const screen = await open({
@@ -473,7 +473,7 @@ inEveryTarget('sub-search', 'Lookup', (open) => {
   });
 });
 
-inEveryTarget('sub-search of tags', 'TagInput', (open) => {
+inSource('sub-search of tags', 'TagInput', (open) => {
   test('marks several records and adds them all on confirm', async () => {
     const screen = await open({ options: patients, value: [1], max: 2, subSearch: subSearch() });
     await screen.click(openButton(screen));

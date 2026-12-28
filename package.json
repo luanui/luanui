@@ -15,10 +15,11 @@
     "format": "prettier --write .",
     "lint": "prettier --check . && eslint .",
     "test": "vitest run",
-    "test:zones": "vitest run --mode zones --project browser* --maxWorkers=3",
+    "test:others": "vitest run --project=*firefox* --project=*webkit*",
+    "test:zones": "vitest run --mode zones --project browser*",
     "coverage": "vitest run --coverage",
     "size": "vitest run tests/build/size.test.ts",
-    "check": "npm run typecheck && npm run lint && npm run build && npm test && npm run test:zones && npm run coverage",
+    "check": "npm run typecheck && npm run lint && npm run build && npm run coverage && npm run test:others && npm run test:zones",
     "playground": "npm run generate && vite playground --open",
     "site": "npm run generate && vite build playground --outDir ../dist/site --emptyOutDir"
   },

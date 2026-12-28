@@ -3,7 +3,8 @@ import vue from '@vitejs/plugin-vue';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
-// The zones of FR-067. `npm run test:zones` runs the scenarios on a device set to each of them.
+// The zones of FR-067. `npm run test:zones` runs the conversions on a device set to each of them.
+// The components only show what they give, so their scenarios are not repeated.
 const zones = [
   'America/Sao_Paulo',
   'UTC',
@@ -16,7 +17,8 @@ const zones = [
 const device = (timezoneId?: string) =>
   playwright({ contextOptions: { locale: 'en-US', timezoneId } });
 
-// V8 coverage is only available in Chromium. Every other run uses the three browsers.
+// V8 coverage is only available in Chromium, which runs everything. Firefox and WebKit run the
+// scenarios, where the engines differ.
 const measuring = process.argv.includes('--coverage');
 const browsers = measuring ? (['chromium'] as const) : (['chromium', 'firefox', 'webkit'] as const);
 
@@ -30,12 +32,10 @@ export default defineConfig(({ mode }) => ({
         plugins: [vue(), svelte({ configFile: false })],
         test: {
           name: 'browser',
-          include: ['tests/{core,scenarios}/**/*.test.ts', 'packages/*/tests/**/*.test.ts'],
-          // Nothing of the choosers depends on the time zone of the device.
-          exclude:
+          include:
             mode === 'zones'
-              ? ['**/{chooser-*,lookup,sub-search,tag-input,templates}.test.ts']
-              : [],
+              ? ['tests/core/{calendar-date,date-time,formats,time,time-of-day}.test.ts']
+              : ['tests/{core,scenarios}/**/*.test.ts', 'packages/*/tests/**/*.test.ts'],
           browser: {
             enabled: true,
             headless: true,
@@ -48,7 +48,10 @@ export default defineConfig(({ mode }) => ({
                     name: zone,
                     provider: device(zone),
                   }))
-                : browsers.map((browser) => ({ browser })),
+                : browsers.map((browser) => ({
+                    browser,
+                    ...(browser !== 'chromium' && { include: ['tests/scenarios/**/*.test.ts'] }),
+                  })),
           },
         },
       },

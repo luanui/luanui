@@ -1,7 +1,7 @@
 // Less common paths: late answers, input methods, forms of others and lists near the edge.
 import { expect, test, vi } from 'vitest';
 import { subSearch, type SubSearchApi } from '../../src/lookup/sub-search';
-import { cities, inEveryTarget, settle, wait, type Person, type Screen } from './chooser-run';
+import { cities, inSource, settle, wait, type Person, type Screen } from './chooser-run';
 
 const panel = (screen: Screen) => screen.find<HTMLDialogElement>('.lu-lookup__panel');
 const isOpen = (screen: Screen) => panel(screen).open || panel(screen).matches(':popover-open');
@@ -23,7 +23,7 @@ const send = (node: Element, type: string, init: EventInit & object = {}) => {
   return event;
 };
 
-inEveryTarget('corners of the Lookup', 'Lookup', (open) => {
+inSource('corners of the Lookup', 'Lookup', (open) => {
   test('ignores an answer that arrives late, and asks once for what is missing', async () => {
     const api = finder();
     const screen = await open({ find: api.find, value: 1 });
@@ -181,7 +181,7 @@ inEveryTarget('corners of the Lookup', 'Lookup', (open) => {
   });
 });
 
-inEveryTarget('corners of the Tag Input', 'TagInput', (open) => {
+inSource('corners of the Tag Input', 'TagInput', (open) => {
   test('ignores a late failure, and asks once for what is missing', async () => {
     const api = finder();
     const screen = await open({ find: api.find, value: [1] });
@@ -257,7 +257,7 @@ inEveryTarget('corners of the Tag Input', 'TagInput', (open) => {
   });
 });
 
-inEveryTarget('focus of the Tag Input', 'TagInput', (open) => {
+inSource('focus of the Tag Input', 'TagInput', (open) => {
   test('takes it when it appears, and gives the field to the application', async () => {
     const fieldRef = vi.fn();
     const screen = await open({ options: cities, autoFocus: true, inputId: 'tags', fieldRef });

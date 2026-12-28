@@ -1,7 +1,7 @@
 import axe from 'axe-core';
 import { expect, test } from 'vitest';
 import type { Options } from '../hosts/host';
-import { inEveryTarget, type Open } from './run';
+import { inReact, type Open } from './run';
 
 async function openWithLabel(open: Open, options: Options = {}) {
   const screen = await open({ inputId: 'birth', describedBy: 'help', ...options });
@@ -19,7 +19,7 @@ async function violations(form: HTMLElement) {
   return violations.map((violation) => violation.id);
 }
 
-inEveryTarget('accessibility', (open) => {
+inReact('accessibility', (open) => {
   test('a label and a description can be connected to the input', async () => {
     const screen = await openWithLabel(open);
     expect([...screen.field.labels!].map((label) => label.textContent)).toEqual(['Date of birth']);

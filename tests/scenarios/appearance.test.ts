@@ -6,12 +6,12 @@ import '../../src/styles/picker.css';
 import '../../src/styles/calendar.css';
 import '../../src/styles/wheels.css';
 import { calendar, wheels } from '../../src/pickers/index';
-import { inEveryTarget } from './run';
+import { inReact } from './run';
 
 const contrast = async (element: Element) =>
   (await axe.run(element, { runOnly: ['wcag2aa', 'wcag22aa'] })).violations.map((item) => item.id);
 
-inEveryTarget('appearance', (open) => {
+inReact('appearance', (open) => {
   test.each(['light', 'dark'])('the %s theme has enough contrast', async (theme) => {
     const screen = await open({ value: '2026-12-24', picker: calendar() });
     screen.form.setAttribute('data-lu-theme', theme);
@@ -76,7 +76,7 @@ inEveryTarget('appearance', (open) => {
   });
 });
 
-inEveryTarget('moving wheels', (open) => {
+inReact('moving wheels', (open) => {
   const pause = (time: number) => new Promise((resolve) => setTimeout(resolve, time));
 
   async function wheelsOn(options: Record<string, unknown> = {}) {
@@ -126,7 +126,7 @@ inEveryTarget('moving wheels', (open) => {
   });
 });
 
-inEveryTarget(
+inReact(
   'a date with time on a narrow screen',
   (open) => {
     const narrow = async (options: Record<string, unknown>) => {
@@ -160,7 +160,7 @@ inEveryTarget(
   'DateTimeInput',
 );
 
-inEveryTarget(
+inReact(
   'a calendar with time on a short screen',
   (open) => {
     test('keeps the time and its button in sight', async () => {
@@ -179,7 +179,7 @@ inEveryTarget(
   'DateTimeInput',
 );
 
-inEveryTarget('large text on a narrow screen', (open) => {
+inReact('large text on a narrow screen', (open) => {
   test('the input does not grow past a grid that holds it', async () => {
     const screen = await open({});
     const root = screen.field.parentElement!;

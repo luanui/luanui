@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { arrowKeys, clearButton } from '../../src/addons/index';
 import { calendar, dayShortcuts } from '../../src/pickers/index';
-import { inEveryTarget, type Screen } from './run';
+import { inReact, type Screen } from './run';
 
 const find = <Type extends HTMLElement>(screen: Screen, selector: string) =>
   screen.root.querySelector<Type>(selector)!;
@@ -13,7 +13,7 @@ const iso = (days: number) => {
   return new Intl.DateTimeFormat('sv-SE').format(date);
 };
 
-inEveryTarget('focus', (open) => {
+inReact('focus', (open) => {
   test('the application receives the field, and loses it when the input is removed', async () => {
     const fieldRef = vi.fn();
     const screen = await open({ fieldRef });
@@ -30,7 +30,7 @@ inEveryTarget('focus', (open) => {
   });
 });
 
-inEveryTarget('clear button', (open) => {
+inReact('clear button', (open) => {
   test('appears when there is text and empties the input', async () => {
     const onChange = vi.fn();
     const screen = await open({ addons: [clearButton()], onChange, name: 'birth' });
@@ -61,7 +61,7 @@ inEveryTarget('clear button', (open) => {
   });
 });
 
-inEveryTarget('arrow keys', (open) => {
+inReact('arrow keys', (open) => {
   const options = { addons: [arrowKeys()], value: '2026-01-31' };
 
   test.each([
@@ -98,7 +98,7 @@ inEveryTarget('arrow keys', (open) => {
   });
 });
 
-inEveryTarget('shortcuts', (open) => {
+inReact('shortcuts', (open) => {
   async function openCalendar(screen: Screen) {
     find(screen, '.lu-date-input__button').click();
     await screen.settle();
@@ -117,7 +117,7 @@ inEveryTarget('shortcuts', (open) => {
   });
 });
 
-inEveryTarget('a failing output', (open) => {
+inReact('a failing output', (open) => {
   test('of a value of the application is reported', async () => {
     const onError = vi.fn();
     const outputFormat = {
@@ -132,7 +132,7 @@ inEveryTarget('a failing output', (open) => {
   });
 });
 
-inEveryTarget('failures nobody listens to', (open) => {
+inReact('failures nobody listens to', (open) => {
   const fail = () => {
     throw new Error('no');
   };

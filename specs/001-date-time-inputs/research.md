@@ -75,7 +75,7 @@ frameworks, and form integration.
   2. the generated React component, which stands in for the `.lite.tsx` source;
   3. every handwritten adapter, plugin and script.
 
-  The same behavior tests also run against the other four targets, without a coverage percentage.
+  The other four targets run only what connects a component to the framework, without a coverage percentage.
 - **Rationale**: `.lite.tsx` files never run, so they cannot be measured. React output is the closest to the source
   and is the first to be used in a real product. Vitest with V8 coverage measured both the logic and the generated
   component in the prototype.
@@ -84,7 +84,7 @@ frameworks, and form integration.
 ## R6. Test tools
 
 - **Decision**: Vitest in browser mode with Playwright for behavior, coverage and appearance, axe-core for
-  accessibility, and our own script for size budgets. Run in Chromium, Firefox and WebKit.
+  accessibility, and our own script for size budgets. Run in Chromium, and the scenarios also in Firefox and WebKit.
 - **Rationale**: One set of scenarios can run against every target in real browsers. These are development tools and
   are not delivered to applications.
 - **Alternatives considered**: Simulated browsers, which do not reproduce cursor position, focus or styles.

@@ -12,7 +12,7 @@ import '../../src/styles/picker.css';
 import '../../src/styles/calendar.css';
 import '../../src/styles/wheels.css';
 import '../../src/styles/time-slots.css';
-import { inEveryTarget, type Screen } from './run';
+import { inReact, type Screen } from './run';
 
 const part = (screen: Screen, name: string) => screen.form.querySelector<HTMLElement>(`.${name}`)!;
 const all = (screen: Screen, name: string) => [
@@ -38,7 +38,7 @@ const type = async (screen: Screen, keys: string) => {
 const months = 'Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez'.split(' ').map((it) => `${it}!`);
 const weekdays = 'Do Se Te Qa Qi Sx Sa'.split(' ');
 
-inEveryTarget('parts of an input', (start) => {
+inReact('parts of an input', (start) => {
   const options = { value: '2026-12-24', locale: 'en-US' };
 
   test('receive classes and declarations, also those drawn later', async () => {
@@ -153,7 +153,7 @@ inEveryTarget('parts of an input', (start) => {
   });
 });
 
-inEveryTarget(
+inReact(
   'formats of a date with a time',
   (start) => {
     const options = { format: 'dd/MM/yyyy HH:mm', displayZone: 'UTC' };
@@ -227,7 +227,7 @@ inEveryTarget(
   'DateTimeInput',
 );
 
-inEveryTarget(
+inReact(
   'parts and formats of a period',
   (start) => {
     test('name each side of the wheels as the fields are named', async () => {

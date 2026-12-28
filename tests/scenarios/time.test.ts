@@ -10,14 +10,14 @@ import {
   timeParts,
   timestampOn,
 } from '../../src/formats/index';
-import { inEveryTarget, type Screen } from './run';
+import { inReact, type Screen } from './run';
 
 const hidden = (screen: Screen) =>
   screen.form.querySelector<HTMLInputElement>('input[type=hidden]')!.value;
 const clear = (screen: Screen) =>
   screen.form.querySelector<HTMLButtonElement>('.lu-date-input__clear')!;
 
-inEveryTarget(
+inReact(
   'time',
   (start) => {
     const open = (more: Record<string, unknown> = {}) => start({ format: 'HH:mm', ...more });

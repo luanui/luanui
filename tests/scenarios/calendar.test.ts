@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import type { Picker, PickerParts, PickerState } from '../../src/core/picker';
 import { byDevice, calendar, wheels } from '../../src/pickers/index';
-import { inEveryTarget, type Screen } from './run';
+import { inReact, type Screen } from './run';
 
 const find = <Type extends HTMLElement>(screen: Screen, selector: string) =>
   screen.root.querySelector<Type>(selector)!;
@@ -26,7 +26,7 @@ async function choose(screen: Screen, selector: string, value: string) {
 }
 const open = (screen: Screen) => click(screen, '.lu-date-input__button');
 
-inEveryTarget('calendar', (start) => {
+inReact('calendar', (start) => {
   const options = { locale: 'en-US', value: '2026-12-24' };
 
   test('opens on the value and picking a day delivers it like typing', async () => {
@@ -235,7 +235,7 @@ inEveryTarget('calendar', (start) => {
   });
 });
 
-inEveryTarget('wheels', (start) => {
+inReact('wheels', (start) => {
   const options = { locale: 'en-US', value: '2026-01-31' };
   const list = (screen: Screen, part: string) => find(screen, `.lu-wheels__wheel--${part}`);
   const chosen = (screen: Screen, part: string) =>

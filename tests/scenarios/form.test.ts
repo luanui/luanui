@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { inEveryTarget } from './run';
+import { inReact } from './run';
 
-inEveryTarget('form', (open) => {
+inReact('form', (open) => {
   const sent = (form: HTMLFormElement) => new FormData(form).get('birth');
 
   test('the form sends the date and not the text', async () => {

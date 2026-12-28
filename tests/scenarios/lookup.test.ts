@@ -2,7 +2,7 @@ import axe from 'axe-core';
 import { describe, expect, test, vi } from 'vitest';
 import { clearButton, partStyles } from '../../src/addons/index';
 import type { SearchQuery } from '../../src/core/lookup';
-import { cities, inEveryTarget, settle, wait, type Person, type Screen } from './chooser-run';
+import { cities, inSource, settle, wait, type Person, type Screen } from './chooser-run';
 
 const panel = (screen: Screen) => screen.find<HTMLDialogElement>('.lu-lookup__panel');
 const search = (screen: Screen) => screen.find<HTMLInputElement>('.lu-lookup__search');
@@ -44,7 +44,7 @@ function server() {
   };
 }
 
-inEveryTarget('lookup as a select', 'Lookup', (open) => {
+inSource('lookup as a select', 'Lookup', (open) => {
   test('opens a panel with a search field and delivers the chosen record', async () => {
     const screen = await open({ options: cities });
     expect(screen.field.placeholder).toBe('Select…');
@@ -124,6 +124,13 @@ inEveryTarget('lookup as a select', 'Lookup', (open) => {
     ]);
     expect(screen.options()[1]).toBe('Maria Silva03/04/1995');
     expect(screen.all('[role="option"]')[2].getAttribute('aria-disabled')).toBe('true');
+    // Pressing an option keeps the focus in the field. Pressing a title of a group does not matter.
+    const press = (selector: string) =>
+      screen
+        .find(selector)
+        .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    expect(press('[role="option"]')).toBe(false);
+    expect(press('[role="group"]')).toBe(true);
     screen.all('[role="option"]')[2].click();
     await screen.settle();
     expect(isOpen(screen)).toBe(true);
@@ -412,7 +419,7 @@ inEveryTarget('lookup as a select', 'Lookup', (open) => {
   });
 });
 
-inEveryTarget('lookup as the person types', 'Lookup', (open) => {
+inSource('lookup as the person types', 'Lookup', (open) => {
   const lookup = { options: cities, mode: 'lookup' };
 
   test('lists under the input and delivers only what was chosen', async () => {
@@ -505,7 +512,7 @@ inEveryTarget('lookup as the person types', 'Lookup', (open) => {
   });
 });
 
-inEveryTarget('lookup in a server', 'Lookup', (open) => {
+inSource('lookup in a server', 'Lookup', (open) => {
   test('says how many characters are needed and asks only after a pause', async () => {
     const api = server();
     const screen = await open({

@@ -125,7 +125,16 @@ const eventNames = [
 
 export type Open = (options?: object) => Promise<Screen>;
 
-export function inEveryTarget(
+type Scenarios = (name: string, component: Component, scenarios: (open: Open) => void) => void;
+
+/** For what connects a component to a framework, such as values, events and templates. */
+export const inEveryTarget: Scenarios = (...given) => describeIn(targets, ...given);
+
+/** For behavior, which is in the controllers of `src/`. */
+export const inSource: Scenarios = (...given) => describeIn({ source }, ...given);
+
+function describeIn(
+  targets: Record<string, Start>,
   name: string,
   component: Component,
   scenarios: (open: Open) => void,

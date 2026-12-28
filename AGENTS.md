@@ -20,8 +20,8 @@ UI component library written once in Mitosis and compiled to Angular, React, Vue
 - `npm run generate`: compiles `src/` to `output/<framework>/`
 - `npm run build`: generates, then writes `packages/<framework>/dist/`
 - `npm run typecheck`, `npm run lint`, `npm run format`
-- `npm test`: every scenario in the five targets and three browsers. Generate first
-- `npm run test:zones`: the date and time scenarios on a device set to each of six time zones
+- `npm test`: every test in Chromium and the scenarios also in Firefox and WebKit. Generate first
+- `npm run test:zones`: the date and time conversions on a device set to each of six time zones
 - `npm run coverage`: requires 100%
 - `npm run size`: checks the size budgets
 - `npm run check`: everything above, as on GitHub
@@ -37,7 +37,9 @@ On Windows, if PowerShell blocks `npm`, use `npm.cmd`. The tests need `npx playw
 - `src/lookup/`, `src/tag-input/`: the Lookup and the Tag Input draw themselves in plain TypeScript
 - `build/`: Mitosis plugins, packaging and size
 - `packages/<framework>/`: what will be published. `dist/` is generated
-- `tests/scenarios/`: behavior, run in every target through `tests/hosts/`
+- `tests/scenarios/`: behavior, run through `tests/hosts/`. A scenario runs once (`inReact`, or `inSource` for the
+  Lookup and the Tag Input). Only values, events, templates and one test of each component use `inEveryTarget`. Keep
+  the number of tests small
 - `output/`: generated code, do not edit or version
 - `overrides/<framework>/`: replaces a file from `src/` for a single framework (create only if needed)
 - `specs/`: specs created by Spec Kit

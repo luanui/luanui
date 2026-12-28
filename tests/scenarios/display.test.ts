@@ -1,8 +1,8 @@
 import { expect, test, vi } from 'vitest';
 import { displayPattern, displayStyle } from '../../src/formats/index';
-import { inEveryTarget } from './run';
+import { inReact } from './run';
 
-inEveryTarget('display format', (open) => {
+inReact('display format', (open) => {
   test('is shown while the input is not used, and the typing format while it is', async () => {
     const displayFormat = displayPattern("EEEE, d 'de' MMMM 'de' yyyy");
     const screen = await open({ value: '2026-12-24', displayFormat, locale: 'pt-BR' });

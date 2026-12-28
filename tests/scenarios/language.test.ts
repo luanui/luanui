@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { clearButton } from '../../src/addons/index';
 import { calendar, dayShortcuts, wheels } from '../../src/pickers/index';
-import { inEveryTarget, type Screen } from './run';
+import { inReact, type Screen } from './run';
 
 const find = <Type extends HTMLElement>(screen: Screen, selector: string) =>
   screen.root.querySelector<Type>(selector)!;
@@ -21,7 +21,7 @@ const options = () => ({
   picker: calendar({ renderFooter: dayShortcuts([0, 15]) }),
 });
 
-inEveryTarget('language', (open) => {
+inReact('language', (open) => {
   test.each([
     ['en-US', 'This date does not exist.', 'Clear date', 'Choose a date', 'Today+15 days'],
     ['pt-BR', 'Esta data não existe.', 'Limpar data', 'Escolher data', 'Hoje+15 dias'],

@@ -9,7 +9,7 @@ import '../../src/styles/picker.css';
 import '../../src/styles/calendar.css';
 import '../../src/styles/wheels.css';
 import '../../src/styles/time-slots.css';
-import { inEveryTarget, type Screen } from './run';
+import { inReact, type Screen } from './run';
 
 const options = { format: 'dd/MM/yyyy HH:mm', displayZone: 'UTC' };
 const slots = timeSlots({ start: '09:00', end: '11:00', step: 60 });
@@ -33,7 +33,7 @@ const click = async (screen: Screen, element: HTMLElement) => {
 };
 const value = (screen: Screen) => screen.last()?.value;
 
-inEveryTarget(
+inReact(
   'times from a list',
   (start) => {
     const mount = (more: Record<string, unknown> = {}) =>
@@ -145,7 +145,7 @@ inEveryTarget(
   'DateTimeInput',
 );
 
-inEveryTarget(
+inReact(
   'times from a list in a period',
   (start) => {
     test('are offered to each side', async () => {

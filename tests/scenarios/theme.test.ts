@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { inEveryTarget } from './run';
+import { inReact } from './run';
 
-inEveryTarget('style options', (open) => {
+inReact('style options', (open) => {
   test('classes are added to each part without replacing the library ones', async () => {
     const screen = await open({ rootClass: 'patient wide', fieldClass: 'large' });
     expect([...screen.root.classList]).toEqual(

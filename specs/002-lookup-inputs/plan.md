@@ -29,8 +29,8 @@ condition for the generator to translate.
 - **Sub-search as a value**, `subSearch()`, instead of options of the component: an application that does not import it
   does not receive its code (FR-028).
 - **No option is active until the person moves**, so Enter never chooses a record by itself (FR-014).
-- **Controllers tested twice**: the scenarios run in the five targets and also directly on `src/`, which is what the
-  coverage measures, because each target has its own copy of these files.
+- **Controllers tested on `src/`**: the behavior scenarios run once, on the files the coverage measures. The five
+  targets run the scenarios of events and templates.
 
 ## Size
 

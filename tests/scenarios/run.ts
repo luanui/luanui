@@ -38,8 +38,16 @@ async function settle() {
   }
 }
 
-/** Runs the same scenarios in every target. */
-export function inEveryTarget(
+type Scenarios = (name: string, scenarios: (open: Open) => void, component?: Component) => void;
+
+/** For what connects a component to a framework, such as values, events and templates. */
+export const inEveryTarget: Scenarios = (...given) => describeIn(targets, ...given);
+
+/** For behavior, which is the same code in every framework. React stands for all of them. */
+export const inReact: Scenarios = (...given) => describeIn({ react }, ...given);
+
+function describeIn(
+  targets: Record<string, Start>,
   name: string,
   scenarios: (open: Open) => void,
   component: Component = 'DateInput',

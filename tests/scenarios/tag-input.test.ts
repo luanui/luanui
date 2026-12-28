@@ -1,6 +1,6 @@
 import axe from 'axe-core';
 import { expect, test, vi } from 'vitest';
-import { cities, inEveryTarget, settle, wait, type Person, type Screen } from './chooser-run';
+import { cities, inSource, settle, wait, type Person, type Screen } from './chooser-run';
 
 const allergies = [
   { id: 1, name: 'Penicillin' },
@@ -24,7 +24,7 @@ async function paste(screen: Screen, text: string) {
   await screen.settle();
 }
 
-inEveryTarget('tag input', 'TagInput', (open) => {
+inSource('tag input', 'TagInput', (open) => {
   test('turns each suggestion into a tag and is ready for the next one', async () => {
     const screen = await open({ options: allergies });
     await screen.focus();
@@ -358,7 +358,7 @@ inEveryTarget('tag input', 'TagInput', (open) => {
   });
 });
 
-inEveryTarget('tag input on a phone', 'TagInput', (open) => {
+inSource('tag input on a phone', 'TagInput', (open) => {
   test('stays open for more, keeps the search focused and is left with Done', async () => {
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
     const screen = await open({ options: cities, locale: 'pt-BR' });
