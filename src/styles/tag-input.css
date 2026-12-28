@@ -36,6 +36,14 @@
     width: 2em;
     min-height: 2em;
   }
+  /* On a phone the search stays open for more, and this is the way out. */
+  .lu-tag-input .lu-lookup__panel--full .lu-lookup__cancel {
+    padding: 0 1em;
+    border-radius: var(--lu-radius, 0.5rem);
+    background: var(--lu-color-primary, #3b3bd8);
+    color: var(--lu-color-on-primary, #fff);
+    font-weight: 600;
+  }
   .lu-tags {
     display: contents;
   }

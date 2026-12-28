@@ -357,3 +357,20 @@ inEveryTarget('tag input', 'TagInput', (open) => {
     expect((await axe.run(screen.form, rules)).violations).toEqual([]);
   });
 });
+
+inEveryTarget('tag input on a phone', 'TagInput', (open) => {
+  test('stays open for more, keeps the search focused and is left with Done', async () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+    const screen = await open({ options: cities, locale: 'pt-BR' });
+    const panel = () => screen.find<HTMLDialogElement>('.lu-lookup__panel');
+    await screen.click(screen.field);
+    await screen.click(screen.all('[role="option"]')[1]);
+    expect(panel().open).toBe(true);
+    expect(document.activeElement).toBe(screen.find('.lu-lookup__search'));
+    const done = screen.find('.lu-lookup__cancel');
+    expect(done.textContent).toBe('Concluir');
+    await screen.click(done);
+    expect(panel().open).toBe(false);
+    expect(screen.all('.lu-tag__label').map((node) => node.textContent)).toEqual(['Santos']);
+  });
+});

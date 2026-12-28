@@ -14,7 +14,7 @@ export interface ChooserHost<Config extends ChooserConfig> {
   field: HTMLInputElement;
   multiple: boolean;
   config(): Config;
-  popup: Omit<PopupHost, 'container' | 'field' | 'config' | 'footer'>;
+  popup: Omit<PopupHost, 'container' | 'field' | 'config' | 'footer' | 'multiple'>;
   context(): Pick<ActionContext, 'record' | 'choose'>;
   /** The records chosen in the sub-search. */
   take(records: LookupRecord[]): void;
@@ -69,6 +69,7 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
 
   const popup = createPopup({
     ...host.popup,
+    multiple: host.multiple,
     container,
     field,
     config: host.config,

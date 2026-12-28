@@ -102,9 +102,10 @@ export function createList(
     // A button or a link inside an option does its own work.
     if (node && (control === node || !node.contains(control))) choose(nodes.indexOf(node));
   });
-  // The focus stays in the text field when a button or a link of an option is pressed.
+  // The focus stays in the text field while options are pressed, so the next search can be typed.
   box.addEventListener('mousedown', (event) => {
-    if ((event.target as Element).closest('a[href], button')) event.preventDefault();
+    if ((event.target as Element).closest('[role="option"], a[href], button'))
+      event.preventDefault();
   });
   box.addEventListener('scroll', () => {
     if (box.scrollTop + box.clientHeight >= box.scrollHeight - 40) on.end();

@@ -12,6 +12,8 @@ const PHONE = '(pointer: coarse) and (max-width: 599px)';
 export interface PopupHost {
   container: HTMLElement;
   field: HTMLInputElement;
+  /** Whether several records are chosen, one after the other. */
+  multiple: boolean;
   config(): ChooserConfig;
   selected(record: LookupRecord): boolean;
   choose(record: LookupRecord): void;
@@ -200,7 +202,7 @@ export function createPopup(host: PopupHost) {
     box.setAttribute('aria-label', texts.results);
     search.setAttribute('aria-label', texts.search);
     search.placeholder = texts.search;
-    cancel.textContent = texts.cancel;
+    cancel.textContent = host.multiple ? texts.done : texts.cancel;
     footer.replaceChildren(...host.footer());
     footer.hidden = !footer.childElementCount;
     // The focus comes back here when the panel closes.

@@ -9,6 +9,8 @@ export interface LookupTexts {
   retry: string;
   clear: string;
   cancel: string;
+  /** Leaves the search of several choices, which are already made. */
+  done: string;
   unchosen: string;
   unavailable: string;
   selected: string;
@@ -38,6 +40,7 @@ const builtIn: Record<Language, LookupTexts> = {
     retry: 'Try again',
     clear: 'Clear',
     cancel: 'Cancel',
+    done: 'Done',
     unchosen: 'Choose an option from the list.',
     unavailable: 'This record is not available.',
     selected: 'Selected',
@@ -65,6 +68,7 @@ const builtIn: Record<Language, LookupTexts> = {
     retry: 'Tentar novamente',
     clear: 'Limpar',
     cancel: 'Cancelar',
+    done: 'Concluir',
     unchosen: 'Escolha uma opção da lista.',
     unavailable: 'Este registro não está disponível.',
     selected: 'Selecionados',
@@ -92,6 +96,7 @@ const builtIn: Record<Language, LookupTexts> = {
     retry: 'Reintentar',
     clear: 'Borrar',
     cancel: 'Cancelar',
+    done: 'Listo',
     unchosen: 'Elija una opción de la lista.',
     unavailable: 'Este registro no está disponible.',
     selected: 'Seleccionados',

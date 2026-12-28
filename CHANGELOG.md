@@ -32,6 +32,7 @@ Nothing has been published to npm yet.
   field or as an input that searches while typing, with details, groups, parts, full screen on phones and `v-model`,
   `ngModel` and reactive forms.
 - Tag Input, in the five frameworks: several records or words as tags, with limits, pasted lists and keyboard removal.
+  On phones its search is left with a Done button.
 - `subSearch()`: a larger search for both, with filters, steps, places to open and areas that can be replaced.
 - Templates of the items, the chosen record, the tags, the group titles and nothing found: render functions in React,
   slots in Vue, `ng-template` in Angular, snippets in Svelte and functions in Web Components.

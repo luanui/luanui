@@ -50,6 +50,8 @@ A new word is `text` with `allow="words"` and `{ new: text }` with `allow="both"
 Tags, items, group titles and the message of nothing found can be drawn by the application, with any content. See the
 [templates of the Lookup](lookup.md#templates).
 
+On a phone the search takes the whole screen and stays open for more. It is left with **Done**.
+
 ## Events
 
 Those of the [Lookup](lookup.md), with `{ value, tags, reason, text }` in `onValueChange` and `onChange`, which are sent
