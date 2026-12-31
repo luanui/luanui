@@ -199,7 +199,7 @@ export class Agenda {
 |--------|---------|---------|
 | `view` | `day` | `day` or `week` |
 | `date` | Today | The day shown, as `yyyy-MM-dd` |
-| `resources` | None | `{ id, name }` of each professional or room. The columns of the day view |
+| `resources` | None | `{ id, name, shortName }` of each professional or room, `shortName` being optional. The columns of the day view |
 | `appointments` | None | `{ id, start, end, resource, title, fixed, data }`. `id` must be unique |
 | `load` | None | Asks for the appointments of the visible period, instead of `appointments` |
 | `dependsOn` | None | The appointments are loaded again when it changes, such as after saving one |
@@ -233,6 +233,10 @@ resource, each appointment also shows the name of its resource, after its title,
 
 Screen readers and the text shown when the pointer rests on an appointment have the name whole.
 
+A resource may also have a `shortName`, such as `Ana` for `Dr. Ana Beatriz Souza`. An appointment of the week view shows
+it only where the whole name does not fit its width, and goes back to the name when there is room. Column titles, the list
+of columns of a narrow screen, screen readers and the text under the pointer always use `name`.
+
 `onSlot` gives a resource in the week view only when there is exactly one. A free time there names none otherwise, so
 to book from the week view, pass one resource at a time, such as the professional chosen in a list of yours.
 
@@ -255,7 +259,13 @@ reports in the time of the person. With `local`, it is the zone of the device.
 The column of hours follows the clock of `displayZone`:
 
 - On a day with 23 hours, the skipped time is marked and cannot be chosen.
-- On a day with 25 hours, the two readings of the repeated hour are placed at the same height, side by side.
+- On a day with 25 hours, the two readings of the repeated hour are placed at the same height, side by side. An
+  appointment that runs from one into the other covers every time the clock showed during it, so it may look longer than
+  it is, such as from 1:00 to 2:00 for one from 1:30 to the second 1:15.
+- An appointment always says what the clock reads at its start and at its end, on the card, to screen readers and under
+  the pointer. A time the clock shows twice also says its offset, as in `1:30 AM GMT-4 to 1:15 AM GMT-5`.
+- A free time lasts `interval` minutes, also around a change. Where that reaches an appointment drawn at another height,
+  which only happens when `interval` does not fit the change, the time is marked and cannot be booked.
 
 An appointment that crosses midnight appears on both days. One that starts before the first visible hour or ends after
 the last is shown as continuing, and one entirely outside them stays at the edge.

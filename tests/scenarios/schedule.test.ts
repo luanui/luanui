@@ -263,7 +263,8 @@ describe('the appointments of a day', () => {
     expect(screen.all('.lu-schedule__appointment')).toHaveLength(3);
     expect(placed(screen.box('First'))).toEqual([90, 30]);
     expect(placed(screen.box('Again'))).toEqual([90, 30]);
-    expect(placed(screen.box('Back'))).toEqual([90, 45]);
+    // It shows 1:30 to 2:00 and then 1:00 to 1:15, so it covers the whole hour.
+    expect(placed(screen.box('Back'))).toEqual([60, 60]);
     screen.slot(60).click();
     screen.set({ repeatedTime: 'second' });
     screen.slot(60).click();
@@ -752,6 +753,176 @@ describe('whose appointment it is, in a week', () => {
     expect(name.getBoundingClientRect().bottom).toBeGreaterThan(card.bottom);
   });
 });
+describe('around a clock change', () => {
+  // New York. The clock goes from 2:00 back to 1:00 on 7 November, and from 2:00 to 3:00 on 14 March.
+  const autumn = {
+    date: '2027-11-07',
+    change: Date.parse('2027-11-07T06:00:00Z'),
+    ahead: [-4, -5],
+  };
+  const spring = {
+    date: '2027-03-14',
+    change: Date.parse('2027-03-14T07:00:00Z'),
+    ahead: [-5, -4],
+  };
+  const from = (start: number, end: number, id = 'Maria') =>
+    appointment(id, '00:00', '00:00', {
+      start: new Date(start).toISOString(),
+      end: new Date(end).toISOString(),
+      resource: undefined,
+    });
+  const night = (options: ScheduleConfig) =>
+    open({ displayZone: 'America/New_York', startHour: 0, endHour: 4, ...options });
+
+  test.each([autumn, spring])(
+    'shows no booked time as free on $date',
+    ({ date, change, ahead }) => {
+      const screen = night({ date });
+      const minute = 60_000;
+      const midnight = Date.parse(date);
+      const spans: [number, number][] = [
+        // Long ones, which reach the change by their end or their start.
+        [change - 600 * minute, change + 15 * minute],
+        [change - 15 * minute, change + 600 * minute],
+      ];
+      for (let start = -90; start <= 60; start += 15) {
+        for (const long of [15, 30, 45, 60, 90, 120]) {
+          spans.push([change + start * minute, change + (start + long) * minute]);
+        }
+      }
+      for (const repeatedTime of ['first', 'second'] as const) {
+        for (const [start, end] of spans) {
+          screen.set({ repeatedTime, appointments: [from(start, end)] });
+          const wrong = new Set<number>();
+          for (let moment = start; moment < end; moment += 15 * minute) {
+            const hours = ahead[moment < change ? 0 : 1];
+            const reading = (moment - midnight) / minute + hours * 60;
+            const slot = Math.floor(reading / 30) * 30;
+            if (slot < 0 || slot >= 240) continue;
+            if (!screen.label(screen.slot(slot)).includes('booked')) wrong.add(slot);
+          }
+          expect([(start - change) / minute, (end - change) / minute, ...wrong]).toEqual([
+            (start - change) / minute,
+            (end - change) / minute,
+          ]);
+        }
+      }
+    },
+  );
+
+  test.each([
+    // 1:30 and 45 minutes reaches the second 1:00, and in spring it reaches 3:00.
+    { ...autumn, booked: autumn.change },
+    { ...spring, booked: spring.change },
+  ])('books nothing over an appointment drawn elsewhere on $date', ({ date, booked }) => {
+    const onSlot = vi.fn();
+    const onMove = vi.fn();
+    const screen = night({ date, interval: 45, onSlot, onMove, movable: true });
+    screen.slot(90).click();
+    expect(onSlot).toHaveBeenCalledTimes(1);
+    screen.set({ appointments: [from(booked, booked + 900_000)] });
+    expect(screen.label(screen.slot(90))).toContain('booked');
+    expect(screen.slot(90).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.slot(90).hasAttribute('data-taken')).toBe(true);
+    screen.slot(90).click();
+    expect(onSlot).toHaveBeenCalledTimes(1);
+    expect(screen.live()).toBe('booked');
+    // A move has its own length, and the application decides about it as on any booked time.
+    screen.handle('Maria').click();
+    expect(screen.slot(90).hasAttribute('aria-disabled')).toBe(false);
+    screen.slot(90).click();
+    expect(onMove).toHaveBeenCalledTimes(1);
+  });
+
+  test('says the times the clock reads, and which one where it reads them twice', () => {
+    const at = (time: string, day = '07') => Date.parse(`2027-11-${day}T${time}:00Z`);
+    const screen = night({ date: autumn.date });
+    const said = (start: number, end: number) => {
+      screen.set({ appointments: [from(start, end)] });
+      const label = screen.label(screen.item('Maria'));
+      expect(screen.item('Maria').title).toBe(label);
+      return label.split(', ')[1];
+    };
+    expect(said(at('05:30'), at('06:15'))).toBe('1:30 AM GMT-4 to 1:15 AM GMT-5');
+    // The card says the same.
+    expect(screen.find('.lu-schedule__time').textContent).toBe('1:30 AM GMT-4 – 1:15 AM GMT-5');
+    // Wholly in the second reading, and only one end of it in the hour that repeats.
+    expect(said(at('06:15'), at('06:45'))).toBe('1:15 AM GMT-5 to 1:45 AM GMT-5');
+    expect(said(at('04:30'), at('05:30'))).toBe('12:30 AM to 1:30 AM GMT-4');
+    // Across the change, but with times the clock reads once.
+    expect(said(at('04:00'), at('08:00'))).toBe('12:00 AM to 3:00 AM');
+    expect(said(at('12:00', '06'), at('06:15'))).toMatch(
+      /^November 6 at 8:00 AM to November 7 at 1:15 AM GMT-5$/,
+    );
+  });
+  test('keeps the length of an appointment that is dragged', () => {
+    const screen = night({
+      date: autumn.date,
+      movable: true,
+      // From 1:00 to the second 1:30, which is an hour and a half.
+      appointments: [from(autumn.change - 3_600_000, autumn.change + 1_800_000)],
+    });
+    const held = topOf(screen.handle('Maria'));
+    const target = topOf(screen.slot(0));
+    pointer(screen.handle('Maria'), 'pointerdown', held.x, held.y);
+    pointer(document.body, 'pointermove', target.x, target.y);
+    expect(placed(screen.find('.lu-schedule__ghost'))[1]).toBe(90);
+    pointer(document.body, 'pointercancel', target.x, target.y);
+  });
+});
+
+describe('the short name of a resource', () => {
+  const full = 'Dr. Ana Beatriz Vasconcelos de Albuquerque';
+  const team = [
+    { id: 'ana', name: full, shortName: 'Ana' },
+    { id: 'bruno', name: 'Dr. Bo', shortName: 'B.' },
+  ];
+  const week = (options: ScheduleConfig = {}) =>
+    open({
+      view: 'week',
+      resources: team,
+      movable: true,
+      appointments: [
+        appointment('Maria', '09:00', '10:00'),
+        appointment('Joao', '11:00', '11:15'),
+        appointment('Rui', '13:00', '14:00', { resource: 'bruno' }),
+      ],
+      ...options,
+    });
+  const written = (screen: Screen, id: string) =>
+    screen.box(id).querySelector('.lu-schedule__resource')!.textContent;
+
+  test.each([undefined, (given: Appointment) => `${given.title} paid`])(
+    'is written on a card only where the full name does not fit',
+    async (renderAppointment) => {
+      const screen = week({ renderAppointment });
+      await expect.poll(() => written(screen, 'Maria')).toBe('Ana');
+      // Also on a card with one line, and not where the full one fits.
+      await expect.poll(() => written(screen, 'Joao')).toBe('Ana');
+      expect(written(screen, 'Rui')).toBe('Dr. Bo');
+      // Read and shown by the pointer in full.
+      expect(screen.label(screen.item('Maria'))).toContain(full);
+      expect(screen.item('Maria').title).toContain(full);
+      // It follows the width.
+      screen.root.style.width = '3000px';
+      await expect.poll(() => written(screen, 'Maria')).toBe(full);
+      screen.root.style.width = '900px';
+      await expect.poll(() => written(screen, 'Maria')).toBe('Ana');
+      // Without one, the full name stays, cut.
+      screen.set({ resources: [{ id: 'ana', name: full }, team[1]] });
+      await settle();
+      expect(written(screen, 'Maria')).toBe(full);
+    },
+  );
+
+  test('is not used for a column or the list of columns', () => {
+    const screen = week({ view: 'day' });
+    expect(screen.labels('.lu-schedule__column')).toEqual([full, 'Dr. Bo']);
+    expect(screen.all('.lu-schedule__heading')[1].textContent).toBe(full);
+    expect(screen.find<HTMLSelectElement>('.lu-schedule__select').options[0].text).toBe(full);
+  });
+});
+
 describe('moving', () => {
   const start = () => [
     appointment('Maria', '09:00', '10:00'),

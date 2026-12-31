@@ -14,9 +14,9 @@ export const scheduleSections = [
 ];
 
 const resources = [
-  { id: 'ana', name: 'Dr. Ana' },
-  { id: 'bruno', name: 'Dr. Bruno' },
-  { id: 'room', name: 'Exam room' },
+  { id: 'ana', name: 'Dr. Ana', shortName: 'Ana' },
+  { id: 'bruno', name: 'Dr. Bruno', shortName: 'Bruno' },
+  { id: 'room', name: 'Exam room', shortName: 'Exam' },
 ];
 
 const today = new Date().toLocaleDateString('sv-SE');

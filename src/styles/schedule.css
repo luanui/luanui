@@ -190,8 +190,9 @@
   .lu-schedule__slot[aria-disabled='true'] {
     cursor: default;
   }
-  /* A time that the clock skips on this day. */
-  .lu-schedule__slot[data-missing] {
+  /* A time that the clock skips on this day, or whose interval reaches an appointment drawn elsewhere. */
+  .lu-schedule__slot[data-missing],
+  .lu-schedule__slot[data-taken] {
     background: var(--lu-schedule-line);
   }
   .lu-schedule__appointment {

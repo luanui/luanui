@@ -86,5 +86,15 @@ describe('the places of a schedule', () => {
     expect(moment('2027-11-07T01:30')).toBe('05:30');
     expect(moment('2027-11-07T01:30', true)).toBe('06:30');
     expect(clock.wall(Date.parse('2027-01-05T14:00:00Z'))).toBe(reading('2027-01-05T09:00'));
+    // The first and last readings in a time, which a clock that goes back shows out of order.
+    const span = (start: string, end: string) => clock.span(Date.parse(start), Date.parse(end));
+    expect(span('2027-11-07T05:30:00Z', '2027-11-07T06:15:00Z')).toEqual({
+      from: reading('2027-11-07T01:00'),
+      to: reading('2027-11-07T02:00'),
+    });
+    expect(span('2027-01-05T14:00:00Z', '2027-01-05T14:00:00Z')).toEqual({
+      from: reading('2027-01-05T09:00'),
+      to: reading('2027-01-05T09:00'),
+    });
   });
 });

@@ -9,6 +9,8 @@ export type ScheduleView = 'day' | 'week';
 export interface Resource {
   id: string | number;
   name: string;
+  /** Used on an appointment of the week view where the name does not fit. */
+  shortName?: string;
 }
 
 export interface Appointment {

@@ -7,6 +7,7 @@ import { applyStyle } from '../core/style';
 import { button, element, today } from '../pickers/dom';
 import { createClock, type Clock } from './clock';
 import { firstDayOf, isWorked, lanesOf, placeOf, shiftDay, weekdayOf, weekOf } from './layout';
+import type { Span } from './layout';
 import { scheduleTexts, type ScheduleTexts } from './texts';
 import type { Appointment, Period, Resource, ScheduleProps, ScheduleView } from './types';
 
@@ -27,6 +28,8 @@ interface Item {
   end: number;
   from: number;
   to: number;
+  /** The readings it takes of the column, which are more than those two when the clock goes back. */
+  covers: Span;
   pending: boolean;
 }
 
@@ -114,6 +117,9 @@ export function createSchedule(container: HTMLElement) {
   };
   let dragging: AbortController | undefined;
   let dragged = false;
+  // What writes the name of the resource on a card, asked again when the size of the card changes.
+  const fits = new WeakMap<Element, () => void>();
+  const sizes = new ResizeObserver((all) => all.forEach(({ target }) => fits.get(target)!()));
 
   const earlier = button('lu-schedule__previous', '', '‹');
   const now = button('lu-schedule__today', '');
@@ -278,8 +284,9 @@ export function createSchedule(container: HTMLElement) {
         start,
         end,
         from,
-        // A clock that goes back may show an end before the start.
-        to: to > from || end === start ? to : from + end - start,
+        // What the clock reads, which may be earlier than the start when it goes back.
+        to,
+        covers: clock.span(start, end),
         pending: !!move?.pending,
       });
     }
@@ -358,13 +365,16 @@ export function createSchedule(container: HTMLElement) {
   }
 
   function draw(all: Item[], labels: ScheduleTexts): void {
-    const timeText = nameIn({ hour: 'numeric', minute: '2-digit' });
+    const clockTime: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
+    const dateTime: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric', ...clockTime };
+    const timeText = nameIn(clockTime);
     const longDay = nameIn({ weekday: 'long', month: 'long', day: 'numeric' });
     const shortDay = nameIn({ weekday: 'short', day: 'numeric' });
-    const dated = nameIn({ month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const dated = nameIn(dateTime);
     const todayIs = today(zone);
     const resources = config.resources || [];
-    const names = new Map(resources.map((resource) => [String(resource.id), resource.name]));
+    const byId = new Map(resources.map((resource) => [String(resource.id), resource]));
+    sizes.disconnect();
     const used = new Set<string>();
 
     columns =
@@ -398,19 +408,19 @@ export function createSchedule(container: HTMLElement) {
       const times = element('div', { class: 'lu-schedule__times' });
       times.style.setProperty('--slots', String(count));
       const minuteOf = (reading: number) => (reading - column.base) / MINUTE;
-      const inside = all
-        .filter((item) => {
-          const from = minuteOf(item.from);
-          const of = view === 'day' && column.resource;
-          return (
-            from < 1440 &&
-            Math.max(minuteOf(item.to), from + 1) > 0 &&
-            (!of || String(item.shown.resource) === String(of.id))
-          );
+      const of = view === 'day' && column.resource;
+      const mine = all.filter((item) => !of || String(item.shown.resource) === String(of.id));
+      const inside = mine
+        .filter(({ covers }) => {
+          const from = minuteOf(covers.from);
+          return from < 1440 && Math.max(minuteOf(covers.to), from + 1) > 0;
         })
-        .sort((a, b) => a.from - b.from || String(a.shown.id).localeCompare(String(b.shown.id)));
-      const places = inside.map((item) =>
-        placeOf(minuteOf(item.from), minuteOf(item.to), visible, interval * 0.75),
+        .sort(
+          (a, b) =>
+            a.covers.from - b.covers.from || String(a.shown.id).localeCompare(String(b.shown.id)),
+        );
+      const places = inside.map(({ covers }) =>
+        placeOf(minuteOf(covers.from), minuteOf(covers.to), visible, interval * 0.75),
       );
       const lanes = lanesOf(places);
       const entries: { at: number; node: HTMLElement }[] = [];
@@ -419,9 +429,13 @@ export function createSchedule(container: HTMLElement) {
       for (let minute = visible.from; minute < visible.to; minute += interval) {
         const end = Math.min(visible.to, minute + interval);
         const moment = clock.moment(column.base + minute * MINUTE, second());
-        const booked = inside.some(
-          (item) => minuteOf(item.from) < end && minuteOf(item.to) > minute,
+        const covered = inside.some(
+          ({ covers }) => minuteOf(covers.from) < end && minuteOf(covers.to) > minute,
         );
+        const until = moment === null ? 0 : moment + (end - minute) * MINUTE;
+        // Around a clock change, the interval may reach an appointment that is drawn elsewhere.
+        const taken =
+          !covered && moment !== null && mine.some((i) => i.start < until && i.end > moment);
         const worked = isWorked(
           { from: minute, to: end },
           config.workingHours,
@@ -434,7 +448,9 @@ export function createSchedule(container: HTMLElement) {
           `${timeText(column.base + minute * MINUTE)} ${labels.to} ${timeText(column.base + end * MINUTE)}`,
           column.resource?.name,
           longDay(column.base),
-          moment === null ? labels.missing : unknown || (booked ? labels.booked : labels.free),
+          moment === null
+            ? labels.missing
+            : unknown || (covered || taken ? labels.booked : labels.free),
           !worked && labels.unavailable,
         ]
           .filter(Boolean)
@@ -444,9 +460,13 @@ export function createSchedule(container: HTMLElement) {
         slot.dataset.minute = String(minute);
         if (!worked) slot.setAttribute('data-unavailable', '');
         if (moment === null) slot.setAttribute('data-missing', '');
-        if (moment === null || unknown) slot.setAttribute('aria-disabled', 'true');
+        if (taken) slot.setAttribute('data-taken', '');
+        // It cannot be booked, but an appointment being moved there has a length of its own.
+        const refused = taken && !moving;
+        if (moment === null || unknown || refused) slot.setAttribute('aria-disabled', 'true');
         slot.addEventListener('click', (event) => {
           if (moment === null) announce(labels.missing);
+          else if (refused) announce(labels.booked);
           // The second click of a double click is not another choice.
           else if (!unknown && event.detail < 2) choose(moment, column, end - minute);
         });
@@ -461,12 +481,23 @@ export function createSchedule(container: HTMLElement) {
         const { shown } = item;
         const id = String(shown.id);
         const sameDay = Math.floor(item.from / 86_400_000) === Math.floor(item.to / 86_400_000);
-        const when = sameDay ? timeText : dated;
+        /** A time the clock reads twice also says its offset, to tell which one it is. */
+        const when = (reading: number, moment: number) =>
+          clock.moment(reading) === clock.moment(reading, true)
+            ? (sameDay ? timeText : dated)(reading)
+            : new Intl.DateTimeFormat(config.locale, {
+                calendar: 'gregory',
+                timeZone: zoneName(zone),
+                timeZoneName: 'shortOffset',
+                ...(sameDay ? clockTime : dateTime),
+              }).format(moment);
+        const starts = when(item.from, item.start);
+        const ends = when(item.to, item.end);
         const fixed = movable() && !!shown.fixed;
         const label = [
           shown.title,
-          `${when(item.from)} ${labels.to} ${when(item.to)}`,
-          names.get(String(shown.resource)),
+          `${starts} ${labels.to} ${ends}`,
+          byId.get(String(shown.resource))?.name,
           longDay(column.base),
           place.before && labels.continuesBefore,
           place.after && labels.continuesAfter,
@@ -485,14 +516,11 @@ export function createSchedule(container: HTMLElement) {
         const body = element('div', { class: 'lu-schedule__content' });
         // A column of a week holds everyone, so each card also says whose it is. The label of the
         // button already reads it.
+        const resource =
+          view === 'week' && resources.length > 1 ? byId.get(String(shown.resource))! : null;
         const whose =
-          view === 'week' && resources.length > 1
-            ? element(
-                'span',
-                { class: 'lu-schedule__resource', 'aria-hidden': 'true' },
-                names.get(String(shown.resource))!,
-              )
-            : null;
+          resource &&
+          element('span', { class: 'lu-schedule__resource', 'aria-hidden': 'true' }, resource.name);
         if (config.renderAppointment) {
           let key = `${column.day}/${id}`;
           // Ids should not repeat, but no appointment is left without its content.
@@ -500,21 +528,24 @@ export function createSchedule(container: HTMLElement) {
           used.add(key);
           body.id = `${uid}-${index}-${at}`;
           open.setAttribute('aria-describedby', body.id);
-          const plain = `${shown.title} ${timeText(item.from)} – ${timeText(item.to)}`;
+          const plain = `${shown.title} ${starts} – ${ends}`;
           body.append(content(key, shown, () => config.renderAppointment!(shown), plain));
           if (whose) body.append(whose);
         } else {
           body.append(element('span', { class: 'lu-schedule__name' }, shown.title), ' ');
           if (whose) body.append(whose, ' ');
-          body.append(
-            element(
-              'span',
-              { class: 'lu-schedule__time' },
-              `${timeText(item.from)} – ${timeText(item.to)}`,
-            ),
-          );
+          body.append(element('span', { class: 'lu-schedule__time' }, `${starts} – ${ends}`));
         }
         const node = element('div', { class: 'lu-schedule__appointment' }, open, body);
+        const short = resource?.shortName;
+        if (short) {
+          // Which one fits is only known once it is on screen, and changes with the width.
+          fits.set(node, () => {
+            write(whose!, resource.name);
+            if (whose!.scrollWidth > whose!.clientWidth) write(whose!, short);
+          });
+          sizes.observe(node);
+        }
         position(node, place.from, place.to - place.from);
         node.style.setProperty('--lane', String(lane));
         node.style.setProperty('--lanes', String(total));
@@ -912,7 +943,7 @@ export function createSchedule(container: HTMLElement) {
     const target = aim(event, origin);
     if (!target) return;
     const minute = (target.reading - target.column.base) / MINUTE;
-    const long = (drag.item.to - drag.item.from) / MINUTE;
+    const long = (drag.item.end - drag.item.start) / MINUTE;
     const place = placeOf(minute, minute + long, visible, interval * 0.75);
     const ghost = element(
       'div',
@@ -1049,6 +1080,7 @@ export function createSchedule(container: HTMLElement) {
     },
     destroy(): void {
       destroyed = true;
+      sizes.disconnect();
       loading?.abort();
       release();
       container.removeEventListener('keydown', onEscape);
