@@ -199,20 +199,24 @@ test('a wheel of times takes none in the place of a time it does not offer', asy
   expect(select).not.toHaveBeenCalled();
 });
 
-test('a wheel of times opened without one starts at the first, and keeps to it', async () => {
-  const times = (date: string) => (date.endsWith('24') ? ['07:00'] : ['09:00']);
-  const options = { time: timeSlots({ times }) };
-  const state = { value: '2026-12-24', time: time(), format: 'HH:mm' };
-  const { container, confirm, selected } = openWheels(state, options);
-  expect(selected('t')).toBe('07:00');
-  container
-    .querySelector('.lu-wheels__wheel--d')!
-    .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+test('a wheel of times opened without one selects none, and asks the rules for real times', async () => {
+  // Now is one of the times of the list.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  restore.push(() => void vi.useRealTimers());
+  vi.setSystemTime('2026-12-24T07:00:00');
+  const check = vi.fn<(value: string) => null>(() => null);
+  const options = { time: timeSlots({ times: ['07:00', '09:00'] }) };
+  const state = { value: '2026-12-24', time: time(), format: 'HH:mm', check };
+  const { confirm, selected, select, update } = openWheels(state, options);
   await settled();
+  update(state);
   expect(selected('t')).toBeUndefined();
+  confirm().click();
   expect(confirm().disabled).toBe(true);
+  expect(select).not.toHaveBeenCalled();
+  for (const [value] of check.mock.calls)
+    expect(value).toMatch(/^\d{4}-\d\d-\d\d(T\d\d:\d\d:00)?$/);
 });
-
 test('another step does not move the minute by itself', async () => {
   const { confirm, selected, select, update } = openWheels({ value: moment, time: time() });
   await settled();

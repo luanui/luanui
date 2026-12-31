@@ -42,8 +42,9 @@ export function wheels(options: WheelsOptions = {}): Picker {
           parseDate(state.value.slice(0, 10)) || parseDate(today(config.zone || state.time?.zone))!;
         const [H, m, s] = state.value.slice(11).split(':').map(Number);
         choice = { d: day.day, M: day.month, y: day.year, H, m, s };
-        if (state.time && !state.value.slice(11))
-          Object.assign(choice, state.time.now(), { blank: 1 });
+        // A wheel of offered times starts on none of them: the person chooses.
+        if (state.time && !config.time && !state.value.slice(11))
+          Object.assign(choice, state.time.now());
         show(box);
       });
       const { box } = popup;
@@ -158,16 +159,19 @@ export function wheels(options: WheelsOptions = {}): Picker {
           const chosen = column.read(choice);
           Array.from(list.children).forEach((item, index) => {
             const candidate = { ...choice };
-            // The row of a time that is not offered, `-1`, is never selected.
+            // The row that stands for no time, `-1`, is never selected nor checked.
             const empty = values[index] < 0;
             column.write(candidate, values[index]);
             // A day is judged without the time, and a time with its day.
             const value = 'dMy'.includes(name) ? dateOf(candidate) : valueOf(candidate);
-            const out = state.list
-              ? state.list.choices[values[index]].disabled
-              : isCalendarDate(candidate.y, candidate.M, candidate.d) && !!state.check(value);
+            const out =
+              !empty &&
+              (state.list
+                ? state.list.choices[values[index]].disabled
+                : isCalendarDate(candidate.y, candidate.M, candidate.d) && !!state.check(value));
             item.setAttribute('aria-selected', String(!empty && values[index] === chosen));
-            item.setAttribute('aria-disabled', String(empty || out));
+            item.setAttribute('aria-disabled', String(out));
+            if (empty) item.setAttribute('aria-label', column.prompt!);
           });
           list.setAttribute('aria-activedescendant', `${list.id}-${chosen}`);
           // Only a wheel whose value changed is moved, so one still turning is not pulled back.

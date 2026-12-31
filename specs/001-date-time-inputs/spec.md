@@ -517,7 +517,8 @@ with the wheels.
   list MUST follow the chosen date. When the user picks a date that does not offer the time they had, no other time
   MUST be selected, and nothing MUST be delivered until they choose one. A time the component refuses on that date MUST
   stay visible with the reason. A time it would accept, which only the list of that date leaves out, MUST be removed
-  from the field, leaving the date incomplete.
+  from the field, leaving the date incomplete. On a field without a time, no time MUST be selected or highlighted in the
+  list or the wheel until the user chooses one, and screen readers MUST be told to choose.
 
 #### Style options
 

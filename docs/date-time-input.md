@@ -117,10 +117,13 @@ const slots = timeSlots({ start: '08:00', end: '18:00', step: 30 });
 | `times` | None | Your own list, or a function of the day: `(date) => string[]` |
 | `hideUnavailable` | `false` | Leaves unavailable times out |
 | `renderTime` | None | Content of each time, such as "10:30, 2 places left". Receives the time and the day |
-| `texts` | Of the language | `{ label, empty }`: the name of the list, and what it says without times |
+| `texts` | Of the language | `{ label, empty, choose }`: the name of the list, what it says without times, and what screen readers are told while no time is chosen |
 
 - A time is unavailable when the input refuses it on that day: `min`, `max`, `isUnavailable` and clock changes.
 - The list appears once a day is chosen, and follows the day. The time is kept if it is offered there.
+- No time is selected for the person. On a field without one, the list highlights nothing and the wheel shows `--:--`,
+  with Confirm disabled. The first arrow down, or a turn of the wheel, goes to the first time that can be chosen.
+  Screen readers hear "Choose a time".
 - A day that does not offer the time never gets another one in its place: nothing is delivered until the person chooses.
   - In the calendar, a time the input refuses on that day stays in the field, with the reason. A time that only the list
     of that day leaves out is removed, and the date is `incomplete`. The calendar stays open, also with `closeOnSelect`.

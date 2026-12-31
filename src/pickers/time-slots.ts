@@ -1,5 +1,6 @@
 // The available times of a day, as a list beside the calendar or as one wheel. See FR-074.
 import type { Choice, PickerState, TimeSlots } from '../core/picker';
+import { languageOf } from '../core/language';
 import { listTexts, listTimes, type TimeRange, typeAhead } from '../core/time-list';
 import { element } from './dom';
 
@@ -11,7 +12,7 @@ export interface TimeSlotsOptions extends Omit<TimeRange, 'times'> {
   /** Content of each time of the list, such as "10:30, 2 places left". */
   renderTime?(time: string, date: string): Node | string;
   /** Replace the built-in texts of the language. */
-  texts?: { label?: string; empty?: string };
+  texts?: { label?: string; empty?: string; choose?: string };
 }
 
 /** `HH:mm:ss` in the clock of the format of the input. */
@@ -23,8 +24,22 @@ function textOf(time: string, format: string): string {
   return `${String(hour % 12 || 12).padStart(2, '0')}${shown.slice(2)} ${half}`;
 }
 
+// Its escape keeps the file of the packages in plain characters.
+const choose = { en: 'Choose a time', pt: 'Escolha um hor\u00e1rio', es: 'Elija un horario' };
+
+/** Where the arrows go from no time. */
+const firstOf = (list: { disabled: boolean }[]) =>
+  Math.max(
+    0,
+    list.findIndex((item) => !item.disabled),
+  );
+
 export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
-  const textsOf = (locale?: string) => ({ ...listTexts(locale), ...options.texts });
+  const textsOf = (locale?: string) => ({
+    choose: choose[languageOf(locale)],
+    ...listTexts(locale),
+    ...options.texts,
+  });
   /** The times of a day. The rules of the input say which ones cannot be chosen. */
   const choices = (date: string, state: PickerState) => {
     const { times } = options;
@@ -51,25 +66,16 @@ export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
         [at.H, at.m, at.s] = times[index].split(':').map(Number);
       };
       const read = (at: Choice) => times.indexOf(state.time!.write(at));
-      // Only a wheel that opens without a time starts at the first one that can be chosen. A time
-      // that is there never gives way to another one.
-      if (choice.blank && read(choice) < 0) {
-        write(
-          choice,
-          Math.max(
-            0,
-            list.findIndex((item) => !item.disabled),
-          ),
-        );
-      }
-      choice.blank = 0;
-      // A time that is not offered has its own row, which chooses nothing.
+      // Without a time it offers, the wheel is on a row that chooses nothing, one step before the
+      // first that can be chosen. No time gives way to another one.
       const none = read(choice) < 0;
       const values = list.map((_, index) => index);
+      if (none) values.splice(firstOf(list), 0, -1);
       return {
         name: 't',
         label: texts.label,
-        values: none ? [-1, ...values] : values,
+        prompt: list.length ? texts.choose : texts.empty,
+        values,
         read,
         write,
         text: (index) => list[index]?.text || (list.length ? '--:--' : texts.empty),
@@ -88,7 +94,6 @@ export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
       // The day and time on the field, and the time highlighted since they are there.
       let moment = '';
       let highlighted: string | undefined;
-      let timed = false;
 
       function activate(index: number): void {
         active = Math.max(-1, Math.min(list.length - 1, index));
@@ -110,7 +115,7 @@ export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
       }
 
       const moves: Record<string, () => number> = {
-        ArrowDown: () => active + 1,
+        ArrowDown: () => (active < 0 ? firstOf(list) : active + 1),
         ArrowUp: () => Math.max(0, active - 1),
         PageDown: () => active + 10,
         PageUp: () => Math.max(0, active - 10),
@@ -144,7 +149,9 @@ export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
           if (!date) return;
           list = slots.choices(date, state);
           const texts = slots.texts(state.locale);
-          box.setAttribute('aria-label', texts.label);
+          // While no time is chosen, the name says what to do.
+          const chosen = !list[0] || list.some((item) => item.value === time && !item.disabled);
+          box.setAttribute('aria-label', chosen ? texts.label : `${texts.label}. ${texts.choose}`);
           const key = JSON.stringify([date, time, list]);
           if (key === drawn && slots === from) return;
           drawn = key;
@@ -171,11 +178,8 @@ export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
           // Another day or time starts over. Otherwise a highlighted time is kept, or none is.
           if (moment !== date + time) highlighted = undefined;
           moment = date + time;
-          // Once there was a time, no other one is highlighted in its place.
-          timed ||= !!time;
-          const at = list.findIndex((item) => item.value === (highlighted || time));
-          const free = at < 0 && !highlighted && !timed;
-          activate(free ? list.findIndex((item) => !item.disabled) : at);
+          // Only the time of the field is highlighted by itself: never one the person did not choose.
+          activate(list.findIndex((item) => item.value === (highlighted || time)));
         },
       };
     },

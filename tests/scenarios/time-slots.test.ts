@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { calendar, timeSlots, wheels } from '../../src/pickers/index';
 import '../../src/styles/theme.css';
@@ -59,6 +59,69 @@ inReact(
       expect(value(screen)).toBe('2026-12-24T10:00:00Z');
       expect(onChange).toHaveBeenCalledTimes(1);
     });
+
+    test.each(['09:00', '10:00'])(
+      'selects no time on a field without one until the person does, first: %s',
+      async (first) => {
+        const isUnavailable = (dateTime: string) => first === '10:00' && dateTime.includes('T09');
+        const screen = await mount({ isUnavailable });
+        await open(screen);
+        await click(screen, day(screen, find(screen, 'dialog[open] [data-date]').dataset.date!));
+        const list = () => find(screen, '.lu-slots');
+        const active = () => list().querySelector('[data-active]')?.textContent;
+        const nothing = async () => {
+          expect(active()).toBeUndefined();
+          expect(list().querySelector('[aria-selected="true"]')).toBeNull();
+          expect(list().getAttribute('aria-label')).toBe('Time. Choose a time');
+          list().focus();
+          await userEvent.keyboard('{Enter}');
+          await screen.settle();
+          expect(dialog(screen).open).toBe(true);
+          expect(value(screen)).toBeNull();
+        };
+        await nothing();
+        // Also when it is opened again.
+        await userEvent.keyboard('{Escape}');
+        await open(screen);
+        await nothing();
+        await userEvent.keyboard('{ArrowDown}');
+        expect(active()).toBe(first);
+        await userEvent.keyboard('{Enter}');
+        await screen.settle();
+        expect(value(screen)).toContain(`T${first}:00Z`);
+      },
+    );
+
+    test.each(['09:00', '10:00'])(
+      'opens the wheel of a field without a time on none, before: %s',
+      async (first) => {
+        // Now is one of the times of the list.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        onTestFinished(() => void vi.useRealTimers());
+        vi.setSystemTime('2026-12-31T11:00:00Z');
+        const isUnavailable = (dateTime: string) => first === '10:00' && dateTime.includes('T09');
+        const screen = await mount({ picker: wheels({ time: slots }), isUnavailable });
+        await open(screen);
+        const wheel = () => find(screen, '.lu-wheels__wheel--t');
+        const confirm = () => find<HTMLButtonElement>(screen, '.lu-wheels__confirm');
+        const centred = () =>
+          document.getElementById(wheel().getAttribute('aria-activedescendant')!)!;
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 200));
+        await settle();
+        expect(wheel().querySelector('[aria-selected="true"]')).toBeNull();
+        expect(centred().textContent).toBe('--:--');
+        expect(centred().getAttribute('aria-label')).toBe('Choose a time');
+        expect(centred().getAttribute('aria-disabled')).toBe('false');
+        expect(confirm().disabled).toBe(true);
+        expect((await axe.run(screen.form)).violations).toEqual([]);
+        wheel().focus();
+        await userEvent.keyboard('{ArrowDown}');
+        await screen.settle();
+        expect(centred().textContent).toBe(first);
+        await click(screen, confirm());
+        expect(value(screen)).toBe(`2026-12-31T${first}:00Z`);
+      },
+    );
 
     test('follows the chosen day, keeping a time it offers', async () => {
       const times = (date: string) => (date === '2026-12-28' ? ['14:00'] : ['09:00', '10:00']);

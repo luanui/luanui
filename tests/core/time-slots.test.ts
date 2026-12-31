@@ -88,7 +88,7 @@ describe('the list', () => {
   });
 
   test('keeps digits that find nothing where it is', async () => {
-    const { active } = open(timeSlots({ times: ['10:00', '11:00'] }));
+    const { active } = open(timeSlots({ times: ['10:00', '11:00'] }), '10:00:00');
     await userEvent.keyboard('9');
     expect(active()).toBe('10:00');
   });
@@ -96,6 +96,9 @@ describe('the list', () => {
   test('does not choose an unavailable time', async () => {
     const check = (value: string) => (value.endsWith('00:00:00') ? 'unavailable' : null);
     const { chosen, items, active } = open(hours, '', { check });
+    expect(active()).toBeUndefined();
+    // The arrows start at the first time that can be chosen.
+    await userEvent.keyboard('{Enter}{ArrowDown}');
     expect(active()).toBe('01:00');
     // Playwright does not click what is marked as disabled.
     items()[0].click();
@@ -116,7 +119,7 @@ describe('the list', () => {
   test('keeps what is highlighted until the day or the time changes', async () => {
     const { chosen, draw, active } = open(hours);
     const some = (times: string[]) => timeSlots({ times });
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
     draw(some(['15:00', '02:00', '03:00']));
     expect(active()).toBe('02:00');
     draw(some(['15:00', '16:00']));
@@ -127,20 +130,33 @@ describe('the list', () => {
     // Another day starts over, also one whose times arrive later.
     draw(some([]), '2026-12-25');
     draw(some(['09:00', '10:00']), '2026-12-25');
-    expect(active()).toBe('09:00');
+    expect(active()).toBeUndefined();
     draw(some(['09:00', '10:00']), '2026-12-25', '10:00:00');
     expect(active()).toBe('10:00');
   });
 
-  test('highlights no other time once there was one', () => {
-    const { draw, active } = open(hours, '10:00:00');
-    const some = timeSlots({ times: ['14:00'] });
-    draw(some, '2026-12-25', '');
-    expect(active()).toBeUndefined();
-    draw(hours, '2026-12-26', '');
-    expect(active()).toBeUndefined();
+  test.each([
+    ['en', 'Time. Choose a time'],
+    ['pt-BR', 'Hor\u00e1rio. Escolha um hor\u00e1rio'],
+    ['es', 'Hora. Elija un horario'],
+  ])('says what to do while no time is chosen, in %s', (locale, name) => {
+    const { list, draw } = open(hours, '', { locale });
+    expect(list.element.getAttribute('aria-label')).toBe(name);
+    draw(hours, day, '10:00:00');
+    expect(list.element.getAttribute('aria-label')).not.toContain('.');
   });
 
+  test('says what to do with the text of the application, and goes up from no time', async () => {
+    const slots = timeSlots({ times: ['09:00', '10:00'], texts: { choose: 'Pick one' } });
+    const { list, draw, active } = open(slots);
+    expect(list.element.getAttribute('aria-label')).toBe('Time. Pick one');
+    await userEvent.keyboard('{ArrowUp}');
+    expect(active()).toBe('09:00');
+    // A time that cannot be chosen here is not a chosen one.
+    draw(slots, day, '14:00:00');
+    expect(list.element.getAttribute('aria-label')).toBe('Time. Pick one');
+    expect(active()).toBeUndefined();
+  });
   test('says when there is no time', async () => {
     const { list, chosen, items } = open(timeSlots({ times: [] }));
     expect(items()[0].textContent).toBe('No times available.');
@@ -179,22 +195,20 @@ describe('the wheel', () => {
     expect(choice.H).toBe(9);
   });
 
-  test('opens a wheel without a time on the first available one, only once', () => {
-    const choice: Choice = { H: 3, m: 7, s: 0, blank: 1 };
-    slots.column(day, state({ check }), choice);
-    expect(choice.H).toBe(10);
-    timeSlots({ times: ['11:00'] }).column(day, state(), choice);
-    expect(choice.H).toBe(10);
-    const all: Choice = { H: 0, m: 0, s: 0, blank: 1 };
-    slots.column(day, state({ check: () => 'unavailable' }), all);
-    expect(all.H).toBe(9);
+  test('stands for none before the first time that can be chosen', () => {
+    const none: Choice = { H: 3, m: 7, s: 0 };
+    const column = slots.column(day, state({ check }), none);
+    expect(column.values).toEqual([0, -1, 1]);
+    expect(column.prompt).toBe('Choose a time');
+    expect(slots.column(day, state({ check: () => 'unavailable' }), none).values[0]).toBe(-1);
+    expect(none.H).toBe(3);
   });
 
   test('has nothing to choose on a day without times', () => {
-    const choice: Choice = { H: 0, m: 0, s: 0, blank: 1 };
-    const column = timeSlots({ times: [] }).column(day, state(), choice);
+    const column = timeSlots({ times: [] }).column(day, state(), { H: 0, m: 0, s: 0 });
     expect(column.none).toBe(true);
     expect(column.values).toEqual([-1]);
     expect(column.text(-1)).toBe('No times available.');
+    expect(column.prompt).toBe('No times available.');
   });
 });

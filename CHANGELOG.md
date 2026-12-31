@@ -34,6 +34,7 @@ Nothing has been published to npm yet.
   days, a calendar that marks the period and wheels.
 - A page for each component on the site, with the same playground, events and sections.
 - `timeSlots()`: the time of a Date Time Input, or of a period with time, chosen from a list that follows the day.
+  No time is selected for the person.
 - `patternDateTime()`, a text format of your own pattern for a date with a time.
 - `partStyles()`, classes and styles for any visible part of one input.
 - Lookup, in the five frameworks: one record of a list or of the server of the application, as a select with a search

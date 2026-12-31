@@ -12,6 +12,8 @@ export interface WheelColumn {
   read(choice: Choice): number;
   write(choice: Choice, value: number): void;
   text(value: number): string;
+  /** What screen readers say of the value `-1`, which stands for no time. */
+  prompt?: string;
   /** Has nothing to choose, so the picker cannot be confirmed. */
   none?: boolean;
 }
@@ -42,7 +44,7 @@ export interface TimeSlots {
   choices(date: string, state: PickerState): TimeChoices['choices'];
   render?(time: string, date: string): Node | string;
   /** Name of the list, and what it says without times. */
-  texts(locale?: string): { label: string; empty: string };
+  texts(locale?: string): { label: string; empty: string; choose: string };
   /** One wheel, which puts its time in `choice`. */
   column(date: string, state: PickerState, choice: Choice): WheelColumn;
   /** The list of the calendar. `chosen` receives `HH:mm:ss`. */
