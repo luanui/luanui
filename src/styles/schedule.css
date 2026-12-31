@@ -248,13 +248,47 @@
     pointer-events: auto;
   }
   .lu-schedule__appointment[data-movable] .lu-schedule__content {
-    padding-inline-end: 1.75em;
+    /* Never less than the handle, which keeps its size when the text is small. */
+    padding-inline-end: max(1.75em, 1.5rem);
   }
   .lu-schedule__name {
     font-weight: 600;
   }
   .lu-schedule__time {
     font-size: 0.875em;
+  }
+  /* Whose appointment it is, in a week with several resources. */
+  .lu-schedule__resource {
+    display: block;
+    overflow: hidden;
+    font-size: 0.875em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  /* A card with room for one line only: the title shares it with the name and keeps most of it. */
+  .lu-schedule__appointment:has(.lu-schedule__name + .lu-schedule__resource) {
+    container: lu-appointment / size;
+  }
+  @container lu-appointment (height < 2.45em) {
+    .lu-schedule__content {
+      display: flex;
+      align-items: baseline;
+      gap: 0.375em;
+      white-space: nowrap;
+    }
+    .lu-schedule__name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    /* A third when the title needs the rest, and more when it does not. */
+    .lu-schedule__resource {
+      flex: 1 0 35%;
+      max-width: max-content;
+    }
+    /* The position shows it, and half a time could be misread. */
+    .lu-schedule__time {
+      display: none;
+    }
   }
   /* The handle: a finger drags by it, and a click or a key starts moving without dragging. */
   .lu-schedule__move {

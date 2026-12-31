@@ -43,6 +43,8 @@ export interface Slot {
   start: string;
   end: string;
   resource?: string | number;
+  /** Name of the zone of the screen, such as `America/Sao_Paulo`. */
+  zone: string;
 }
 
 /** An appointment and the time and column the person chose for it. */

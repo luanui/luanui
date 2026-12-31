@@ -236,7 +236,11 @@ describe('the appointments of a day', () => {
     screen.slot(120).click();
     screen.slot(90).click();
     expect(slots).toEqual([
-      { start: '2027-03-14T01:30:00-05:00', end: '2027-03-14T03:00:00-04:00' },
+      {
+        start: '2027-03-14T01:30:00-05:00',
+        end: '2027-03-14T03:00:00-04:00',
+        zone: 'America/New_York',
+      },
     ]);
     // The hour that repeats: both readings are there, and none disappears.
     screen.set({
@@ -538,6 +542,7 @@ describe('booking and opening', () => {
       start: at('08:00'),
       end: at('08:30'),
       resource: 'ana',
+      zone: 'UTC',
     });
     await userEvent.keyboard('{End}{ArrowDown}');
     expect(screen.focused()).toContain('10:30 AM to 11:00 AM');
@@ -558,6 +563,7 @@ describe('booking and opening', () => {
       start: at('10:00', '06'),
       end: at('10:30', '06'),
       resource: 'ana',
+      zone: 'UTC',
     });
     await userEvent.click(screen.item('Maria'));
     expect(onOpen).toHaveBeenCalledTimes(1);
@@ -576,6 +582,176 @@ describe('booking and opening', () => {
   });
 });
 
+describe('the zone of the screen', () => {
+  test('is named with a booking and a move, also when it is the one of the device', () => {
+    const onSlot = vi.fn();
+    const beforeMove = vi.fn();
+    const onMove = vi.fn();
+    const screen = open({
+      appointments: [appointment('Maria', '12:00', '13:00', { resource: undefined })],
+      displayZone: 'America/Sao_Paulo',
+      movable: true,
+      onSlot,
+      beforeMove,
+      onMove,
+    });
+    const named = () => [onSlot, beforeMove, onMove].map((told) => told.mock.lastCall![0].zone);
+    const act = (minute: number) => {
+      screen.slot(minute).click();
+      screen.handle('Maria').click();
+      screen.slot(minute).click();
+    };
+    act(600);
+    expect(named()).toEqual(Array(3).fill('America/Sao_Paulo'));
+    // The moments are still written in the output zone.
+    expect(onSlot.mock.lastCall![0].start).toBe(at('13:00'));
+    screen.set({ displayZone: undefined });
+    act(660);
+    expect(named()).toEqual(Array(3).fill(new Intl.DateTimeFormat().resolvedOptions().timeZone));
+  });
+});
+
+describe('whose appointment it is, in a week', () => {
+  const appointments = [
+    appointment('Maria', '09:00', '10:00'),
+    appointment('Joao', '09:00', '09:05', { resource: 'bruno' }),
+  ];
+  const week = (options: ScheduleConfig = {}) =>
+    open({ view: 'week', resources, appointments, ...options });
+  const nameOn = (screen: Screen, id: string) =>
+    screen.box(id).querySelector<HTMLElement>('.lu-schedule__resource');
+  /** How many times a text is in what a screen reader reads of a button and its description. */
+  const read = (screen: Screen, id: string, text: string) => {
+    const button = screen.item(id);
+    const content = document.getElementById(button.getAttribute('aria-describedby')!);
+    const description = content?.cloneNode(true) as HTMLElement | undefined;
+    description?.querySelectorAll('[aria-hidden="true"]').forEach((node) => node.remove());
+    return `${screen.label(button)} ${description?.textContent || ''}`.split(text).length - 1;
+  };
+
+  test('is written on each card, and read once', async () => {
+    const screen = week({ movable: true });
+    expect(nameOn(screen, 'Maria')!.textContent).toBe('Dr. Ana');
+    expect(nameOn(screen, 'Joao')!.textContent).toBe('Dr. Bruno');
+    expect(nameOn(screen, 'Maria')!.getAttribute('aria-hidden')).toBe('true');
+    expect(read(screen, 'Maria', 'Dr. Ana')).toBe(1);
+    await noViolations();
+    screen.set({ resources: [resources[0], { id: 'bruno', name: 'Room 2' }] });
+    expect(nameOn(screen, 'Joao')!.textContent).toBe('Room 2');
+    // The column or the only resource already says it.
+    screen.set({ resources: [resources[0]] });
+    expect(nameOn(screen, 'Maria')).toBeNull();
+    screen.set({ resources: [] });
+    expect(nameOn(screen, 'Maria')).toBeNull();
+    screen.set({ resources, view: 'day' });
+    expect(nameOn(screen, 'Maria')).toBeNull();
+  });
+
+  test('comes after the content of the application', () => {
+    const screen = week({ renderAppointment: (given) => `${given.title} paid` });
+    expect(screen.box('Maria').textContent).toBe('Maria paidDr. Ana');
+    expect(read(screen, 'Maria', 'Dr. Ana')).toBe(1);
+    // The content that is kept is not given a second name.
+    screen.set({ resources: [{ id: 'ana', name: 'Ana Melo' }, resources[1]] });
+    expect(screen.box('Maria').textContent).toBe('Maria paidAna Melo');
+  });
+
+  const long = 'Maria Aparecida de Souza Albuquerque';
+  const rooms = [
+    { id: 'ana', name: 'Dr. Ana' },
+    { id: 'bruno', name: 'Dr. Bruno Vasconcelos de Albuquerque' },
+  ];
+  /** An appointment of so many minutes, from 9:00. */
+  const lasting = (id: string, minutes: number, title = long, hour = '09') =>
+    appointment(id, `${hour}:00`, `${hour}:${minutes}`, { resource: 'bruno', title });
+  const parts = (screen: Screen, id: string) => {
+    const box = (part: string) =>
+      screen.box(id).querySelector(`.lu-schedule__${part}`)!.getBoundingClientRect();
+    return {
+      card: screen.box(id).getBoundingClientRect(),
+      title: box('name'),
+      resource: box('resource'),
+      time: box('time'),
+      handle: screen.handle(id).getBoundingClientRect(),
+    };
+  };
+  const isCut = (screen: Screen, id: string, part: string) => {
+    const node = screen.box(id).querySelector<HTMLElement>(`.lu-schedule__${part}`)!;
+    return (
+      node.scrollWidth > node.clientWidth && getComputedStyle(node).textOverflow === 'ellipsis'
+    );
+  };
+
+  test.each(['small', 'medium', 'large'] as const)(
+    'shares the line of a short card with the title, which keeps most of it (%s)',
+    (size) => {
+      for (const minutes of [15, 20]) {
+        const screen = week({
+          size,
+          movable: true,
+          resources: rooms,
+          appointments: [lasting('both', minutes), lasting('short', minutes, 'Rui', '11')],
+        });
+        for (const id of ['both', 'short']) {
+          const { card, title, resource, time, handle } = parts(screen, id);
+          // The title is there, whole in height, and the name is beside it.
+          expect(title.width).toBeGreaterThan(0);
+          expect(title.top).toBeGreaterThanOrEqual(card.top);
+          expect(title.bottom).toBeLessThanOrEqual(card.bottom);
+          expect(resource.top).toBeLessThan(title.bottom);
+          expect(resource.left).toBeGreaterThanOrEqual(title.right);
+          expect(resource.right).toBeLessThanOrEqual(handle.left + 1);
+          // The position already shows the time, and a time cut in half could be misread.
+          expect(time.width).toBe(0);
+        }
+        expect(parts(screen, 'both').title.width).toBeGreaterThan(
+          parts(screen, 'both').resource.width * 1.5,
+        );
+        expect([isCut(screen, 'both', 'name'), isCut(screen, 'both', 'resource')]).toEqual([
+          true,
+          true,
+        ]);
+        // A short title leaves its space to the name.
+        expect(isCut(screen, 'short', 'name')).toBe(false);
+        expect(parts(screen, 'short').resource.width).toBeGreaterThan(
+          parts(screen, 'short').title.width,
+        );
+        unmountSchedule(links.pop()!);
+        document.body.replaceChildren();
+      }
+    },
+  );
+
+  test('goes right after the title on a card with room', () => {
+    const screen = week({
+      movable: true,
+      appointments: [appointment('Maria', '09:00', '10:00')],
+    });
+    const { card, title, resource, time } = parts(screen, 'Maria');
+    expect(resource.top).toBeGreaterThanOrEqual(title.bottom - 1);
+    expect(time.top).toBeGreaterThanOrEqual(resource.bottom - 1);
+    expect(time.bottom).toBeLessThanOrEqual(card.bottom);
+  });
+
+  test('is what a very short card cuts, under the content of the application', () => {
+    const screen = week({
+      appointments: [lasting('both', 15)],
+      renderAppointment: (given) => {
+        const node = document.createElement('div');
+        node.textContent = given.id as string;
+        return node;
+      },
+    });
+    const card = screen.box('both').getBoundingClientRect();
+    const content = screen.box('both').querySelector('.lu-schedule__content > div')!;
+    const name = nameOn(screen, 'both')!;
+    expect(content.getBoundingClientRect().bottom).toBeLessThanOrEqual(card.bottom);
+    expect(name.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      content.getBoundingClientRect().bottom,
+    );
+    expect(name.getBoundingClientRect().bottom).toBeGreaterThan(card.bottom);
+  });
+});
 describe('moving', () => {
   const start = () => [
     appointment('Maria', '09:00', '10:00'),
@@ -717,7 +893,9 @@ describe('moving', () => {
       start: at('10:00'),
       end: at('11:00'),
       resource: 'bruno',
+      zone: 'UTC',
     });
+    expect(beforeMove).toHaveBeenLastCalledWith(onMove.mock.lastCall![0]);
     // Refused after one that was accepted: it goes back to that one.
     await move(660);
     fail('offline');
@@ -925,7 +1103,7 @@ describe('what must not go wrong', () => {
     click(screen.slot(510), 1);
     click(screen.slot(510), 2);
     expect(onSlot.mock.calls).toEqual([
-      [{ start: at('08:30'), end: at('09:00'), resource: 'ana' }],
+      [{ start: at('08:30'), end: at('09:00'), resource: 'ana', zone: 'UTC' }],
     ]);
     screen.set({ startHour: 8, endHour: 18, interval: 30 });
     click(screen.item('Maria'), 1);

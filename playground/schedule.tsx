@@ -122,8 +122,8 @@ function Playground() {
               renderResource: (resource: { name: string }) => <em>{resource.name}</em>,
             })}
             beforeMove={() => !set.refuse}
-            onMove={({ appointment, start, end, resource }) => {
-              note('onMove', { title: appointment.title, start, end, resource });
+            onMove={({ appointment, start, end, resource, zone }) => {
+              note('onMove', { title: appointment.title, start, end, resource, zone });
               setAppointments((list) =>
                 list.map((other) =>
                   other.id === appointment.id ? { ...other, start, end, resource } : other,
@@ -200,9 +200,9 @@ const options = [
 ];
 
 const events = [
-  ['`onSlot`', 'A free time was activated: `start`, `end` and `resource`.'],
+  ['`onSlot`', 'A free time was activated: `start`, `end`, `resource` and `zone`.'],
   ['`onOpen`', 'An appointment was activated.'],
-  ['`onMove`', 'A move was accepted.'],
+  ['`onMove`', 'A move was accepted: `appointment`, `start`, `end`, `resource` and `zone`.'],
   ['`onDateChange`, `onViewChange`', 'The person went to another period.'],
   ['`onError`', 'A function of yours failed, or an appointment could not be read.'],
 ];

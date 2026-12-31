@@ -222,8 +222,19 @@ export class Agenda {
 With `resources`, only the appointments of a listed resource are shown, so leaving one out hides its appointments. An
 appointment without a resource is only shown when there are no `resources`.
 
-Without `resources`, the day view has one column. In the week view the columns are the days, and `onSlot` gives a
-resource only when there is exactly one.
+Without `resources`, the day view has one column. In the week view the columns are the days. With more than one
+resource, each appointment also shows the name of its resource, after its title, and the title has priority:
+
+- With room, the name is on the line below the title. A title long enough to wrap can push it out of a short appointment.
+- With room for one line only, they share it, both cut with an ellipsis, the title keeping most of it. The time is left
+  out, as the position shows it.
+- With `renderAppointment`, your content comes first and the name after it, so on a very short appointment the name is
+  what gets cut. Leave the name out of your content.
+
+Screen readers and the text shown when the pointer rests on an appointment have the name whole.
+
+`onSlot` gives a resource in the week view only when there is exactly one. A free time there names none otherwise, so
+to book from the week view, pass one resource at a time, such as the professional chosen in a list of yours.
 
 ## Loading
 
@@ -237,8 +248,11 @@ chosen. A reload of the period already on screen, after `dependsOn` changes, kee
 
 ## Time
 
-Moments are read and written by the rules of the [Date Time Input](date-time-input.md). The column of hours follows the
-clock of `displayZone`:
+Moments are read and written by the rules of the [Date Time Input](date-time-input.md). `onSlot`, `beforeMove` and
+`onMove` also give `zone`, the name of the display zone, such as `America/Sao_Paulo`, so that a server can produce
+reports in the time of the person. With `local`, it is the zone of the device.
+
+The column of hours follows the clock of `displayZone`:
 
 - On a day with 23 hours, the skipped time is marked and cannot be chosen.
 - On a day with 25 hours, the two readings of the repeated hour are placed at the same height, side by side.
@@ -261,9 +275,9 @@ If the application removes the appointment or makes it fixed while it is being m
 A drag is also given up when the time or column of the appointment changes under it, when the visible hours change or
 when `movable` is turned off. An appointment can only be dropped on a time that is on screen.
 
-`beforeMove` receives `{ appointment, start, end, resource }` and may refuse. While its promise is pending, the new place
-is shown and the appointment cannot be moved again. A refusal, or a failure, puts it back. After the move is accepted,
-`onMove` is told.
+`beforeMove` receives `{ appointment, start, end, resource, zone }` and may refuse. While its promise is pending, the
+new place is shown and the appointment cannot be moved again. A refusal, or a failure, puts it back. After the move is
+accepted, `onMove` is told.
 
 The new place is kept until the application gives something else for that appointment, so update `appointments` with what
 was saved. With `load`, save in `beforeMove` and change `dependsOn` to load again: an answer asked for before the move
@@ -292,9 +306,9 @@ appointment. A template that fails leaves the title and the time, or the name of
 
 | Event | When |
 |-------|------|
-| `onSlot` | A free time was activated: `{ start, end, resource }` |
+| `onSlot` | A free time was activated: `{ start, end, resource, zone }` |
 | `onOpen` | An appointment was activated, with the appointment |
-| `onMove` | A move was accepted: `{ appointment, start, end, resource }` |
+| `onMove` | A move was accepted: `{ appointment, start, end, resource, zone }` |
 | `onDateChange` | The person went to another day, with `yyyy-MM-dd` |
 | `onViewChange` | The person chose `day` or `week` |
 | `onError` | A function of yours failed, or an appointment could not be read |

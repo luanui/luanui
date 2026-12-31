@@ -483,6 +483,16 @@ export function createSchedule(container: HTMLElement) {
           if (event.detail < 2 && !(event.detail && dragged)) config.onOpen?.(item.given);
         });
         const body = element('div', { class: 'lu-schedule__content' });
+        // A column of a week holds everyone, so each card also says whose it is. The label of the
+        // button already reads it.
+        const whose =
+          view === 'week' && resources.length > 1
+            ? element(
+                'span',
+                { class: 'lu-schedule__resource', 'aria-hidden': 'true' },
+                names.get(String(shown.resource))!,
+              )
+            : null;
         if (config.renderAppointment) {
           let key = `${column.day}/${id}`;
           // Ids should not repeat, but no appointment is left without its content.
@@ -492,10 +502,11 @@ export function createSchedule(container: HTMLElement) {
           open.setAttribute('aria-describedby', body.id);
           const plain = `${shown.title} ${timeText(item.from)} – ${timeText(item.to)}`;
           body.append(content(key, shown, () => config.renderAppointment!(shown), plain));
+          if (whose) body.append(whose);
         } else {
+          body.append(element('span', { class: 'lu-schedule__name' }, shown.title), ' ');
+          if (whose) body.append(whose, ' ');
           body.append(
-            element('span', { class: 'lu-schedule__name' }, shown.title),
-            ' ',
             element(
               'span',
               { class: 'lu-schedule__time' },
@@ -729,6 +740,7 @@ export function createSchedule(container: HTMLElement) {
       start: output(moment),
       end: output(moment + minutes * MINUTE),
       resource: column.resource?.id,
+      zone: zoneName(zone),
     });
   }
 
@@ -778,7 +790,13 @@ export function createSchedule(container: HTMLElement) {
     const before = moves.get(id);
     moves.set(id, move);
     paint();
-    const asked = { appointment: item.given, start: output(start), end: output(end), resource };
+    const asked = {
+      appointment: item.given,
+      start: output(start),
+      end: output(end),
+      resource,
+      zone: zoneName(zone),
+    };
     const settle = (accepted: boolean) => {
       if (destroyed) return;
       if (moves.get(id) === move) {
