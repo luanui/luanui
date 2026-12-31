@@ -73,16 +73,7 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
         return true;
       },
       arrived(records) {
-        let changed = false;
-        for (const record of records) {
-          const item = items.find((other) => other.key === recordKey(record));
-          // A chosen record may have a new name.
-          if (item && item.record !== record) {
-            Object.assign(item, recordItem(record));
-            changed = true;
-          }
-        }
-        if (changed) paint();
+        if (records.filter(rename).length) paint();
       },
     },
     context: () => ({
@@ -123,6 +114,13 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
     label: text,
     isNew: true,
   });
+  /** A chosen record may have a new name. Says whether its tag took it. */
+  const rename = (record: LookupRecord): boolean => {
+    const item = items.find((other) => other.key === recordKey(record));
+    if (!item || item.record === record) return false;
+    Object.assign(item, recordItem(record));
+    return true;
+  };
   const tagOf = ({ label, record, isNew }: Item): Tag => ({ label, record, isNew });
 
   function delivered(): unknown[] {
@@ -153,7 +151,9 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
   function push(item: Item): boolean {
     if (locked()) return false;
     const there = items.findIndex(
-      (other) => other.key === item.key || (item.isNew && fold(other.label) === fold(item.label)),
+      (other) =>
+        other.key === item.key ||
+        ((item.isNew || other.isNew) && fold(other.label) === fold(item.label)),
     );
     if (there >= 0) {
       flash(there);
@@ -271,6 +271,8 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
     }
     list.setAttribute('aria-label', texts.selected);
     list.hidden = !items.length;
+    // Removing the focused tag would leave the component, so the field holds the focus meanwhile.
+    if (at >= 0) field.focus();
     list.replaceChildren(...nodes);
     if (at >= 0) (nodes[at] || field).focus();
   }
@@ -566,12 +568,14 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
       // A copy: the application may change its own list in place.
       if (!started) initial = next.value?.slice();
       started = true;
+      for (const each of next.value || []) if (each && typeof each === 'object') rename(each);
       if (incoming !== received) {
         received = incoming;
         // The application giving back what it received changes nothing.
         if (incoming !== undefined && incoming !== keysOf(delivered())) set(next.value);
         else paint();
-      } else if (renewed && items.length) {
+        // A search alone cannot check records again, as in the Lookup.
+      } else if (renewed && items.length && (config.find || config.options || !config.search)) {
         for (const item of items) if (!item.isNew) item.record = null;
         recheck = true;
         resolve();

@@ -34,6 +34,7 @@ import {
   followFocus,
   hasLeft,
   isFilled,
+  momentOf,
   erasesForward,
   followReset,
   isFinished,
@@ -41,9 +42,11 @@ import {
   showReason,
   stopFollowing,
   takeChange,
+  keepSelection,
 } from '../core/field';
 import { detachAddons, detachPicker, formatDate, syncAddons, syncPicker } from '../core/picker';
 import { isRuleReason } from '../core/reading';
+import { yearLimits } from '../core/format';
 import { applyStyle, joinClasses } from '../core/style';
 import { draftOf, timePicking } from '../core/time';
 import type { FormatContext } from '../core/codec';
@@ -145,6 +148,12 @@ export default function DateTimeInput(props: DateTimeInputProps) {
     refreshPicker() {
       const limits = state.rules;
       const fields = parseDateTimeFormat(state.pattern, props.resolveYear);
+      const span = yearLimits(
+        fields,
+        (value) => checkWall(value, limits),
+        dayOfLimit(props.min, limits.zone),
+        dayOfLimit(props.max, limits.zone),
+      );
       const situation: PickerState = {
         value: dateOf(state.link),
         filled: isFilled(state.link),
@@ -152,10 +161,8 @@ export default function DateTimeInput(props: DateTimeInputProps) {
         locale: props.locale,
         disabled: state.isDisabled,
         readOnly: state.isReadOnly,
-        min: dayOfLimit(props.min, limits.zone),
-        max: dayOfLimit(props.max, limits.zone),
-        time: timePicking(limits.zone, limits.step || 0, fields),
-        check: (value: string) => checkWall(value, limits),
+        ...span,
+        time: timePicking(limits.zone, limits.step || 0, fields, () => momentOf(state.link)),
         onOpen: () => {
           if (props.onOpen) props.onOpen();
         },
@@ -189,7 +196,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
           ? draftOf(written, fields, props.resolveYear)
           : wallOf(reading.moment, state.screenZone);
       // Before the state, because some targets react to each change at once.
-      noteShown(state.link, draft, written);
+      noteShown(state.link, draft, written, iso);
       state.text = written;
       state.reason = problem || '';
       state.submitted = formText(output, iso && (deliver(reading.moment) as string));
@@ -216,7 +223,8 @@ export default function DateTimeInput(props: DateTimeInputProps) {
       const whole = wholeDateTime(state.screenZone);
       const edit = editText(state.text, input.value, caret, fields, erasesForward(event), whole);
       const changed = edit.text !== state.text;
-      input.value = edit.text;
+      // Without a change, as after a reset, the field may still have to show the display format.
+      input.value = changed ? edit.text : state.shown;
       input.setSelectionRange(edit.caret, edit.caret);
       if (changed) {
         state.take(input, edit.text, exact);
@@ -227,7 +235,10 @@ export default function DateTimeInput(props: DateTimeInputProps) {
     },
     handleFocus(event: FocusEvent) {
       // The typing format is back before the user can change anything.
-      if (!state.focused) (event.target as HTMLInputElement).value = state.text;
+      if (!state.focused) {
+        const target = event.target as HTMLInputElement;
+        keepSelection(target, () => (target.value = state.text));
+      }
       state.focused = true;
       if (focusMoved(state.link, true) && props.onFocus) props.onFocus(browserEvent(event));
     },
@@ -305,7 +316,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
       // Kept in a variable, because React would still give the previous text here
       const written = wall ? writeDateTime(wall, fields) : '';
       state.text = written;
-      noteShown(state.link, wall, written);
+      noteShown(state.link, wall, written, current);
       state.reason = problem || '';
       state.submitted = formText(
         output,

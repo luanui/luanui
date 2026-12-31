@@ -67,10 +67,14 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
   // Of each file: its preview, what stops its upload, its row, the file as chosen and a pending question.
   const previews = new Map<Attachment, string>();
   const uploads = new Map<Attachment, AbortController>();
-  const rows = new Map<Attachment, { node: HTMLElement; key: string }>();
+  const rows = new Map<
+    Attachment,
+    { node: HTMLElement; key: string; render: AttachmentConfig['renderItem'] }
+  >();
   const originals = new WeakMap<Attachment, File>();
   const asking = new Map<Attachment, Promise<boolean>>();
   let photo: AttachmentConfig['photo'];
+  let labelled = '';
   let detach: (() => void) | undefined;
 
   const invite = element('span', { class: 'lu-attachment-input__invite' });
@@ -174,6 +178,14 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
     return node;
   }
 
+  /** The content the application draws for a file. */
+  const drawn = (file: Attachment) =>
+    element(
+      'div',
+      { class: 'lu-attachment-input__content' },
+      config.renderItem!(file, { status: file.status }),
+    );
+
   function row(file: Attachment): HTMLElement {
     const text = texts();
     const extension = file.name.includes('.') ? file.name.split('.').pop()! : '?';
@@ -198,11 +210,7 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
       facts.filter(Boolean).join(' · '),
     );
     const content = config.renderItem
-      ? element(
-          'div',
-          { class: 'lu-attachment-input__content' },
-          config.renderItem(file, { status: file.status }),
-        )
+      ? drawn(file)
       : element('div', { class: 'lu-attachment-input__content' }, face, name, details);
     const node = element(
       'li',
@@ -259,16 +267,24 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
         config.texts,
         isOn(config.disabled),
         isOn(config.readOnly),
-        String(config.renderItem),
+        !config.renderItem,
       ]);
+      const render = config.renderItem;
       let made = rows.get(file);
       if (made?.key !== key) {
         const focused = made?.node.matches(':focus-within');
-        rows.set(file, (made = { node: row(file), key }));
+        rows.set(file, (made = { node: row(file), key, render }));
         if (focused) held = made.node;
       } else {
         const bar = made.node.querySelector('progress');
         if (bar) bar.value = file.progress;
+        // A function written anew at each drawing gives the same content, which then stays.
+        if (made.render !== render) {
+          made.render = render;
+          const content = drawn(file);
+          const old = made.node.firstElementChild!;
+          if (!old.isEqualNode(content)) old.replaceWith(content);
+        }
       }
       return made!.node;
     });
@@ -392,11 +408,14 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
       drop(file);
       refused.replaceChildren();
       announce(`${file.name}: ${texts().removed}`);
+      // Chromium reports leaving the component when the focused button is taken away.
+      if (list.matches(':focus-within') || custom.matches(':focus-within')) field.focus();
       emit();
       // Also after a pointer, as some browsers never focus what is clicked. Not when the person
       // went to a field while the application was answering.
       const next = list.children[Math.min(at, list.children.length - 1)];
-      if (!document.activeElement?.matches('input, textarea, select')) {
+      const active = document.activeElement;
+      if (active === field || !active?.matches('input, textarea, select')) {
         (next?.querySelector<HTMLElement>('button, a') || field).focus();
       }
     });
@@ -643,10 +662,13 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
       if (next.describedBy) field.setAttribute('aria-describedby', next.describedBy);
       else field.removeAttribute('aria-describedby');
       applyStyle(container, next.rootStyle);
-      if (next.photo !== photo) {
+      const label = texts().choose;
+      // Added again in another language, for the text of its button.
+      if (next.photo !== photo || label !== labelled) {
         detach?.();
         photo = next.photo;
-        detach = photo?.attach({ container, field, zone, label: texts().choose, take });
+        labelled = label;
+        detach = photo?.attach({ container, field, zone, label, take });
       }
       if (!started) initial = next.value;
       started = true;

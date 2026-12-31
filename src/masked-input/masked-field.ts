@@ -1,6 +1,6 @@
 // The Masked Input: typing in a shape, its rules and its value.
 import { createEntry, createReport, createSync } from '../core/entry';
-import { erasesForward, isFinished, isOn } from '../core/field';
+import { erasesForward, isFinished, isOn, keepSelection } from '../core/field';
 import { languageOf } from '../core/language';
 import { edit, example, fits, parseShapes, readSaved, type Shape, shapeOf, write } from './mask';
 import type { MaskedInputChange, MaskedInputProps, MaskedReason } from './types';
@@ -144,7 +144,7 @@ export function createMaskedInput(container: HTMLElement, field: HTMLInputElemen
   const sync = createSync(set, delivered, container);
 
   const entry = createEntry(container, field, {
-    focus: () => paint(),
+    focus: () => keepSelection(field, paint),
     leave() {
       report.commit();
       paint();

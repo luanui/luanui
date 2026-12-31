@@ -14,6 +14,7 @@ import {
   showReason,
   stopFollowing,
   takeChange,
+  keepSelection,
 } from '../core/field';
 import { detachAddons, detachPicker, formatDate, syncAddons, syncPicker } from '../core/picker';
 import { applyStyle, joinClasses } from '../core/style';
@@ -195,7 +196,10 @@ export default function TimeSelect(props: TimeSelectProps) {
       state.refreshPicker();
     },
     handleFocus(event: FocusEvent) {
-      if (!state.focused) (event.target as HTMLInputElement).value = state.text;
+      if (!state.focused) {
+        const target = event.target as HTMLInputElement;
+        keepSelection(target, () => (target.value = state.text));
+      }
       state.focused = true;
       if (focusMoved(state.link, true) && props.onFocus) props.onFocus(browserEvent(event));
     },

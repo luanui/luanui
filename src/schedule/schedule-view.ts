@@ -46,6 +46,8 @@ interface Move {
   given: Appointment;
   /** The data of the application when the person moved, to notice that it changed. */
   base: string;
+  /** The `dependsOn` of the data it was made on. Data of another one may not have it at all. */
+  depends: string;
   place: Pick<Appointment, 'start' | 'end' | 'resource'>;
   pending: boolean;
 }
@@ -86,6 +88,8 @@ export function createSchedule(container: HTMLElement) {
   // What the application gave last, so that only a change of it undoes what the person chose.
   let given: { view?: ScheduleView; date?: string } = {};
   let loaded: Appointment[] = [];
+  // The `dependsOn` of the last answer of `load`.
+  let answered = '';
   let state: 'idle' | 'loading' | 'failed' = 'idle';
   let range = '';
   let loadKey = '';
@@ -203,12 +207,14 @@ export function createSchedule(container: HTMLElement) {
     loading?.abort();
     const mine = (loading = new AbortController());
     state = quiet ? 'idle' : 'loading';
+    const depends = textOf(config.dependsOn);
     // An answer only knows about the moves accepted before it was asked for.
     const saved = [...moves].filter(([, move]) => !move.pending);
     const done = (list: Appointment[]) => {
       if (mine.signal.aborted) return;
       if (list && !Array.isArray(list)) return fail(new Error('luanui: load must answer a list'));
       loaded = list || [];
+      answered = depends;
       state = 'idle';
       // It says where those are.
       saved.forEach(([id, move]) => moves.get(id) === move && moves.delete(id));
@@ -258,7 +264,9 @@ export function createSchedule(container: HTMLElement) {
     if (config.load) {
       // Moved to a period whose answer does not have it yet.
       const listed = new Set(list.map((appointment) => String(appointment.id)));
-      const absent = [...moves].filter(([id]) => !listed.has(id));
+      const absent = [...moves].filter(
+        ([id, move]) => !listed.has(id) && move.depends === answered,
+      );
       list = list.concat(absent.map(([, move]) => move.given));
     }
     const known = config.resources?.length
@@ -818,6 +826,7 @@ export function createSchedule(container: HTMLElement) {
     const move: Move = {
       given: item.given,
       base: signature(item.given),
+      depends: answered,
       place: {
         start: writeMomentText(start, valueZone),
         end: writeMomentText(end, valueZone),
@@ -977,7 +986,12 @@ export function createSchedule(container: HTMLElement) {
 
   earlier.addEventListener('click', () => go(shiftDay(date, view === 'week' ? -7 : -1)));
   later.addEventListener('click', () => go(shiftDay(date, view === 'week' ? 7 : 1)));
-  now.addEventListener('click', () => go(today(zone)));
+  now.addEventListener('click', () => {
+    const day = today(zone);
+    if (view !== 'week' || day !== date) return go(day);
+    // The week is the same, but another of its days may be the one on screen, as on a phone.
+    turnBy(weekOf(date, firstDay()).indexOf(day) - current.column);
+  });
   dayView.addEventListener('click', () => look('day'));
   weekView.addEventListener('click', () => look('week'));
   const turn = (index: number) => {

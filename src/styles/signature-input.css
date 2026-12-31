@@ -48,6 +48,13 @@
     text-align: center;
     pointer-events: none;
   }
+  /* A disabled `fieldset` disables the field, which the canvas and its hint know nothing of. */
+  .lu-signature-input__pad:has(:disabled)::after {
+    content: none;
+  }
+  .lu-signature-input__pad:has(:disabled) canvas {
+    touch-action: auto !important;
+  }
   .lu-signature-input [hidden] {
     display: none;
   }

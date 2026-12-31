@@ -1,6 +1,7 @@
 import { clearButton } from '../../src/addons/index';
 import { expect, test, vi } from 'vitest';
 import { parseFormat, regionalFormat } from '../../src/core/format';
+import { displayPattern } from '../../src/formats';
 import { inEveryTarget } from './run';
 
 inEveryTarget('value', (open) => {
@@ -140,3 +141,17 @@ for (const [component, value] of [
     component,
   );
 }
+
+inEveryTarget('reset with a display format', (open) => {
+  test('a reset keeps the display format while the field is not focused', async () => {
+    const screen = await open({
+      value: '2026-12-24',
+      displayFormat: displayPattern('d MMMM yyyy'),
+    });
+    const before = screen.field.value;
+    screen.form.reset();
+    await screen.settle();
+    await screen.settle();
+    expect(screen.field.value).toBe(before);
+  });
+});

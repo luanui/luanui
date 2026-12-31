@@ -85,10 +85,6 @@ const side = (
 
 const dayText = (moment: number, zone: string) => writeDate(dayIn(moment, zone));
 
-/** The day of a date moved by an amount of days. */
-const addDays = (date: string, amount: number) =>
-  new Date(Date.parse(date) + amount * DAY).toISOString().slice(0, 10);
-
 /** Reads the text of one field, typed or pasted. */
 export function readSide(text: string, config: RangeConfig): Side {
   if (!config.withTime) {
@@ -162,7 +158,7 @@ export function deliverSide(value: string, which: RangeSide, config: RangeConfig
   if (which === 'end' && isMoment(codec)) {
     const end = config.endMoment || 'next-day';
     if (end !== 'start-of-day') {
-      const next = startOfDay(parseDate(addDays(value, 1))!, outputZone);
+      const next = startOfDay(dayIn(Date.parse(value) + DAY, 'UTC'), outputZone);
       return deliver(end === 'next-day' ? next : next - 1, codec, outputZone, contextOf(config));
     }
   }
@@ -188,7 +184,8 @@ export function judgeRange(start: string, end: string, config: RangeConfig): Rea
   // With time, the function of the application speaks of times, so only weekdays count in between.
   const refused = !withTime && isUnavailable;
   if (config.allowUnavailable || !(unavailableWeekdays?.length || refused)) return null;
-  for (let day = addDays(first, 1); day < last; day = addDays(day, 1)) {
+  for (let at = Date.parse(first) + DAY; at < Date.parse(last); at += DAY) {
+    const day = new Date(at).toISOString().slice(0, 10);
     if (unavailableWeekdays?.includes(new Date(day).getUTCDay())) return 'unavailable';
     if (refused && refused(day)) return 'unavailable';
   }

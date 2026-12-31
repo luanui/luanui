@@ -18,15 +18,16 @@ import {
   showReason,
   stopFollowing,
   takeChange,
+  keepSelection,
 } from '../core/field';
-import { parseFormat, regionalFormat, writeText } from '../core/format';
+import { parseFormat, regionalFormat, writeText, yearLimits } from '../core/format';
 import { detachAddons, detachPicker, formatDate, syncAddons, syncPicker } from '../core/picker';
 import { applyRules, isRuleReason, readText, readValue } from '../core/reading';
 import { applyStyle, joinClasses } from '../core/style';
 import type { Link } from '../core/field';
 import type { FormatContext } from '../core/codec';
 import type { AddonsLink, PickerLink, PickerState } from '../core/picker';
-import type { Rules } from '../core/reading';
+import type { Reading, Reason, Rules } from '../core/reading';
 import type { DateInputChange, DateInputProps } from './types';
 
 useMetadata({
@@ -103,6 +104,12 @@ export default function DateInput(props: DateInputProps) {
     },
     refreshPicker() {
       const limits = state.rules;
+      const span = yearLimits(
+        parseFormat(state.pattern, props.resolveYear),
+        (date) => applyRules(date, limits).reason,
+        props.min,
+        props.max,
+      );
       const situation: PickerState = {
         value: dateOf(state.link),
         filled: isFilled(state.link),
@@ -110,9 +117,7 @@ export default function DateInput(props: DateInputProps) {
         locale: props.locale,
         disabled: state.isDisabled,
         readOnly: state.isReadOnly,
-        min: props.min,
-        max: props.max,
-        check: (date: string) => applyRules(date, limits).reason,
+        ...span,
         onOpen: () => {
           if (props.onOpen) props.onOpen();
         },
@@ -126,21 +131,23 @@ export default function DateInput(props: DateInputProps) {
     /** Reads what the user has written and tells the application. */
     take(input: HTMLInputElement, written: string) {
       const fields = parseFormat(state.pattern, props.resolveYear);
-      const reading = readText(written, fields, state.rules);
-      let problem = reading.reason;
+      let reading: Reading | undefined;
+      // Kept when a function of the application fails.
+      let problem: Reason | null = 'failed';
       let output: unknown = null;
       try {
+        reading = readText(written, fields, state.rules);
         output = encode(
           reading.value || '',
           props.outputFormat,
           props.outputZone,
           state.formatting,
         );
+        problem = reading.reason;
       } catch (error) {
-        problem = 'failed';
         if (props.onError) props.onError(error);
       }
-      const iso = problem ? '' : reading.value || '';
+      const iso = problem ? '' : reading!.value || '';
       showReason(input, problem || '', props.messages, props.locale);
       // Before the state, because some targets react to each change at once.
       noteShown(state.link, iso, written);
@@ -161,18 +168,21 @@ export default function DateInput(props: DateInputProps) {
       const forward = erasesForward(event);
       const edit = editText(state.text, input.value, caret, fields, forward, isoDate);
       const changed = edit.text !== state.text;
-      input.value = edit.text;
+      // Without a change, as after a reset, the field may still have to show the display format.
+      input.value = changed ? edit.text : state.shown;
       input.setSelectionRange(edit.caret, edit.caret);
-      if (changed) {
-        state.take(input, edit.text);
-        if (isFinished(event, input)) state.handleCommit();
-        // Not every target tells the picker and the extras about what was typed.
-        state.refreshPicker();
-      }
+      if (changed) state.take(input, edit.text);
+      // Also without a change, as when the date just typed is chosen in the picker.
+      if (isFinished(event, input)) state.handleCommit();
+      // Not every target tells the picker and the extras about what was typed.
+      state.refreshPicker();
     },
     handleFocus(event: FocusEvent) {
       // The typing format is back before the user can change anything.
-      if (!state.focused) (event.target as HTMLInputElement).value = state.text;
+      if (!state.focused) {
+        const target = event.target as HTMLInputElement;
+        keepSelection(target, () => (target.value = state.text));
+      }
       state.focused = true;
       if (focusMoved(state.link, true) && props.onFocus) props.onFocus(browserEvent(event));
     },
@@ -236,25 +246,27 @@ export default function DateInput(props: DateInputProps) {
     const fields = parseFormat(state.pattern, props.resolveYear);
     if (isNew || current) {
       const date = parseDate(current);
-      const reading = readValue(current, state.rules);
-      let problem = reading.reason;
+      let value = '';
+      let problem: Reason | null = 'failed';
       let output: unknown = null;
       try {
+        const reading = readValue(current, state.rules);
         output = encode(
           reading.value || '',
           props.outputFormat,
           props.outputZone,
           state.formatting,
         );
+        problem = reading.reason;
+        if (!problem) value = reading.value || '';
       } catch (error) {
-        problem = 'failed';
         if (props.onError) props.onError(error);
       }
       const written = date ? writeText(date, fields) : '';
       state.text = written;
       state.reason = problem || '';
-      state.submitted = formText(output, problem ? '' : reading.value || '');
-      noteShown(state.link, problem ? '' : reading.value || '', written);
+      state.submitted = formText(output, value);
+      noteShown(state.link, value, written);
       showReason(field, problem || '', props.messages, props.locale);
     } else {
       showReason(field, state.reason, props.messages, props.locale);
@@ -267,8 +279,13 @@ export default function DateInput(props: DateInputProps) {
       noteChange(state.link, undefined);
     } else if (!current && isRuleReason(state.reason) && field) {
       // What the user wrote was refused by a rule, which may have changed.
-      const reading = readText(state.text, fields, state.rules);
-      if (reading.reason !== state.reason) {
+      let now: Reason | null = 'failed';
+      try {
+        now = readText(state.text, fields, state.rules).reason;
+      } catch {
+        // Reported when the text is taken.
+      }
+      if (now !== state.reason) {
         state.take(field, state.text);
         state.handleCommit();
       }

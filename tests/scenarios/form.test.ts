@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { inReact } from './run';
 
 inReact('form', (open) => {
@@ -34,6 +34,34 @@ inReact('form', (open) => {
     screen.select(0, 10);
     await screen.press('{Delete}');
     expect(screen.form.checkValidity()).toBe(true);
+  });
+
+  test('a rule of the application that fails is reported, and nothing is delivered', async () => {
+    const onError = vi.fn();
+    const fail = () => {
+      throw new Error('holidays not loaded');
+    };
+    const screen = await open({ name: 'birth', onError, isUnavailable: fail });
+    await screen.press('24122026');
+    expect(screen.field.value).toBe('24/12/2026');
+    expect(screen.last()).toMatchObject({ value: null, reason: 'failed' });
+    expect(sent(screen.form)).toBe('');
+    expect(onError).toHaveBeenCalled();
+    // Also when the date was refused before the function started to fail.
+    await screen.set({ isUnavailable: () => true });
+    screen.select(0, 10);
+    await screen.press('25122026');
+    await screen.set({ isUnavailable: fail });
+    expect(screen.last()?.reason).toBe('failed');
+    onError.mockClear();
+    await screen.set({ value: '2026-12-31', onError: undefined });
+    expect(sent(screen.form)).toBe('');
+    await screen.set({ value: '2026-12-30', onError });
+    expect(onError).toHaveBeenCalled();
+    screen.select(0, 10);
+    await screen.set({ onError: undefined });
+    await screen.press('01012027');
+    expect(screen.last()?.reason).toBe('failed');
   });
 
   test('messages can be replaced', async () => {

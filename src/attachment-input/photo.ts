@@ -79,10 +79,17 @@ function handling(options: PhotoOptions): PhotoHandling {
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(image.width * scale));
       canvas.height = Math.max(1, Math.round(image.height * scale));
-      canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
       image.close();
-      // A GIF may be transparent, which JPEG cannot keep.
-      const wanted = file.type === 'image/gif' ? 'image/png' : file.type;
+      // A GIF or an AVIF may be transparent, which JPEG cannot keep. An opaque AVIF is a photo,
+      // which as PNG would be much larger.
+      const clear =
+        file.type === 'image/avif' &&
+        context
+          .getImageData(0, 0, canvas.width, canvas.height)
+          .data.some((value, at) => at % 4 === 3 && value < 255);
+      const wanted = file.type === 'image/gif' || clear ? 'image/png' : file.type;
       const type = /^image\/(png|webp)$/.test(wanted) ? wanted : 'image/jpeg';
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.92));
       if (!blob) throw new Error('luanui: the image could not be written');

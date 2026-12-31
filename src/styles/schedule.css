@@ -299,6 +299,19 @@
       width: 100%;
     }
   }
+  /* Beside the title when there is room, and a line with no room also goes out of sight whole. */
+  @container lu-appointment (width >= 17em) {
+    .lu-schedule__content:has(> .lu-schedule__name + .lu-schedule__time) {
+      box-sizing: border-box;
+      height: 100%;
+      padding-block-end: 0;
+      column-count: 1;
+      column-fill: auto;
+      column-gap: 4em;
+      orphans: 1;
+      widows: 1;
+    }
+  }
   /* In a week the title is cut before the name of whose appointment it is goes out of the card. */
   @container lu-appointment (height >= 2.5em) {
     .lu-schedule__content:has(> .lu-schedule__name + .lu-schedule__resource) {

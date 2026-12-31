@@ -412,6 +412,14 @@ describe('a time range', () => {
     expect(onError).toHaveBeenCalled();
     screen.set({ onError: undefined });
     expect(screen.values()).toEqual(['08:00', '17:00']);
+
+    // With Tab the whole time is selected, so typing replaces it.
+    screen.set({ displayFormat: displayPattern("HH'h'mm") });
+    const before = document.body.insertBefore(document.createElement('input'), screen.form);
+    before.focus();
+    await userEvent.tab();
+    await userEvent.keyboard('0900');
+    expect(screen.values()[0]).toBe('09:00');
   });
 
   test('offers the lists of the Time Select, and keeps typing', async () => {
@@ -546,6 +554,14 @@ describe('a time range', () => {
     unmountTimeRange(empty.link);
     await after();
     expect(empty.onValueChange.mock.lastCall![0].value).toEqual(value);
+
+    // The `null` of an unfinished first value, written back, does not empty the fields.
+    const partial = open({ value: { start: '08:00', end: null } });
+    partial.set({ onValueChange: ({ value }) => partial.set({ value }) });
+    await partial.type(partial.end, '1700');
+    partial.form.reset();
+    await after();
+    expect(partial.values()).toEqual(['08:00', '']);
   });
 
   test('has the names, states and styles of a field, and leaves nothing behind', async () => {

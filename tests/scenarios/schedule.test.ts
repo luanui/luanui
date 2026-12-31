@@ -490,11 +490,26 @@ describe('periods', () => {
       'date',
     );
     expect(Date.parse(asked[0].start)).toBeLessThanOrEqual(Date.parse(today));
+    // On a phone another day of the week may be on screen, and Today comes back.
+    const column = () => screen.find('.lu-schedule__column[data-current]').ariaLabel;
+    const shown = column();
+    const turn = screen.find('.lu-schedule__forward');
+    const way = turn.getAttribute('aria-disabled') === 'true' ? '.lu-schedule__back' : turn;
+    (typeof way === 'string' ? screen.find(way) : way).click();
+    expect(column()).not.toBe(shown);
+    screen.find('.lu-schedule__today').click();
+    expect(column()).toBe(shown);
     screen.set({ date: '2027-01-05' });
     screen.find('.lu-schedule__today').click();
     expect(asked).toHaveLength(3);
     screen.find('.lu-schedule__today').click();
     expect(asked).toHaveLength(3);
+    // In the day view, Today on today changes nothing.
+    screen.set({ view: 'day' });
+    screen.set({ date: today });
+    const periods = asked.length;
+    screen.find('.lu-schedule__today').click();
+    expect(asked).toHaveLength(periods);
     // In Brazil the clock of 4 November 2018 started at one in the morning.
     screen.set({ view: 'day', date: '2018-11-04', displayZone: 'America/Sao_Paulo' });
     expect(asked.at(-1)!.start).toBe('2018-11-04T03:00:00Z');
@@ -820,6 +835,15 @@ describe('whose appointment it is, in a week', () => {
       });
       const time = screen.box('Maria').querySelector('.lu-schedule__time')!;
       expect(time.getClientRects()).toHaveLength(1);
+    }
+  });
+
+  test('is never cut in half under a long title on a short wide card', () => {
+    const screen = open({ appointments: [] }, 500);
+    for (let words = 1; words <= 30; words++) {
+      const title = 'exam '.repeat(words).trim();
+      screen.set({ appointments: [appointment('a', '09:00', '09:15', { title })] });
+      expect([words, seen(screen, 'a', 'time')]).not.toEqual([words, 'cut']);
     }
   });
 
@@ -1586,6 +1610,25 @@ describe('what must not go wrong', () => {
       start: '2027-11-07T06:30:00Z',
       resource: 'bruno',
     });
+  });
+
+  test('a move being saved is not added to what load answers for another dependsOn', async () => {
+    let list = [maria()];
+    let accept!: (value: boolean) => void;
+    const screen = day({
+      appointments: undefined,
+      load: () => list,
+      beforeMove: () => new Promise<boolean>((resolve) => (accept = resolve)),
+    });
+    screen.handle('Maria').click();
+    screen.slot(600, 1).click();
+    // Such as another unit chosen in a list of the application.
+    list = [];
+    screen.set({ dependsOn: 'other' });
+    expect(screen.all('.lu-schedule__appointment')).toHaveLength(0);
+    accept(true);
+    await settle();
+    expect(screen.all('.lu-schedule__appointment')).toHaveLength(0);
   });
 
   test('an answer asked before a move was accepted does not undo it', async () => {

@@ -29,8 +29,9 @@ import {
   showReason,
   stopFollowing,
   takeChange,
+  keepSelection,
 } from '../core/field';
-import { parseFormat, regionalFormat } from '../core/format';
+import { parseFormat, regionalFormat, yearLimits } from '../core/format';
 import { detachAddons, detachPicker, formatDate, syncAddons, syncPicker } from '../core/picker';
 import {
   deliverSide,
@@ -87,8 +88,6 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     sent: '',
     focused: false,
     link: {} as Link,
-    startLink: {} as Link,
-    endLink: {} as Link,
     // What is on screen, kept here because React effects may hold an older state.
     screen: {
       start: '',
@@ -207,9 +206,24 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       const own = applyRules(date, state.config).reason;
       return own || (from && date >= from ? judgeRange(from, date, state.config) : null);
     },
-    pickerState(draft: string, text: string, range: RangeChoosing | null): PickerState {
+    pickerState(
+      draft: string,
+      text: string,
+      range: RangeChoosing | null,
+      atEnd: boolean,
+    ): PickerState {
       const limits = state.config;
       const zone = limits.zone;
+      const fields = state.hasTime
+        ? parseDateTimeFormat(limits.format, limits.resolveYear)
+        : parseFormat(limits.format, limits.resolveYear);
+      const span = yearLimits(
+        fields,
+        (value) =>
+          state.hasTime ? checkWall(value, limits) : state.refusal(value, range?.from() || ''),
+        state.hasTime ? dayOfLimit(props.min, zone) : props.min,
+        state.hasTime ? dayOfLimit(props.max, zone) : props.max,
+      );
       return {
         value: draft,
         filled: !!text,
@@ -217,17 +231,12 @@ export default function DateRangeInput(props: DateRangeInputProps) {
         locale: props.locale,
         disabled: state.isDisabled,
         readOnly: state.isReadOnly,
-        min: state.hasTime ? dayOfLimit(props.min, zone) : props.min,
-        max: state.hasTime ? dayOfLimit(props.max, zone) : props.max,
+        ...span,
         time: state.hasTime
-          ? timePicking(
-              zone,
-              limits.step || 0,
-              parseDateTimeFormat(limits.format, limits.resolveYear),
+          ? timePicking(zone, limits.step || 0, fields, () =>
+              atEnd ? state.screen.endValue : state.screen.startValue,
             )
           : undefined,
-        check: (value: string) =>
-          state.hasTime ? checkWall(value, limits) : state.refusal(value, range?.from() || ''),
         range: range || undefined,
         onOpen: () => {
           if (props.onOpen) props.onOpen();
@@ -256,7 +265,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
         props.picker,
         startBox,
         startField,
-        state.pickerState(startDraft, start, startRange),
+        state.pickerState(startDraft, start, startRange, false),
       );
       // An empty end opens on the month of the start.
       syncPicker(
@@ -264,21 +273,21 @@ export default function DateRangeInput(props: DateRangeInputProps) {
         props.picker,
         endBox,
         endField,
-        state.pickerState(endRange ? endDraft || startDraft : endDraft, end, endRange),
+        state.pickerState(endRange ? endDraft || startDraft : endDraft, end, endRange, true),
       );
       syncAddons(
         state.startAddons,
         props.addons,
         startBox,
         startField,
-        state.pickerState(startDraft, start, null),
+        state.pickerState(startDraft, start, null, false),
       );
       syncAddons(
         state.endAddons,
         props.addons,
         endBox,
         endField,
-        state.pickerState(endDraft, end, null),
+        state.pickerState(endDraft, end, null, true),
       );
     },
     /** Each field carries its own problem, and the end the one of the period. */
@@ -374,29 +383,42 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       const input = event.target as HTMLInputElement;
       const which = state.sideOf(input);
       const limits = state.config;
-      // Both dates, chosen in the picker.
-      const both = !state.hasTime && /^(\d{4}-\d\d-\d\d)\/(\d{4}-\d\d-\d\d)$/.exec(input.value);
-      if (both) {
-        const dates = parseFormat(limits.format, limits.resolveYear);
-        const start = isoDate(both[1], dates)!;
-        const end = isoDate(both[2], dates)!;
-        input.value = which === 'start' ? start : end;
-        state.take(start, end, start, end);
-        state.handleCommit();
-        state.refreshPickers();
-        return;
-      }
-      const previous = which === 'start' ? state.screen.start : state.screen.end;
       const fields = state.hasTime
         ? parseDateTimeFormat(limits.format, limits.resolveYear)
         : parseFormat(limits.format, limits.resolveYear);
       const whole = state.hasTime ? wholeDateTime(limits.zone) : isoDate;
+      // Both sides at once: a period chosen or pasted as `start/end`, or `start|end` from a form reset.
+      const both =
+        /^([^|]*)\|([^|]*)$/.exec(input.value) ||
+        (!state.hasTime && /^(\d{4}-\d\d-\d\d)\/(\d{4}-\d\d-\d\d)$/.exec(input.value));
+      if (both) {
+        const start = whole(both[1], fields) || '';
+        const end = whole(both[2], fields) || '';
+        const changed = start !== state.screen.start || end !== state.screen.end;
+        // A side that stays as it was is not written again by the framework.
+        startField.value = start === state.screen.start ? state.startShown : start;
+        endField.value = end === state.screen.end ? state.endShown : end;
+        // With time, a reset gives moments, which are read as they are.
+        if (changed) {
+          state.take(
+            start,
+            end,
+            (state.hasTime && both[1]) || start,
+            (state.hasTime && both[2]) || end,
+          );
+        }
+        if (isFinished(event, input)) state.handleCommit();
+        state.refreshPickers();
+        return;
+      }
+      const previous = which === 'start' ? state.screen.start : state.screen.end;
       const caret = input.selectionStart || 0;
       // A moment with its offset is read as it is, before it is written as a reading of the clock.
       const offset = state.hasTime && /(Z|[+-]\d\d:?\d\d)\s*$/.test(input.value) ? input.value : '';
       const edit = editText(previous, input.value, caret, fields, erasesForward(event), whole);
       const changed = edit.text !== previous;
-      input.value = edit.text;
+      const shown = which === 'start' ? state.startShown : state.endShown;
+      input.value = changed ? edit.text : shown;
       input.setSelectionRange(edit.caret, edit.caret);
       if (!changed) return;
       const other = which === 'start' ? state.screen.end : state.screen.start;
@@ -410,8 +432,11 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       const which = state.sideOf(event.target as HTMLElement);
       // The typing format is back before the user can change anything.
       if (!state.focused) {
-        (event.target as HTMLInputElement).value =
-          which === 'start' ? state.screen.start : state.screen.end;
+        const target = event.target as HTMLInputElement;
+        keepSelection(
+          target,
+          () => (target.value = which === 'start' ? state.screen.start : state.screen.end),
+        );
       }
       state.focused = true;
       if (focusMoved(state.link, true) && props.onFocus) props.onFocus(browserEvent(event));
@@ -441,8 +466,8 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     } catch {
       // Already reported when the value was received.
     }
-    followReset(state.startLink, startField, initial[0] === '?' ? '' : initial[0]);
-    followReset(state.endLink, endField, initial[1] === '?' ? '' : initial[1]);
+    // Both at once, or the application would be told of a period made of an old side and a new one.
+    followReset(state.link, startField, initial[0] === '?' ? '|' : initial.join('|'));
     state.showProblems(state.reason, state.side);
     applyStyle(container, props.rootStyle);
     applyStyle(startField, props.fieldStyle);
@@ -460,8 +485,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     detachAddons(state.endAddons);
     detachPicker(state.startPicker);
     detachPicker(state.endPicker);
-    stopFollowing(state.startLink);
-    stopFollowing(state.endLink);
+    stopFollowing(state.link);
   });
 
   onUpdate(() => {
@@ -477,39 +501,33 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     const isNew = incoming !== state.received && incoming !== state.known;
     const current = isNew ? incoming : state.known;
     state.received = incoming;
-    if (isNew || current !== '|') {
-      const [first, last] = current.split('|');
-      if (first === '?') {
-        state.judge(judgeSide('', state.config), judgeSide('', state.config), '', '');
-        state.reason = 'unreadable';
-        state.known = current;
-        state.showProblems('unreadable', '');
-      } else {
-        state.judge(
-          judgeSide(first || '', state.config),
-          judgeSide(last || '', state.config),
-          writeSide(first || '', state.config),
-          writeSide(last || '', state.config),
-        );
-        // A value of the application that a rule refuses is still the value on screen.
-        state.known = current;
-      }
-    } else if (state.screen.start || state.screen.end) {
-      // What the user wrote may be judged differently by new rules.
-      const start = state.screen.start;
-      const end = state.screen.end;
+    const [first, last] = current.split('|');
+    // What the value says is written again. Without one, what the person wrote is judged again.
+    const held = isNew || current !== '|';
+    if (first === '?') {
+      state.judge(judgeSide('', state.config), judgeSide('', state.config), '', '');
+      state.reason = 'unreadable';
+      state.known = current;
+      state.showProblems('unreadable', '');
+    } else if (held || state.screen.start || state.screen.end) {
+      const start = held ? writeSide(first || '', state.config) : state.screen.start;
+      const end = held ? writeSide(last || '', state.config) : state.screen.end;
       const before = state.reason;
       const change = state.judge(
-        state.sideNow(start, state.screen.startValue),
-        state.sideNow(end, state.screen.endValue),
+        held ? judgeSide(first || '', state.config) : state.sideNow(start, state.screen.startValue),
+        held ? judgeSide(last || '', state.config) : state.sideNow(end, state.screen.endValue),
         start,
         end,
       );
-      if ((change.reason || '') !== before) {
+      // A new rule may say something else of what the person chose, which the application is told.
+      if (!isNew && (state.sent || !held) && (change.reason || '') !== before) {
         noteChange(state.link, change);
         state.sent = valueKey(change.value);
         if (props.onValueChange) props.onValueChange(change);
         state.handleCommit();
+      } else if (held) {
+        // A value of the application that a rule refuses is still the value on screen.
+        state.known = current;
       }
     } else {
       state.known = current;
@@ -536,6 +554,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     props.maxDays,
     props.allowUnavailable,
     props.unavailableWeekdays,
+    props.isUnavailable,
     props.endMoment,
     props.messages,
   ]);

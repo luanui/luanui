@@ -51,7 +51,7 @@ function sortRows(rows: TableRow[], sort: TableSort, locale?: string): TableRow[
   const collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' });
   const direction = sort.direction === 'desc' ? -1 : 1;
   const isNumber = (value: unknown) =>
-    typeof value === 'number' || typeof value === 'boolean' || value instanceof Date;
+    ['number', 'bigint', 'boolean'].includes(typeof value) || value instanceof Date;
   // What is not a number or a date would leave the others out of order.
   const none = (value: unknown) => (isNumber(value) ? Number.isNaN(Number(value)) : !asText(value));
   return [...rows].sort((one, other) => {
@@ -59,7 +59,10 @@ function sortRows(rows: TableRow[], sort: TableSort, locale?: string): TableRow[
     const b = valueOf(other, sort.key);
     if (none(a) || none(b)) return Number(none(a)) - Number(none(b));
     const numbers = isNumber(a) && isNumber(b);
-    return direction * (numbers ? Number(a) - Number(b) : collator.compare(String(a), String(b)));
+    // Compared, not subtracted: a BigInt may not fit in a number.
+    const step = () =>
+      Number((a as number) > (b as number)) - Number((a as number) < (b as number));
+    return direction * (numbers ? step() : collator.compare(String(a), String(b)));
   });
 }
 
@@ -88,7 +91,8 @@ export function createDataTable(container: HTMLElement) {
   const twins = new Set<RowKey>();
   let searched: TableRow[] | undefined;
   let searchedBy: string | undefined;
-  // A list of the application, and the same in the order of the screen.
+  // A list of the application, what it held, and the same in the order of the screen.
+  let source: TableRow[] | undefined;
   let list: TableRow[] = [];
   let ordered: TableRow[] = [];
   let order = '';
@@ -247,8 +251,15 @@ export function createDataTable(container: HTMLElement) {
     }
     const rows = config.rows || [];
     const by = JSON.stringify([sort, config.locale]);
-    if (by !== order || rows.length !== list.length || rows.some((row, at) => row !== list[at])) {
+    // Another list may hold records that were changed in place, and the same one other records.
+    if (
+      by !== order ||
+      config.rows !== source ||
+      rows.length !== list.length ||
+      rows.some((row, at) => row !== list[at])
+    ) {
       order = by;
+      source = config.rows;
       list = rows.slice();
       ordered = sort ? sortRows(list, sort, config.locale) : list;
     }
@@ -444,7 +455,8 @@ export function createDataTable(container: HTMLElement) {
       // Kept, to give the records of the marks of the application.
       if (selected) marked.set(unique!, row);
       if (made.box) {
-        made.box.checked = selected;
+        // Also the default, which is what a reset of a form around the table goes back to.
+        made.box.checked = made.box.defaultChecked = selected;
         made.box.disabled = !made.known;
       }
       made.node.toggleAttribute('data-selected', selected && !!made.box);
@@ -553,7 +565,8 @@ export function createDataTable(container: HTMLElement) {
           .map((value) => element('option', { value }, number.format(value))),
       );
     }
-    sizes.value = String(size);
+    for (const option of sizes.options)
+      option.defaultSelected = option.selected = option.value === String(size);
     return words;
   }
 
@@ -604,7 +617,7 @@ export function createDataTable(container: HTMLElement) {
       const keys = shown.map(idOf).filter((key): key is RowKey => key !== undefined);
       const count = keys.filter((key) => marked.has(key)).length;
       all.disabled = !keys.length;
-      all.checked = !!count && count === keys.length;
+      all.checked = all.defaultChecked = !!count && count === keys.length;
       all.indeterminate = !!count && count < keys.length;
     }
     drawNote(state, text);
@@ -672,7 +685,19 @@ export function createDataTable(container: HTMLElement) {
     if (inside.some((node) => node.matches?.(`${CONTROLS}, .lu-data-table__select`))) return;
     // Text of the row that was just selected, such as to copy it.
     const picked = getSelection()!;
-    if (!picked.isCollapsed && row.contains(picked.anchorNode)) return;
+    // In a shadow root the selection only shows what is in it when told which roots those are.
+    const shadowRoots: ShadowRoot[] = [];
+    for (let at = container.getRootNode(); at instanceof ShadowRoot; at = at.host.getRootNode())
+      shadowRoots.push(at);
+    if (shadowRoots.length) {
+      // Where the browser lacks this call, or has another form of it, the click activates.
+      try {
+        const [range] = picked.getComposedRanges({ shadowRoots });
+        if (range?.collapsed === false && row.contains(range.startContainer)) return;
+      } catch {
+        // What is selected cannot be told.
+      }
+    } else if (!picked.isCollapsed && row.contains(picked.anchorNode)) return;
     activate(shown[at]);
   });
   body.addEventListener('focusin', (event) => {

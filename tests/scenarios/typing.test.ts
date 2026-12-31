@@ -123,12 +123,18 @@ inReact('typing', (open) => {
     await screen.press('{ArrowUp}');
     expect(screen.field.value).toBe('16/06/30');
     await screen.press('{Alt>}{ArrowDown}{/Alt}');
-    const year = document.querySelector<HTMLSelectElement>('.lu-calendar__year')!;
-    year.value = '1929';
-    year.dispatchEvent(new Event('change'));
-    document.querySelector<HTMLElement>('[data-date="1929-06-14"]')!.click();
+    // The calendar offers only the years that two digits can hold.
+    const years = [...document.querySelector<HTMLSelectElement>('.lu-calendar__year')!.options];
+    expect([years[0].value, years.at(-1)!.value]).toEqual(['1930', '2029']);
+    document.querySelector<HTMLDialogElement>('dialog')!.close();
     await screen.settle();
+    screen.select(0, 8);
+    await screen.paste('1929-06-14');
     expect(screen.last()).toMatchObject({ value: null, reason: 'incomplete' });
+    await screen.set({ value: '2029-12-31', min: '2000-01-01', max: '2040-01-01' });
+    await screen.press('{Alt>}{ArrowDown}{/Alt}{ArrowRight}');
+    const next = document.querySelector('[data-date="2030-01-01"]')!;
+    expect(next.getAttribute('aria-disabled')).toBe('true');
   });
 
   test('two-digit years follow the rule of the application', async () => {

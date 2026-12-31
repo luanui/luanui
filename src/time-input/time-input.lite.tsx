@@ -17,6 +17,7 @@ import {
   showReason,
   stopFollowing,
   takeChange,
+  keepSelection,
 } from '../core/field';
 import { detachAddons, formatDate, syncAddons } from '../core/picker';
 import { isRuleReason } from '../core/reading';
@@ -139,8 +140,10 @@ export default function TimeInput(props: TimeInputProps) {
       syncAddons(state.addonsLink, props.addons, container, field, situation);
     },
     /** Reads what the user has written and tells the application. */
-    take(input: HTMLInputElement, written: string) {
-      const reading = readTime(written, parseTimeFormat(state.pattern), state.rules);
+    /** `kept` is the initial value given back by a reset, with seconds the field may not show. */
+    take(input: HTMLInputElement, written: string, kept: string) {
+      const format = kept ? 'HH:mm:ss' : state.pattern;
+      const reading = readTime(kept || written, parseTimeFormat(format), state.rules);
       let problem = reading.reason;
       let output: unknown = null;
       try {
@@ -172,11 +175,13 @@ export default function TimeInput(props: TimeInputProps) {
       const { data, inputType } = browserEvent(event) as InputEvent;
       const pasted = data?.length !== 1 && inputType?.[0] !== 'd';
       const edit = editText(state.text, input.value, caret, fields, forward, wholeTime, pasted);
-      const changed = edit.text !== state.text;
-      input.value = edit.text;
+      const { reset } = browserEvent(event) as Event & { reset?: boolean };
+      const kept = reset ? input.value : '';
+      const changed = reset ? !!kept && kept !== state.known : edit.text !== state.text;
+      input.value = changed ? edit.text : state.shown;
       input.setSelectionRange(edit.caret, edit.caret);
       if (changed) {
-        state.take(input, edit.text);
+        state.take(input, edit.text, kept);
         if (isFinished(event, input)) state.handleCommit();
         // Not every target tells the extras about what was typed.
         state.refreshExtras();
@@ -184,7 +189,10 @@ export default function TimeInput(props: TimeInputProps) {
     },
     handleFocus(event: FocusEvent) {
       // The typing format is back before the user can change anything.
-      if (!state.focused) (event.target as HTMLInputElement).value = state.text;
+      if (!state.focused) {
+        const target = event.target as HTMLInputElement;
+        keepSelection(target, () => (target.value = state.text));
+      }
       state.focused = true;
       if (focusMoved(state.link, true) && props.onFocus) props.onFocus(browserEvent(event));
     },
@@ -273,7 +281,7 @@ export default function TimeInput(props: TimeInputProps) {
       // What the user wrote was refused by a rule, which may have changed.
       const reading = readTime(state.text, fields, state.rules);
       if (reading.reason !== state.reason) {
-        state.take(field, state.text);
+        state.take(field, state.text, '');
         state.handleCommit();
       }
     }

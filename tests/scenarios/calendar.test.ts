@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import type { Picker, PickerParts, PickerState } from '../../src/core/picker';
-import { byDevice, calendar, wheels } from '../../src/pickers/index';
+import { byDevice, calendar, dayShortcuts, wheels } from '../../src/pickers/index';
 import { inReact, type Screen } from './run';
 
 const find = <Type extends HTMLElement>(screen: Screen, selector: string) =>
@@ -75,6 +75,48 @@ inReact('calendar', (start) => {
     await screen.settle();
     expect(dialogOf(screen).open).toBe(false);
     expect(screen.changes).toEqual([]);
+  });
+
+  test('a render of the application keeps the focus in the open calendar', async () => {
+    const screen = await start({ ...options, picker: calendar() });
+    await open(screen);
+    find(screen, '.lu-calendar__month').focus();
+    // What `picker={calendar()}` does on each render of the application.
+    await screen.set({ picker: calendar() });
+    expect(document.activeElement).toBe(find(screen, '.lu-calendar__month'));
+  });
+
+  test('choosing the date just typed finishes the change', async () => {
+    const onChange = vi.fn();
+    const screen = await start({ picker: calendar(), onChange });
+    await screen.press('24122026');
+    await keys(screen, '{Alt>}{ArrowDown}{/Alt}');
+    await keys(screen, '{Enter}');
+    expect(dialogOf(screen).open).toBe(false);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  test('names the shortcuts to one day and to days before', async () => {
+    const screen = await start({ picker: calendar({ renderFooter: dayShortcuts([-7, 1]) }) });
+    await open(screen);
+    const texts = [...dialogOf(screen).querySelectorAll('.lu-calendar__shortcut')];
+    expect(texts.map((item) => item.textContent)).toEqual(['-7 days', '+1 day']);
+  });
+
+  test('a click outside does not reopen a picker inside a label', async () => {
+    for (const picker of [calendar({ typing: false }), wheels({ typing: false })]) {
+      const screen = await start({ ...options, picker });
+      const label = document.createElement('label');
+      screen.form.append(label);
+      // The element of the application, which React must go on finding its own nodes in.
+      label.append(screen.root.parentElement!);
+      await open(screen);
+      dialogOf(screen).click();
+      await screen.settle();
+      expect(dialogOf(screen).open).toBe(false);
+      screen.remove();
+      document.body.innerHTML = '';
+    }
   });
 
   test('month and year can be chosen directly', async () => {

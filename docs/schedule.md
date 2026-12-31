@@ -292,7 +292,7 @@ accepted, `onMove` is told.
 
 The new place is kept until the application gives something else for that appointment, so update `appointments` with what
 was saved. With `load`, save in `beforeMove` and change `dependsOn` to load again: an answer asked for before the move
-was accepted does not undo it.
+was accepted does not undo it. A move still waiting is not added to what `load` answers for another `dependsOn`, such as for another unit.
 
 ## Templates
 

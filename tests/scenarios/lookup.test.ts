@@ -1,8 +1,9 @@
-import axe from 'axe-core';
+﻿import axe from 'axe-core';
 import { describe, expect, test, vi } from 'vitest';
 import { clearButton, partStyles } from '../../src/addons/index';
 import type { SearchQuery } from '../../src/core/lookup';
 import { cities, inSource, settle, wait, type Person, type Screen } from './chooser-run';
+import { userEvent } from 'vitest/browser';
 
 const panel = (screen: Screen) => screen.find<HTMLDialogElement>('.lu-lookup__panel');
 const search = (screen: Screen) => screen.find<HTMLInputElement>('.lu-lookup__search');
@@ -253,7 +254,10 @@ inSource('lookup as a select', 'Lookup', (open) => {
     await screen.click(screen.field);
     await screen.press('santos');
     expect(screen.all('[data-create]')).toHaveLength(0);
-    await screen.press('{Backspace>6/}Olinda');
+    // Nor with a space around it.
+    await screen.press('{Backspace>6/} santos ');
+    expect(screen.all('[data-create]')).toHaveLength(0);
+    await screen.press('{Backspace>8/}Olinda ');
     expect(screen.options()).toEqual(['Add “Olinda”']);
     expect(status(screen)).toBe('No results for “Olinda”.');
     await screen.press('{ArrowDown}{Enter}');
@@ -740,6 +744,14 @@ inSource('lookup in a server', 'Lookup', (open) => {
     expect(screen.sent()).toEqual(['1']);
   });
 
+  test('keeps the chosen record when a search alone cannot check it again', async () => {
+    const screen = await open({ search: () => cities, dependsOn: 'SP' });
+    await screen.click(screen.field);
+    await screen.click(screen.all('[role="option"]')[1]);
+    await screen.set({ dependsOn: 'PE' });
+    expect(screen.field.value).toBe('Santos');
+  });
+
   test('reports a record that no longer applies, however it is told', async () => {
     // By options that arrive later, after the first choice of the parent.
     const later = await open({ options: cities, value: 1, dependsOn: undefined });
@@ -767,4 +779,22 @@ describe('lookup without a page', () => {
     unmountLookup(link);
     expect(link).toEqual({ controller: undefined });
   });
+});
+
+test('Web Component: keep-details and allow-create written as attributes are on', async () => {
+  await import('../../output/webcomponent/src/index');
+  document.body.innerHTML = '<lu-lookup keep-details allow-create></lu-lookup>';
+  const host = document.querySelector('lu-lookup') as HTMLElement & {
+    options: unknown;
+    value: unknown;
+  };
+  host.options = [{ id: 1, name: 'Ana', details: '01/02/1980' }];
+  host.value = 1;
+  await settle();
+  expect(host.querySelector('.lu-lookup__details')?.textContent).toBe('01/02/1980');
+  await userEvent.click(host.querySelector('input')!);
+  await userEvent.keyboard('Bia');
+  await settle();
+  expect(host.querySelector('[data-create]')).not.toBeNull();
+  document.body.innerHTML = '';
 });

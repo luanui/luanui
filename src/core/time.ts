@@ -1,9 +1,11 @@
 // What the pickers and extras need for a date with a time. Only the Date Time Input imports this file,
 // so the Date Input does not carry it.
 import { isCalendarDate, pad, parseDate } from './calendar-date';
+import { partsOf, writeMomentText } from './date-time';
 import { type Field, splitText } from './format';
 import { languageOf } from './language';
 import type { Choice, TimePicking, WheelColumn } from './picker';
+import { momentsOf } from './zone';
 
 const builtIn = {
   en: { time: 'Time', hour: 'Hour', minute: 'Minute', half: 'AM or PM', confirm: 'Confirm' },
@@ -58,7 +60,13 @@ function move(wall: string, kind: string, amount: number, step: number): string 
   return date.toISOString().slice(0, 19);
 }
 
-export function timePicking(zone: string, step: number, fields: Field[]): TimePicking {
+/** `shown` gives the moment on screen, as ISO text. */
+export function timePicking(
+  zone: string,
+  step: number,
+  fields: Field[],
+  shown?: () => string | undefined,
+): TimePicking {
   const twelve = fields.some((field) => field.kind === 'h');
   const interval = step || 1;
   // The minutes that some hour allows: with a step of 45, also 15 and 30.
@@ -159,7 +167,21 @@ export function timePicking(zone: string, step: number, fields: Field[]): TimePi
         end += parts[at].length + field.after.length;
         return caret < end;
       });
-      return move(value, fields[index < 0 ? fields.length - 1 : index].kind, amount, interval);
+      const { kind } = fields[index < 0 ? fields.length - 1 : index];
+      const momentsAt = (wall: string) => momentsOf(partsOf(wall), zone);
+      let next = move(value, kind, amount, interval);
+      // A time that the clock skips is passed over. A date that lands on one takes the hour after.
+      const date = 'dMya'.includes(kind);
+      while (!momentsAt(next).length) {
+        next = move(next, date ? 'H' : kind, date ? 1 : amount, interval);
+      }
+      // In an hour that the clock shows twice, the arrows stay in the one on screen.
+      const now = momentsAt(value);
+      const at = now.indexOf(Date.parse(shown?.() || ''));
+      const moments = momentsAt(next);
+      return now[1] !== undefined && moments[1] !== undefined && at >= 0
+        ? writeMomentText(moments[at], zone)
+        : next;
     },
   };
 }

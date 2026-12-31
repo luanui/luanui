@@ -446,6 +446,83 @@ inReact(
       expect(values(screen)).toEqual(['10/01/2026', '20/01/2026']);
     });
 
+    test('tells the application when a rule that changes refuses the period', async () => {
+      const screen = await open();
+      await type(screen, 0, '01012026');
+      await type(screen, 1, '31012026');
+      await screen.set({ maxDays: 7 });
+      expect(last(screen)).toMatchObject({ value: null, reason: 'too-long' });
+      await screen.set({ maxDays: undefined });
+      expect(last(screen)?.reason).toBeNull();
+      await screen.set({ isUnavailable: (date: string) => date === '2026-01-15' });
+      expect(last(screen)).toMatchObject({ value: null, reason: 'unavailable' });
+    });
+
+    test('ends a period on the last day of all, delivered as moments', async () => {
+      const screen = await open({ outputFormat: timestamp, unavailableWeekdays: [0] });
+      await type(screen, 0, '31129999');
+      await type(screen, 1, '31129999');
+      expect(last(screen)?.reason).toBeNull();
+      const { start, end } = last(screen)!.value as { start: number; end: number };
+      expect(end - start).toBe(86_400_000);
+    });
+
+    test('a form reset gives both sides back at once', async () => {
+      const onChange = vi.fn();
+      const displayFormat = displayStyle('medium');
+      const screen = await open({ value: january, onChange, displayFormat, locale: 'en-US' });
+      const shown = ['Jan 10, 2026', 'Jan 20, 2026'];
+      screen.form.reset();
+      await screen.settle();
+      expect(values(screen)).toEqual(shown);
+      expect(screen.changes).toEqual([]);
+      await type(screen, 0, '01022026');
+      await type(screen, 1, '05022026');
+      (document.activeElement as HTMLElement).blur();
+      await screen.settle();
+      onChange.mockClear();
+      screen.form.reset();
+      await expect.poll(() => values(screen)).toEqual(shown);
+      const reported = onChange.mock.calls.map(([change]) => change.value);
+      expect(reported).toEqual([january]);
+    });
+
+    test('a form reset empties a period that started empty', async () => {
+      const screen = await open();
+      await type(screen, 0, '01012026');
+      screen.form.reset();
+      await screen.settle();
+      expect(values(screen)).toEqual(['', '']);
+      expect(last(screen)).toMatchObject({ value: null, reason: null });
+    });
+
+    test('a form reset gives back the moments of a period with time', async () => {
+      const value = { start: '2026-11-01T06:30:00Z', end: '2026-11-02T06:30:00Z' };
+      const screen = await open({
+        withTime: true,
+        format: 'dd/MM/yyyy HH:mm',
+        displayZone: 'America/New_York',
+        value,
+        addons: [arrowKeys()],
+      });
+      const arrow = async (which: 0 | 1) => {
+        fields(screen)[which].focus();
+        fields(screen)[which].setSelectionRange(15, 15);
+        await userEvent.keyboard('{ArrowUp}');
+        await screen.settle();
+      };
+      // The second 01:30 of that night, which the arrows stay in.
+      await arrow(0);
+      await arrow(1);
+      expect(last(screen)?.value).toEqual({
+        start: '2026-11-01T06:31:00Z',
+        end: '2026-11-02T06:31:00Z',
+      });
+      screen.form.reset();
+      await screen.settle();
+      expect(last(screen)?.value).toEqual(value);
+    });
+
     test('works without any listener', async () => {
       const screen = await open({ onValueChange: undefined, maxDays: 2 });
       await type(screen, 0, '01012026');

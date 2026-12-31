@@ -178,7 +178,7 @@ export function createPopup(host: PopupHost) {
 
   function ask(text: string): void {
     searched = [...(host.config().options || [])];
-    query.search(text, rules());
+    query.search(text.trim(), rules());
   }
 
   /** Whether the list of the application has other records now. */

@@ -436,6 +436,14 @@ inSource('replacing and looking', 'AttachmentInput', (open) => {
     api.calls[1].done('A');
     await screen.settle();
     expect(focused()).toBe('Remove: a');
+    // Removing with the keyboard is not leaving the component.
+    await choose(screen, file('b'));
+    api.calls[2].done('B');
+    await screen.settle();
+    await activate('Remove: b');
+    answer(true);
+    await screen.settle();
+    expect(focused()).toBe('Remove: a');
     expect(screen.events.onBlur).toHaveLength(0);
     await activate('Remove: a');
     const other = document.body.appendChild(document.createElement('input'));
@@ -636,6 +644,18 @@ inSource('sending files', 'AttachmentInput', (open) => {
     expect(onError).toHaveBeenCalled();
   });
 
+  test('draws the content again only when a new renderItem gives another', async () => {
+    const label = (prefix: string) => (item: Attachment) => prefix + item.name;
+    const screen = await open({ value: [{ id: 1, name: 'a' }], renderItem: label('Document: ') });
+    const content = () => screen.find('.lu-attachment-input__content');
+    const first = content();
+    await screen.set({ renderItem: label('Document: ') });
+    expect(content()).toBe(first);
+    // The same source, with another language inside.
+    await screen.set({ renderItem: label('Documento: ') });
+    expect(content().textContent).toBe('Documento: a');
+  });
+
   test('lets the whole list be replaced', async () => {
     const api = server();
     let view: AttachmentView | undefined;
@@ -696,6 +716,10 @@ inSource('photographs', 'AttachmentInput', (open) => {
     );
     await screen.settle();
     expect(names(screen)).toEqual(['x.png']);
+    await screen.set({ locale: 'pt-BR' });
+    expect(screen.find('.lu-attachment-input__existing').textContent).toBe(
+      'Escolha um arquivo ou solte aqui',
+    );
     await screen.set({ photo: undefined });
     expect(screen.field.hasAttribute('capture')).toBe(false);
     expect(screen.find('.lu-attachment-input__existing')).toBeNull();
@@ -792,7 +816,7 @@ inSource('photographs', 'AttachmentInput', (open) => {
     expect(screen.all('.lu-attachment-input__existing')).toHaveLength(1);
   });
 
-  test('keep a transparent GIF transparent', async () => {
+  test('keep a transparent GIF or AVIF transparent', async () => {
     // A 1x1 transparent GIF.
     const bytes = Uint8Array.from(
       atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'),
@@ -806,6 +830,16 @@ inSource('photographs', 'AttachmentInput', (open) => {
     const context = canvas.getContext('2d')!;
     context.drawImage(await createImageBitmap(prepared.file), 0, 0);
     expect(context.getImageData(0, 0, 1, 1).data[3]).toBe(0);
+    // No browser writes an AVIF, so the one decoded is a canvas, transparent and then opaque.
+    const decode = window.createImageBitmap.bind(window);
+    const drawn = document.createElement('canvas');
+    drawn.width = drawn.height = 2;
+    vi.spyOn(window, 'createImageBitmap').mockImplementation(() => decode(drawn));
+    const avif = file('logo.avif', 3, 'image/avif');
+    const type = async () => (await photo({ removeLocation: true }).prepare(avif)).file.type;
+    expect(await type()).toBe('image/png');
+    drawn.getContext('2d')!.fillRect(0, 0, 2, 2);
+    expect(await type()).toBe('image/jpeg');
   });
 
   test('leave alone what needs no change', async () => {

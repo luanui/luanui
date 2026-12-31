@@ -68,14 +68,14 @@ the Toaster of the page.
 
 | Import                                                        | Minified | Gzip   |
 | ------------------------------------------------------------- | -------- | ------ |
-| `@luanui/webcomponent`                                        | 234 kB   | 63 kB  |
-| `@luanui/webcomponent/masked-input`                           | 14 kB    | 6 kB   |
-| `@luanui/webcomponent/date-input`                             | 19 kB    | 6 kB   |
-| `@luanui/webcomponent/date-input` with `calendar`             | 27 kB    | 9 kB   |
+| `@luanui/webcomponent`                                        | 237 kB   | 65 kB  |
+| `@luanui/webcomponent/masked-input`                           | 15 kB    | 6 kB   |
+| `@luanui/webcomponent/date-input`                             | 19 kB    | 7 kB   |
+| `@luanui/webcomponent/date-input` with `calendar`             | 28 kB    | 10 kB   |
 | `@luanui/webcomponent/toaster` with `toast`                   | 9 kB     | 4 kB   |
 | `@luanui/webcomponent/lookup`                                 | 29 kB    | 10 kB  |
 | `@luanui/webcomponent/schedule`                               | 30 kB    | 11 kB  |
-| `calendar` from `@luanui/webcomponent/pickers`                | 8 kB     | 3 kB   |
+| `calendar` from `@luanui/webcomponent/pickers`                | 8 kB     | 4 kB   |
 | Everything of `@luanui/webcomponent/pickers`                  | 21 kB    | 8 kB   |
 | Everything of `@luanui/webcomponent/formats`                  | 11 kB    | 4 kB   |
 | `@luanui/webcomponent/sub-search`                             | 14 kB    | 6 kB   |

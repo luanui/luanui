@@ -399,7 +399,13 @@ describe('a signature input', () => {
     fieldset.append(screen.root);
     draw(screen, ...LINE);
     expect(screen.events.onValueChange).not.toHaveBeenCalled();
+    // Nor does it invite, or keep the page from scrolling under a finger.
+    const invitation = () => getComputedStyle(screen.canvas.parentElement!, '::after').content;
+    expect(invitation()).toBe('none');
+    expect(getComputedStyle(screen.canvas).touchAction).toBe('auto');
     fieldset.disabled = false;
+    expect(invitation()).toBe('"Sign here."');
+    expect(getComputedStyle(screen.canvas).touchAction).toBe('none');
     draw(screen, ...LINE);
     expect(screen.events.onValueChange).toHaveBeenCalledTimes(1);
   });

@@ -113,12 +113,13 @@ test('draws the tags and binds them', async () => {
 });
 
 test('draws the files and the messages', async () => {
+  const files = ref([{ id: 1, name: 'draft.pdf' }]);
   open(
     defineComponent({
       setup: () => () => [
         h(
           AttachmentInput,
-          { value: [{ id: 1, name: 'exam.pdf' }] },
+          { value: files.value },
           {
             item: ({ record, status }: { record: { name: string }; status: string }) =>
               h('em', `${record.name} ${status}`),
@@ -130,6 +131,9 @@ test('draws the files and the messages', async () => {
       ],
     }),
   );
+  await vi.waitFor(() => expect(all('.lu-attachment-input__item em')).toEqual(['draft.pdf ready']));
+  // The same saved file, changed by the application.
+  files.value = [{ id: 1, name: 'exam.pdf' }];
   await vi.waitFor(() => expect(all('.lu-attachment-input__item em')).toEqual(['exam.pdf ready']));
   const shown = toast({ text: 'Saved', duration: 0 });
   await vi.waitFor(() => expect(all('.lu-toaster__content em')).toEqual(['Saved']));

@@ -10,16 +10,20 @@ export interface Link {
   date?: string;
   /** Whether there is any text. The field itself may not show it yet. */
   filled?: boolean;
+  /** The exact moment on screen, which a reading of the clock shown twice does not tell. */
+  moment?: string;
   /** Whether the focus is somewhere in the component. */
   inside?: boolean;
 }
 
-export function noteShown(link: Link, date: string, text: string): void {
+export function noteShown(link: Link, date: string, text: string, moment?: string): void {
+  link.moment = moment;
   link.date = date;
   link.filled = !!text;
 }
 
 export const dateOf = (link: Link): string => link.date || '';
+export const momentOf = (link: Link): string | undefined => link.moment;
 export const isFilled = (link: Link): boolean => !!link.filled;
 
 export function noteChange(link: Link, change: unknown): void {
@@ -73,6 +77,26 @@ export function isFinished(event: Event, field: HTMLInputElement): boolean {
   return finished ?? (field.getRootNode() as Document).activeElement !== field;
 }
 
+/**
+ * Writes the text in another form, as when the focus arrives, keeping what is selected. Some
+ * browsers select or place the cursor before saying that the field has the focus.
+ */
+export function keepSelection(field: HTMLInputElement, write: () => void): void {
+  const { selectionStart, selectionEnd, value } = field;
+  write();
+  // A cursor at the end stays at the end. Only the focused field, which some browsers would focus.
+  if (
+    field.value !== value &&
+    selectionStart! < value.length &&
+    (field.getRootNode() as Document).activeElement === field
+  ) {
+    field.setSelectionRange(
+      selectionStart,
+      selectionEnd === value.length ? field.value.length : selectionEnd,
+    );
+  }
+}
+
 export function erasesForward(event: Event): boolean {
   return (browserEvent(event) as InputEvent).inputType === 'deleteContentForward';
 }
@@ -114,7 +138,8 @@ export function followReset(link: Link, field: HTMLInputElement, initial: string
     setTimeout(() => {
       if (event.defaultPrevented || !link.stop) return;
       field.value = initial;
-      field.dispatchEvent(new Event('input', { bubbles: true }));
+      // Marked, so that what the text does not show of the initial value can be kept.
+      field.dispatchEvent(Object.assign(new Event('input', { bubbles: true }), { reset: true }));
     });
   };
   const stop = hearReset(field, onReset);

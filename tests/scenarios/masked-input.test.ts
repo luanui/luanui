@@ -98,6 +98,22 @@ inSource('typing in a shape', 'MaskedInput', (open) => {
     await screen.press('1');
     expect(screen.field.value).toBe('529.982.247-25');
     expect(screen.events.onValueChange).toHaveLength(1);
+
+    // A number may start like the fixed digits, which are only left out when they are there.
+    const phone = '+55 (00) 00000-0000';
+    for (const [mask, pasted, shown] of [
+      [phone, '55999998888', '+55 (55) 99999-8888'],
+      [phone, '5511999998888', '+55 (11) 99999-8888'],
+      [phone, '+55 11 9999', '+55 (11) 9999'],
+      // Fixed digits after typed ones are still left out.
+      ['00-9-00', '12-9-3', '12-9-3'],
+    ]) {
+      await screen.set({ mask, value: null });
+      screen.select(0, screen.field.value.length);
+      await screen.paste(pasted);
+      expect(screen.field.value).toBe(shown);
+      await screen.set({ value: undefined });
+    }
   });
 
   test('changes between shapes, by length or by a rule', async () => {
@@ -255,6 +271,18 @@ inSource('typing in a shape', 'MaskedInput', (open) => {
     expect(screen.field.value).toBe('529.982.247-25');
     await screen.leave();
     expect(screen.field.value).toBe('***.982.247-**');
+    // The whole text stays selected when the focus arrives with Tab.
+    const before = document.body.insertBefore(document.createElement('input'), screen.form);
+    before.focus();
+    await userEvent.tab();
+    await settle();
+    expect([screen.field.selectionStart, screen.field.selectionEnd]).toEqual([0, 14]);
+    await screen.leave();
+    // And the cursor stays where a click puts it.
+    await userEvent.click(screen.field, { position: { x: 14, y: 10 } });
+    await settle();
+    expect(screen.field.selectionStart).toBeLessThan(6);
+    await screen.leave();
     await screen.set({
       displayFormat: () => {
         throw new Error('no');

@@ -1,7 +1,33 @@
 import { describe, expect, test } from 'vitest';
-import { parseFormat, regionalFormat, splitText, writeText } from '../../src/core/format';
+import {
+  parseFormat,
+  regionalFormat,
+  splitText,
+  writeText,
+  yearLimits,
+} from '../../src/core/format';
 
 const resolveYear = (twoDigits: number) => 2000 + twoDigits;
+
+test('a picker of a two-digit year offers only its hundred years', () => {
+  const check = () => null;
+  const four = yearLimits(parseFormat('dd/MM/yyyy'), check, '1800-01-01');
+  expect([four.min, four.max]).toEqual(['1800-01-01', undefined]);
+  const two = yearLimits(parseFormat('dd/MM/yy', resolveYear), check);
+  expect([two.min, two.max]).toEqual(['2000-01-01', '2099-12-31']);
+  expect(['1999-12-31', '2000-01-01T10:00:00', '2100-01-01'].map(two.check)).toEqual([
+    'before-min',
+    null,
+    'after-max',
+  ]);
+  const narrow = yearLimits(
+    parseFormat('dd/MM/yy', resolveYear),
+    check,
+    '2010-05-05',
+    '2020-01-01',
+  );
+  expect([narrow.min, narrow.max]).toEqual(['2010-05-05', '2020-01-01']);
+});
 
 describe('parseFormat', () => {
   test('reads the fields and the separators after them', () => {

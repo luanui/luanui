@@ -7,6 +7,8 @@ import {
   isFinished,
   isOn,
   type Link,
+  momentOf,
+  noteShown,
   showReason,
   stopFollowing,
 } from '../../src/core/field';
@@ -14,6 +16,12 @@ import {
 test('isOn accepts an option written without a value', () => {
   expect([true, '', 'true'].map(isOn)).toEqual([true, true, true]);
   expect([false, undefined, null].map(isOn)).toEqual([false, false, false]);
+});
+
+test('keeps the moment on screen', () => {
+  const link: Link = {};
+  noteShown(link, '2026-12-24T10:00:00', '24/12/2026 10:00', '2026-12-24T10:00:00.000Z');
+  expect(momentOf(link)).toBe('2026-12-24T10:00:00.000Z');
 });
 
 test('browserEvent takes the original event out of a wrapper', () => {

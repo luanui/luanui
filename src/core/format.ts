@@ -76,5 +76,33 @@ export const writable = (fields: Field[], year: number): Field[] =>
     field.century && field.century(year % 100) !== year ? { ...field, size: 0 } : field,
   );
 
+/**
+ * What a picker may offer. A year of two digits stands for one of a hundred years, and no other can
+ * be held by the field.
+ */
+export function yearLimits(
+  fields: Field[],
+  check: (value: string) => string | null,
+  min?: string,
+  max?: string,
+) {
+  const century = fields.find((field) => field.century)?.century;
+  if (century) {
+    const years = Array.from({ length: 100 }, (_, index) => century(index));
+    const first = `${Math.min(...years)}-01-01`;
+    const last = `${Math.max(...years)}-12-31`;
+    if (!(min! > first)) min = first;
+    if (!(max! < last)) max = last;
+  }
+  return {
+    min,
+    max,
+    check: (value: string) => {
+      const day = value.slice(0, 10);
+      return day < min! ? 'before-min' : day > max! ? 'after-max' : check(value);
+    },
+  };
+}
+
 export const writeText = (date: CalendarDate, fields: Field[]): string =>
   writeFields({ d: date.day, M: date.month, y: date.year }, fields);

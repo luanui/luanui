@@ -81,6 +81,16 @@ describe('the time of a picker', () => {
     expect(picking.move(value, text, caret, 1)).toBe(moved);
   });
 
+  test('passes over skipped times, and stays in the hour on screen of a repeated one', () => {
+    let shown = '2026-11-01T06:30:00Z';
+    const wall = timePicking('America/New_York', 0, day, () => shown);
+    expect(wall.move('2026-11-01T01:30:00', text, 15, 1)).toBe('2026-11-01T01:31:00-05:00');
+    shown = '2026-11-01T05:30:00Z';
+    expect(wall.move('2026-11-01T01:30:00', text, 15, 1)).toBe('2026-11-01T01:31:00-04:00');
+    expect(wall.move('2027-03-14T01:59:00', text, 15, 1)).toBe('2027-03-14T03:00:00');
+    expect(wall.move('2027-02-14T02:30:00', text, 3, 1)).toBe('2027-03-14T03:30:00');
+  });
+
   test('moves nothing before the date and the time', () => {
     expect(picking.move('', '', 0, 1)).toBe('');
     expect(picking.move('2026-01-31', '31/01/2026', 0, 1)).toBe('');

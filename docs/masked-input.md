@@ -195,6 +195,9 @@ in the [Date Input](date-input.md).
 
 - Typing and pasting skip what the shape does not take. Fixed characters are written by the component.
 - A key that the shape does not take changes nothing, not even a selected part.
+- A pasted or saved text that fits in the positions may be a number that starts like fixed digits before them: in
+  `+55 (00) 00000-0000`, `55999998888` is area code 55. They are read as fixed when the text has more characters than
+  the positions, or starts as the shape does, with `+55`.
 - Typing, pasting and erasing in the middle move what follows. When that would lose characters, as a digit of a plate
   moving to the place of a letter, nothing changes; after an erase of one character, the cursor still moves. To change a
   character there, select it and type one over it.

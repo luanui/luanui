@@ -70,7 +70,10 @@ export function dialog(
   field.addEventListener('keydown', onKey);
   box.addEventListener('click', (event) => {
     // A click on the dialog itself is a click outside its content.
-    if (event.target === box) close();
+    if (event.target !== box) return;
+    // Inside a `<label>`, the browser would repeat the click on the field, which may open it again.
+    event.preventDefault();
+    close();
   });
   box.addEventListener('close', () => {
     field.focus();

@@ -269,6 +269,45 @@ inReact(
       expect(screen.field.value).toBe('24/12/2026 14:30');
     });
 
+    test('arrows pass over an hour that the clock skips', async () => {
+      const screen = await open({
+        displayZone: 'America/New_York',
+        value: '2027-03-14T06:30:00Z',
+        addons: [arrowKeys()],
+      });
+      const up = async (at: number) => {
+        screen.select(at);
+        await userEvent.keyboard('{ArrowUp}');
+        await screen.settle();
+      };
+      await up(12);
+      expect(screen.field.value).toBe('14/03/2027 03:30');
+      // A day before, at a time that the next day does not have.
+      await screen.set({ value: '2027-03-13T07:30:00Z' });
+      await up(1);
+      expect(screen.field.value).toBe('14/03/2027 03:30');
+    });
+
+    test('a minute arrow stays in the hour on screen when it is shown twice', async () => {
+      for (const [value, next, repeatedTime] of [
+        ['2026-11-01T06:30:00Z', '2026-11-01T06:31:00Z', 'first'],
+        ['2026-11-01T05:30:00Z', '2026-11-01T05:31:00Z', 'second'],
+      ]) {
+        const screen = await open({
+          displayZone: 'America/New_York',
+          value,
+          repeatedTime,
+          addons: [arrowKeys()],
+        });
+        screen.select(15);
+        await userEvent.keyboard('{ArrowUp}');
+        await screen.settle();
+        expect((screen.last() as { value: string }).value).toBe(next);
+        screen.remove();
+        document.body.innerHTML = '';
+      }
+    });
+
     test('checks again a refused value when the limits change', async () => {
       const finished: unknown[] = [];
       const screen = await open({
@@ -295,6 +334,15 @@ inReact(
       await screen.settle();
     };
     const openPicker = (screen: Screen) => click(screen, '.lu-date-input__button');
+
+    test('the open calendar empties its time when the value is cleared', async () => {
+      const screen = await open({ value: stored, picker: calendar() });
+      await openPicker(screen);
+      await screen.set({ value: null });
+      expect(find<HTMLInputElement>(screen, '.lu-time__field').value).toBe('');
+      await click(screen, '[data-date="2026-12-10"]');
+      expect(screen.field.value).toBe('10/12/2026');
+    });
     const typeTime = async (screen: Screen, time: string) => {
       const input = find<HTMLInputElement>(screen, '.lu-time__field');
       input.value = time;

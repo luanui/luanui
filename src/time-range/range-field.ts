@@ -2,7 +2,7 @@
 import { formText } from '../core/codec';
 import { editText } from '../core/edit';
 import { createReport, createSync } from '../core/entry';
-import { erasesForward, hasLeft, hearReset, isFinished, isOn } from '../core/field';
+import { erasesForward, hasLeft, hearReset, isFinished, isOn, keepSelection } from '../core/field';
 import { messageFor } from '../core/messages';
 import {
   type AddonsLink,
@@ -415,7 +415,7 @@ export function createTimeRange(container: HTMLElement) {
       inside = true;
       // The typing format is back before anything can be changed. Nothing else is drawn: the
       // focus may be that of a dialog that is still opening.
-      sides.forEach(display);
+      sides.forEach((side) => keepSelection(side.field, () => display(side)));
       config.onFocus?.(event);
     },
     listening,
@@ -441,6 +441,8 @@ export function createTimeRange(container: HTMLElement) {
       write(sync.initial());
       // As in the Time Input, a reset that changes nothing tells nothing.
       if (content() === before) return;
+      // The `null` of an unfinished period, written back, is an echo that must not empty the fields.
+      own = true;
       report.change(change());
       report.commit();
     });

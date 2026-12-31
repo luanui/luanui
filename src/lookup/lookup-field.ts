@@ -1,4 +1,5 @@
 // The value of the Lookup: one record, chosen and never typed.
+import { isOn } from '../core/field';
 import { keyOf, type LookupRecord } from '../core/lookup';
 import { button, element } from '../pickers/dom';
 import { createChooser, normalize } from './common';
@@ -357,7 +358,12 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
       set(value);
     },
     update(next: LookupConfig): void {
-      config = normalize({ ...next, mode: next.mode || 'select' });
+      config = normalize({
+        ...next,
+        mode: next.mode || 'select',
+        keepDetails: isOn(next.keepDetails),
+        allowCreate: isOn(next.allowCreate),
+      });
       field.required = config.required!;
       const incoming = next.value === undefined ? undefined : keyFor(next.value);
       const dependency = JSON.stringify(next.dependsOn);
@@ -375,7 +381,8 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
         // The application giving back what it received changes nothing.
         if (incoming !== undefined && incoming !== keyOf(id)) set(next.value);
         else redraw();
-      } else if (renewed && keyOf(id)) {
+        // A search alone cannot check a record again, so the chosen one stays.
+      } else if (renewed && keyOf(id) && (config.find || config.options || !config.search)) {
         recheck = true;
         resolve();
       } else if (keyOf(id) && !record && !finding && canResolve(before)) resolve();

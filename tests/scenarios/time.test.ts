@@ -62,6 +62,20 @@ inReact(
       expect(screen.field.value).toBe('14:30:45');
     });
 
+    test('a form reset gives back the seconds that the field does not show', async () => {
+      const screen = await open({ value: '14:30:45', name: 'at' });
+      screen.form.reset();
+      await screen.settle();
+      expect(screen.changes).toEqual([]);
+      screen.select(3, 5);
+      await screen.press('00');
+      screen.select(3, 5);
+      await screen.press('30');
+      screen.form.reset();
+      await screen.settle();
+      expect(hidden(screen)).toBe('14:30:45');
+    });
+
     test('keeps what a rule refuses, and reads it again when the rule changes', async () => {
       const screen = await open({ step: 15 });
       await screen.press('1407');
@@ -186,9 +200,12 @@ inReact(
     test('shows another format outside the field', async () => {
       const screen = await open({ value: '14:30', displayFormat: displayPattern("HH'h'mm") });
       expect(screen.field.value).toBe('14h30');
-      screen.field.focus();
+      // The whole text stays selected when the focus arrives with Tab.
+      document.body.insertBefore(document.createElement('input'), screen.form).focus();
+      await userEvent.tab();
       await screen.settle();
       expect(screen.field.value).toBe('14:30');
+      expect([screen.field.selectionStart, screen.field.selectionEnd]).toEqual([0, 5]);
       await screen.leave();
       await screen.set({ displayFormat: displayStyle('short'), locale: 'en-US' });
       expect(screen.field.value).toBe('2:30 PM');

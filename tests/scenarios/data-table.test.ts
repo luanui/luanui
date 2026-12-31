@@ -315,6 +315,13 @@ describe('a list of the application', () => {
     expect(table.rows()[0]).toBe(first);
     table.set({ sort: { key: 'when', direction: 'asc' } });
     expect(table.column()).toEqual(['b9', 'b10', '<img src=x>', 'none']);
+    // A new list of records that were changed in place is sorted again.
+    rows[1].when = new Date(2023, 0);
+    table.set({ rows: [...rows] });
+    expect(table.column()).toEqual(['b10', 'b9', '<img src=x>', 'none']);
+    // Big integers by their value, also negative ones and beside numbers.
+    table.set({ rows: [-3n, -5n, -4, -3n].map((when, id) => ({ id, name: `${when}`, when })) });
+    expect(table.column()).toEqual(['-5', '-4', '-3', '-3']);
   });
 
   test('says nothing before there is something to show', () => {
@@ -575,6 +582,29 @@ describe('choosing records', () => {
     table.set({ selectable: false });
     expect(table.boxes()).toHaveLength(0);
     expect(table.selectAll()).toBeNull();
+  });
+
+  test('stays as shown after a reset of the form around it', () => {
+    const table = mount({
+      columns,
+      rows: patients,
+      selectable: true,
+      selected: patients.map((patient) => patient.id).slice(0, 2),
+      pageSizes: [2, 4],
+      pageSize: 4,
+    });
+    const form = document.body.appendChild(document.createElement('form'));
+    form.append(table.root);
+    const shown = () => [
+      table.boxes().map((box) => box.checked),
+      table.selectAll().checked,
+      table.find<HTMLSelectElement>('select').value,
+    ];
+    form.reset();
+    expect(shown()).toEqual([[true, true, false, false], false, '4']);
+    table.set({ selected: patients.map((patient) => patient.id) });
+    form.reset();
+    expect(shown()).toEqual([[true, true, true, true], true, '4']);
   });
 
   test('says which marks are not in the list, and clears them all', async () => {
@@ -883,6 +913,29 @@ describe('never another record, and nothing old as current', () => {
     getSelection()!.removeAllRanges();
     row.click();
     expect(onRowActivate).toHaveBeenCalledTimes(1);
+    // Also in a shadow root, which hides the selection, with the text dragged over by the mouse.
+    const shadow = document.body.appendChild(document.createElement('div'));
+    shadow.attachShadow({ mode: 'open' }).append(table.root);
+    const value = row.querySelector<HTMLElement>('.lu-data-table__value')!;
+    await userEvent.dragAndDrop(value, value, {
+      sourcePosition: { x: 1, y: 8 },
+      targetPosition: { x: 22, y: 8 },
+    });
+    expect(onRowActivate).toHaveBeenCalledTimes(1);
+    // Only a caret in the text, or nothing at all, is not a selection.
+    getSelection()!.collapse(value.firstChild!.firstChild, 1);
+    row.click();
+    getSelection()!.removeAllRanges();
+    row.click();
+    expect(onRowActivate).toHaveBeenCalledTimes(3);
+    // A browser without the call that reads it, or with another form of it, still activates.
+    const real = Selection.prototype.getComposedRanges;
+    for (const other of [undefined, (...roots: ShadowRoot[]) => roots[0].host]) {
+      Object.assign(Selection.prototype, { getComposedRanges: other });
+      row.click();
+    }
+    Object.assign(Selection.prototype, { getComposedRanges: real });
+    expect(onRowActivate).toHaveBeenCalledTimes(5);
   });
 
   test('keeps the focus in the table, and never on a control of another record', async () => {

@@ -53,7 +53,7 @@ On phones the search takes the whole screen. `fullScreen={false}` turns that off
 | Option | Default | Meaning |
 |--------|---------|---------|
 | `options` | None | A list you already have |
-| `search` | None | Receives `{ text, page, size, signal, filters, steps }` and returns the records, or `{ records, more }` |
+| `search` | None | Receives `{ text, page, size, signal, filters, steps }`, with no spaces around `text`, and returns the records, or `{ records, more }` |
 | `find` | None | Receives identifiers and returns their records |
 | `value` | None | The identifier or the record |
 | `fields` | `id`, `name`, `details`, `group`, `disabled` | Names of properties, or functions |
@@ -68,7 +68,7 @@ On phones the search takes the whole screen. `fullScreen={false}` turns that off
 | `renderList` | None | The whole list. Elements with `data-index` are the options |
 | `keepDetails` | `false` | Keeps the details under the field |
 | `allowCreate` | `false` | Offers to add what was not found |
-| `dependsOn` | None | When it changes, the chosen record is checked again |
+| `dependsOn` | None | When it changes, the chosen record is checked again, with `find` or `options` |
 | `subSearch` | None | See below |
 | `searchButton` | `true` | The magnifying glass of the sub-search |
 | `actions` | None | Buttons of your application |

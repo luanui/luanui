@@ -1,4 +1,4 @@
-import axe from 'axe-core';
+﻿import axe from 'axe-core';
 import { createApp, h, nextTick, reactive } from 'vue';
 import { expect, test, vi } from 'vitest';
 import { TagInput } from '../../output/vue/src/index';
@@ -159,6 +159,10 @@ inSource('tag input', 'TagInput', (open) => {
     await screen.press('{Control>}a{/Control}{Backspace}{ArrowDown}{Enter}');
     expect(screen.events.onRefuse).toHaveLength(2);
     expect(announced(screen)).toBe('Penicillin is already there.');
+    // A record is not added beside a word with its name.
+    await screen.set({ value: [{ new: 'latex' }] });
+    await screen.press('{Escape}lat{ArrowDown}{Enter}');
+    expect(tags(screen)).toEqual(['latex']);
   });
 
   test('stops at the maximum and says why', async () => {
@@ -206,6 +210,8 @@ inSource('tag input', 'TagInput', (open) => {
     expect(document.activeElement).toBe(screen.field);
     await screen.press('{Backspace}{Shift}');
     expect(screen.sent()).toEqual([]);
+    // Removing the focused tag is not leaving the component.
+    expect(screen.events.onBlur).toHaveLength(0);
   });
 
   test('removes with the pointer', async () => {
@@ -225,6 +231,10 @@ inSource('tag input', 'TagInput', (open) => {
     expect(screen.find('.lu-tags__more').textContent).toBe('+2 more');
     await screen.click('.lu-tags__more');
     expect(tags(screen)).toHaveLength(4);
+    // Nor are the hidden ones hidden again by a removal.
+    await screen.press('{ArrowLeft}{ArrowLeft}{Delete}');
+    expect(tags(screen)).toEqual(['Penicillin', 'Dipyrone', 'Iodine']);
+    await screen.set({ value: [1, 2, 3, 4] });
     await screen.leave();
     expect(tags(screen)).toHaveLength(2);
     await screen.focus();
@@ -273,6 +283,10 @@ inSource('tag input', 'TagInput', (open) => {
     await screen.click(screen.all('.lu-tag__remove')[4]);
     expect(screen.last()).toMatchObject({ reason: null });
     expect(screen.form.checkValidity()).toBe(true);
+    // A record given again with a new name shows it.
+    await screen.set({ value: [{ id: 50, name: 'Renamed' }] });
+    await screen.set({ value: [{ id: 50, name: 'Again' }] });
+    expect(tags(screen)).toEqual(['Again']);
     await screen.set({ value: null });
     expect(tags(screen)).toEqual([]);
   });
@@ -326,6 +340,18 @@ inSource('tag input', 'TagInput', (open) => {
     const screen = await open({ options: cities, value: [1, 3], dependsOn: 'a' });
     await screen.set({ options: cities.slice(2), dependsOn: 'b' });
     expect(screen.last()).toMatchObject({ reason: 'unavailable', value: [1, 3] });
+  });
+
+  test('keeps the chosen records when a search alone cannot check them again', async () => {
+    const renderTag = (record: Person) => record.name.toUpperCase();
+    const screen = await open({
+      search: () => cities,
+      renderTag,
+      dependsOn: 'a',
+      value: [cities[1]],
+    });
+    await screen.set({ dependsOn: 'b' });
+    expect(tags(screen)).toEqual(['SANTOS']);
   });
 
   test('reports records that no longer apply, however it is told', async () => {

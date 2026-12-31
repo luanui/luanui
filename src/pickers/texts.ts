@@ -24,6 +24,15 @@ export interface PickerTexts {
   weekdays?: string[];
 }
 
+/** Such as "+15 days" and "-1 day", in the words of the language. */
+const days = (language: Language) => (amount: number) =>
+  new Intl.NumberFormat(language, {
+    style: 'unit',
+    unit: 'day',
+    unitDisplay: 'long',
+    signDisplay: 'exceptZero',
+  }).format(amount);
+
 const builtIn: Record<Language, PickerTexts> = {
   en: {
     open: 'Choose a date',
@@ -36,7 +45,7 @@ const builtIn: Record<Language, PickerTexts> = {
     unavailable: 'Unavailable',
     cancel: 'Cancel',
     confirm: 'Confirm',
-    days: (amount) => `+${amount} days`,
+    days: days('en'),
   },
   pt: {
     open: 'Escolher data',
@@ -49,7 +58,7 @@ const builtIn: Record<Language, PickerTexts> = {
     unavailable: 'Indisponível',
     cancel: 'Cancelar',
     confirm: 'Confirmar',
-    days: (amount) => `+${amount} dias`,
+    days: days('pt'),
   },
   es: {
     open: 'Elegir fecha',
@@ -62,7 +71,7 @@ const builtIn: Record<Language, PickerTexts> = {
     unavailable: 'No disponible',
     cancel: 'Cancelar',
     confirm: 'Confirmar',
-    days: (amount) => `+${amount} días`,
+    days: days('es'),
   },
 };
 

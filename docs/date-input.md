@@ -131,8 +131,8 @@ Text options can be HTML attributes. Functions, lists and objects are set as pro
 | `fieldClass`, `fieldStyle` | None | Classes and styles of the field |
 | `addons` | None | Extras, such as `clearButton()`. Any other part is styled with [`partStyles()`](#one-input-part-by-part) |
 
-With `yy`, a date chosen in a picker, pasted or given back by a form reset may be of a century that `resolveYear`
-does not give for its two digits. Its year is then left out, and the date is `incomplete`: it never becomes another one.
+With `yy`, the pickers only offer the hundred years that `resolveYear` gives. A date pasted or given back by a form
+reset may be of another century than the one `resolveYear` gives for its two digits. Its year is then left out, and the date is `incomplete`: it never becomes another one.
 
 ## Events
 

@@ -283,13 +283,16 @@ export function calendar(options: CalendarOptions = {}): Picker {
           content.append(element('div', { class: 'lu-calendar__footer' }, goToday));
         }
         // Replacing the content must not take the focus away from a day.
-        const hadDay = !!box.querySelector('.lu-calendar__day:focus');
         // The row with the time stays, or typing in it would lose the focus.
         const previous = box.querySelector('.lu-picker__content');
+        const held = previous?.querySelector(':focus');
+        // What had the focus gives it to what is now in its place.
+        const at = held ? [...previous!.querySelectorAll('*')].indexOf(held) : -1;
         if (previous) previous.replaceWith(content);
         else box.prepend(content);
-        if (focusDay || hadDay)
+        if (focusDay || held?.matches('.lu-calendar__day'))
           box.querySelector<HTMLElement>('.lu-calendar__day[tabindex="0"]')!.focus();
+        else content.querySelectorAll<HTMLElement>('*')[at]?.focus();
         drawSlots();
       }
 
@@ -323,6 +326,7 @@ export function calendar(options: CalendarOptions = {}): Picker {
 
       return {
         update(next, nextConfig) {
+          const had = state?.value[10];
           state = next;
           config = nextConfig as CalendarOptions;
           popup.update(state, config);
@@ -330,7 +334,9 @@ export function calendar(options: CalendarOptions = {}): Picker {
             render(false);
             const input = row?.querySelector('input');
             const time = state.value.slice(11, 16);
-            if (input && time && input !== document.activeElement) input.value = time;
+            // A value that had a time and has none was cleared.
+            if (had && !time) pending = '';
+            if (input && (had || time) && input !== document.activeElement) input.value = time;
           }
         },
         destroy: popup.destroy,

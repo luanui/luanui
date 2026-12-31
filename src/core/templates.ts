@@ -141,8 +141,9 @@ export function createTemplates(changed: (drawn: Drawn[]) => void) {
         draw('tag', { record, isNew }),
       renderGroup: (name: string) => draw('group', { name }),
       renderEmpty: ({ text }: { text: string }) => draw('empty', { text }),
+      // A saved file is changed in place, so its description tells that the content is old.
       renderItem: (record: LookupRecord, { status }: { status: AttachmentStatus }) =>
-        draw('item', { record, status }),
+        draw('item', { record, status, value: record.saved }),
       // A message that changes is a new object, so its content is made again.
       renderMessage: (message: object) => draw('message', { record: message as LookupRecord }),
       renderCell: (row: object, { column, value, spot }: TableCell & { spot?: string }) =>

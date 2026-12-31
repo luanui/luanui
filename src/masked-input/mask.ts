@@ -103,9 +103,12 @@ const PLAIN = /[^0-9A-Za-z]/g;
 function strip(pasted: string, shape: Shape): string {
   let rest = pasted;
   let raw = '';
+  // A text that fits in the positions may be a number that starts like the fixed characters before
+  // them, so these are only left out when written as in the shape, such as with their "+".
+  const excess = pasted.replace(PLAIN, '').length > shape.slots.length;
   for (const slot of shape.slots) {
     const fixed = slot.before.replace(PLAIN, '');
-    if (fixed) {
+    if (fixed && (raw || excess || rest.startsWith(slot.before.split(' ')[0]))) {
       let seen = '';
       let at = 0;
       while (at < rest.length && seen.length < fixed.length) seen += rest[at++].replace(PLAIN, '');
