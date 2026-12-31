@@ -187,7 +187,9 @@ for (const file of readdirSync(source, { recursive: true }).map(String)) {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 },
   });
   mkdirSync((dist('svelte') + file).replace(/[^\\/]+$/, ''), { recursive: true });
-  writeFileSync((dist('svelte') + file).replace(/\.ts$/, '.js'), outputText);
+  // The `index.js` of the package is the one of the adapters, written below.
+  const name = file === 'index.ts' ? 'components.ts' : file;
+  writeFileSync((dist('svelte') + name).replace(/\.ts$/, '.js'), outputText);
 }
 
 // The snippets of the package, beside the generated code.
@@ -197,7 +199,9 @@ for (const file of readdirSync(adapters).map(String)) {
   const entry = file === 'index.ts';
   let text = readFileSync(adapters + file, 'utf8');
   if (entry) text = text.replaceAll("'./", "'./templates/");
-  text = text.replaceAll('../../../output/svelte/src/', entry ? './' : '../');
+  text = text
+    .replaceAll('../../../output/svelte/src/index', './components')
+    .replaceAll('../../../output/svelte/src/', entry ? './' : '../');
   const name = dist('svelte') + (entry ? '' : 'templates/') + file;
   if (file.endsWith('.svelte')) writeFileSync(name, text);
   else {

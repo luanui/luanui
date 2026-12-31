@@ -17,6 +17,9 @@ export const entries = {
 /** Joins the generated files of a target into one, leaving the framework out. */
 export async function bundle(entry, options = {}) {
   const { minify = false, banner = '', define = {}, treeshake, separate } = options;
+  // The plugins read this to tell a production build apart. A test runner sets it to `test`, which
+  // would leave development code and paths of this computer in the packages.
+  process.env.NODE_ENV = 'production';
   const [result] = [
     await build({
       root,

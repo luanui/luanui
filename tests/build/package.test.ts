@@ -1,9 +1,24 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { entries, root } from '../../build/bundle.mjs';
+import { bundle, entries, root } from '../../build/bundle.mjs';
+import * as addons from '../../src/addons/index';
+import * as formats from '../../src/formats/index';
+import * as pickers from '../../src/pickers/index';
 
 const targets = Object.keys(entries);
+// What `src/index.ts` gives to every framework.
+const given = [
+  'DateInput',
+  'DateTimeInput',
+  'TimeInput',
+  'TimeSelect',
+  'DateRangeInput',
+  'Lookup',
+  'TagInput',
+  'subSearch',
+  ...Object.keys({ ...addons, ...formats, ...pickers }),
+];
 const read = (path: string) => readFileSync(root + 'packages/' + path, 'utf8');
 const code = (target: string) =>
   readdirSync(`${root}packages/${target}/dist`, { recursive: true })
@@ -25,6 +40,21 @@ describe.each(targets)('the %s package', (target) => {
     )) {
       expect(existsSync(`${root}packages/${target}/${file}`), file).toBe(true);
     }
+  });
+
+  // The types of a package are written apart from its code, so they do not tell what it really gives.
+  test('gives every component and option', async () => {
+    const output = await bundle(`packages/${target}/dist/index.js`, {
+      separate: `packages/${target}/dist`,
+    });
+    const entry = output.find((chunk) => 'isEntry' in chunk && chunk.isEntry);
+    expect((entry as { exports: string[] }).exports).toEqual(expect.arrayContaining(given));
+  }, 60_000);
+
+  // The test runner is not a production build, and what it leaves in `dist` may be what gets published.
+  test('is built for production, with no path of this computer', () => {
+    expect(code(target)).not.toMatch(/jsxDEV|jsx-dev-runtime/);
+    expect(code(target)).not.toContain(root.replaceAll('\\', '/'));
   });
 
   test('requires only its framework', () => {
