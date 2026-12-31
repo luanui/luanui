@@ -1,5 +1,5 @@
 // The Attachment Input: a list of files around the native file input, their checks and uploads.
-import { isOn } from '../core/field';
+import { hearReset, isOn } from '../core/field';
 import { applyStyle } from '../core/style';
 import { button, element } from '../pickers/dom';
 import { attachmentTexts } from './texts';
@@ -605,7 +605,7 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
     inside = false;
     config.onBlur?.(event as FocusEvent);
   });
-  on(container.getRootNode(), 'reset', (event) => {
+  const deaf = hearReset(container, (event) => {
     if (event.target !== field.form) return;
     setTimeout(() => {
       if (event.defaultPrevented || !container.isConnected) return;
@@ -615,6 +615,7 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
       emit();
     });
   });
+  removed.signal.addEventListener('abort', deaf);
 
   return {
     write(value: AttachmentConfig['value']): void {

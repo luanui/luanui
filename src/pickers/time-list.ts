@@ -100,6 +100,12 @@ export function timeList(): Picker {
       function close(): void {
         if (!isOpen()) return;
         box.hidePopover();
+        closed();
+      }
+
+      /** Also for a list the browser closed, when the field is moved in the page. */
+      function closed(): void {
+        if (field.getAttribute('aria-expanded') !== 'true') return;
         field.setAttribute('aria-expanded', 'false');
         field.removeAttribute('aria-activedescendant');
         removeEventListener('scroll', place, true);
@@ -160,6 +166,7 @@ export function timeList(): Picker {
       field.addEventListener('keydown', onKey);
       field.addEventListener('click', onClick);
       field.addEventListener('blur', onBlur);
+      field.addEventListener('lu-moved', closed);
 
       return {
         update(next) {
@@ -177,6 +184,7 @@ export function timeList(): Picker {
           field.removeEventListener('keydown', onKey);
           field.removeEventListener('click', onClick);
           field.removeEventListener('blur', onBlur);
+          field.removeEventListener('lu-moved', closed);
           for (const name of ['role', 'aria-haspopup', 'aria-controls', 'aria-expanded']) {
             field.removeAttribute(name);
           }

@@ -134,6 +134,8 @@ function createView(container: HTMLElement): View {
   region.addEventListener('mousedown', (event) => {
     if ((event.target as Element).closest('button')) event.preventDefault();
   });
+  // Moved in the page with the component, the messages are no longer shown.
+  region.addEventListener('lu-moved', () => items.size && place(true));
   // Where the focus was before it came to a message.
   let before: HTMLElement | null = null;
 

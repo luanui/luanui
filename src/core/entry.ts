@@ -1,7 +1,7 @@
 // What the fields drawn by controllers share: state, focus, form and extras. The Lookup has its own,
 // because it opens things.
 import { valueKey } from './codec';
-import { isOn } from './field';
+import { hearReset, isOn } from './field';
 import { type Addon, type AddonsLink, detachAddons, type PickerState, syncAddons } from './picker';
 import { applyStyle, type Style } from './style';
 
@@ -70,7 +70,6 @@ export function createEntry(container: HTMLElement, field: HTMLInputElement, hoo
     hooks.leave();
     config.onBlur?.(event);
   };
-  const root = container.getRootNode();
   const onReset = (event: Event) => {
     if (event.target !== field.form) return;
     // The browser resets its own fields after this event, unless the application prevents it.
@@ -80,7 +79,7 @@ export function createEntry(container: HTMLElement, field: HTMLInputElement, hoo
   };
   container.addEventListener('focusin', onFocusIn);
   container.addEventListener('focusout', onFocusOut);
-  root.addEventListener('reset', onReset);
+  const deaf = hearReset(container, onReset);
 
   return {
     isInside: () => inside,
@@ -130,7 +129,7 @@ export function createEntry(container: HTMLElement, field: HTMLInputElement, hoo
     destroy(): void {
       container.removeEventListener('focusin', onFocusIn);
       container.removeEventListener('focusout', onFocusOut);
-      root.removeEventListener('reset', onReset);
+      deaf();
       detachAddons(addons);
       hidden.remove();
     },

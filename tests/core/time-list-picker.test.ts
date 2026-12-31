@@ -57,6 +57,24 @@ test('opens on the first time that can be chosen', () => {
   expect(field.getAttribute('aria-expanded')).toBe('true');
 });
 
+test('knows it was closed by a move in the page, which hides it without a word', () => {
+  const onClose = vi.fn();
+  const { container, field, press, isOpen } = attach({ onClose });
+  const move = () => {
+    document.body.append(container);
+    field.dispatchEvent(new Event('lu-moved'));
+  };
+  move();
+  expect(onClose).not.toHaveBeenCalled();
+  press('ArrowDown');
+  move();
+  expect(isOpen()).toBe(false);
+  expect(field.getAttribute('aria-expanded')).toBe('false');
+  expect(onClose).toHaveBeenCalledTimes(1);
+  press('ArrowDown');
+  expect(isOpen()).toBe(true);
+});
+
 test('ignores keys that are not its own', () => {
   const { press, isOpen } = attach();
   expect(press('x')).toBe(false);

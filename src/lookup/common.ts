@@ -1,6 +1,6 @@
 // What the controllers of Lookup and Tag Input share: state of the field, focus, form, buttons of
 // the application and the sub-search.
-import { isOn } from '../core/field';
+import { hearReset, isOn } from '../core/field';
 import { keyOf, type LookupRecord } from '../core/lookup';
 import { detachAddons, syncAddons, type AddonsLink, type PickerState } from '../core/picker';
 import { applyStyle } from '../core/style';
@@ -102,7 +102,6 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
     host.leave();
     host.config().onBlur?.(event);
   };
-  const root = container.getRootNode();
   const onReset = (event: Event) => {
     if (event.target !== field.form) return;
     // The browser resets its own fields after this event, unless the application prevents it.
@@ -112,7 +111,7 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
   };
   container.addEventListener('focusin', onFocusIn);
   container.addEventListener('focusout', onFocusOut);
-  root.addEventListener('reset', onReset);
+  const deaf = hearReset(container, onReset);
 
   return {
     popup,
@@ -197,7 +196,7 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
     destroy(): void {
       container.removeEventListener('focusin', onFocusIn);
       container.removeEventListener('focusout', onFocusOut);
-      root.removeEventListener('reset', onReset);
+      deaf();
       popup.destroy();
       sub?.destroy();
       detachAddons(addons);

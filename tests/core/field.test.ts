@@ -3,6 +3,7 @@ import {
   browserEvent,
   erasesForward,
   followReset,
+  hearReset,
   isFinished,
   isOn,
   type Link,
@@ -79,6 +80,29 @@ describe('followReset', () => {
     await wait();
     expect(onInput).not.toHaveBeenCalled();
   });
+});
+
+test('a reset is heard where the field is moved to, until asked to stop', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const inside = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('form'));
+  const outside = document.body.appendChild(document.createElement('form'));
+  const field = outside.appendChild(document.createElement('input'));
+  const heard = vi.fn();
+  const stop = hearReset(field, heard);
+  const move = (form: HTMLFormElement) => {
+    form.append(field);
+    field.dispatchEvent(new Event('lu-moved'));
+  };
+  outside.reset();
+  move(inside);
+  outside.reset();
+  inside.reset();
+  expect(heard).toHaveBeenCalledTimes(2);
+  stop();
+  move(outside);
+  outside.reset();
+  expect(heard).toHaveBeenCalledTimes(2);
+  document.body.replaceChildren();
 });
 
 test('typing inside a shadow root is not finished', () => {

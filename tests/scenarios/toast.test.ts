@@ -266,6 +266,21 @@ describe('messages', () => {
     expect(texts()).toEqual(['before']);
   });
 
+  test('are shown again when their Toaster is moved in the page', () => {
+    const { container } = mount();
+    const region = find('.lu-toaster__region');
+    const move = () => {
+      document.body.append(container);
+      region.dispatchEvent(new Event('lu-moved'));
+    };
+    // With no message there is nothing to show.
+    move();
+    expect(region.matches(':popover-open')).toBe(false);
+    show({ text: 'here', duration: 0 });
+    move();
+    expect(region.matches(':popover-open')).toBe(true);
+  });
+
   test('move to the Toaster of the page, and leave it with the place made for them', () => {
     show({ text: 'early', duration: 0 });
     expect(find('.lu-toaster__region').parentElement).toBe(document.body);

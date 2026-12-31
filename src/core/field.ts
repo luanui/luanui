@@ -87,9 +87,27 @@ export function showReason(
   if (field) field.setCustomValidity(messageFor(reason as Reason, messages, locale));
 }
 
+/**
+ * Hears the reset of the forms around a part of a component, also after a Web Component is moved
+ * into or out of a shadow root. Gives what stops it.
+ */
+export function hearReset(node: Node, heard: (event: Event) => void): () => void {
+  let root: Node;
+  const listen = () => {
+    root?.removeEventListener('reset', heard);
+    root = node.getRootNode();
+    root.addEventListener('reset', heard);
+  };
+  listen();
+  node.addEventListener('lu-moved', listen);
+  return () => {
+    node.removeEventListener('lu-moved', listen);
+    root.removeEventListener('reset', heard);
+  };
+}
+
 /** Puts the initial value back when the form is reset, as a change made by the user. */
 export function followReset(link: Link, field: HTMLInputElement, initial: string): void {
-  const root = field.getRootNode();
   const onReset = (event: Event) => {
     if (event.target !== field.form) return;
     // The browser resets its own fields after this event, unless the application prevents it.
@@ -99,9 +117,9 @@ export function followReset(link: Link, field: HTMLInputElement, initial: string
       field.dispatchEvent(new Event('input', { bubbles: true }));
     });
   };
-  root.addEventListener('reset', onReset);
+  const stop = hearReset(field, onReset);
   link.stop = () => {
-    root.removeEventListener('reset', onReset);
+    stop();
     link.stop = undefined;
   };
 }

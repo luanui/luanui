@@ -2,7 +2,7 @@
 import { formText } from '../core/codec';
 import { editText } from '../core/edit';
 import { createReport, createSync } from '../core/entry';
-import { erasesForward, hasLeft, isFinished, isOn } from '../core/field';
+import { erasesForward, hasLeft, hearReset, isFinished, isOn } from '../core/field';
 import { messageFor } from '../core/messages';
 import {
   type AddonsLink,
@@ -431,24 +431,21 @@ export function createTimeRange(container: HTMLElement) {
     },
     listening,
   );
-  container.getRootNode().addEventListener(
-    'reset',
-    (event) => {
-      if (event.target !== start.field.form) return;
-      // The browser resets its own fields after this event, unless the application prevents it.
-      setTimeout(() => {
-        if (event.defaultPrevented || removed.signal.aborted) return;
-        const content = () => sides.map((side) => `${side.text}|${side.time}`).join() + problem;
-        const before = content();
-        write(sync.initial());
-        // As in the Time Input, a reset that changes nothing tells nothing.
-        if (content() === before) return;
-        report.change(change());
-        report.commit();
-      });
-    },
-    listening,
-  );
+  const deaf = hearReset(container, (event) => {
+    if (event.target !== start.field.form) return;
+    // The browser resets its own fields after this event, unless the application prevents it.
+    setTimeout(() => {
+      if (event.defaultPrevented || removed.signal.aborted) return;
+      const content = () => sides.map((side) => `${side.text}|${side.time}`).join() + problem;
+      const before = content();
+      write(sync.initial());
+      // As in the Time Input, a reset that changes nothing tells nothing.
+      if (content() === before) return;
+      report.change(change());
+      report.commit();
+    });
+  });
+  removed.signal.addEventListener('abort', deaf);
 
   return {
     /** A value of a form, which replaces what is there, even an equal one. */

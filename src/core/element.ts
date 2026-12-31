@@ -3,6 +3,8 @@
 interface Element extends HTMLElement {
   props: Record<string, unknown>;
   update(): void;
+  connectedCallback(): void;
+  disconnectedCallback(): void;
 }
 
 // A server has no `HTMLElement`, and only imports the elements without ever making one.
@@ -14,7 +16,7 @@ export function setAttr(element: HTMLElement, name: string, value: unknown): voi
 }
 
 /** Keeps the options that were set before the browser knew the element. */
-export function adoptOptions(element: HTMLElement, options: string[]): void {
+function adoptOptions(element: HTMLElement, options: string[]): void {
   const target = element as unknown as Record<string, unknown>;
   for (const option of options) {
     if (Object.prototype.hasOwnProperty.call(target, option)) {
@@ -23,6 +25,35 @@ export function adoptOptions(element: HTMLElement, options: string[]): void {
       target[option] = value;
     }
   }
+}
+
+/**
+ * The browser disconnects and connects again an element that is only moved. Building it again would
+ * lose what the person has written, drawn or chosen, so it is built once, and released only when it
+ * is still out of the page after what took it out has finished.
+ */
+function keep(element: Element, options: string[]): void {
+  const { connectedCallback: build, disconnectedCallback: release } = element;
+  const built = new WeakSet<Element>();
+  element.connectedCallback = function () {
+    if (!built.has(this)) {
+      built.add(this);
+      adoptOptions(this, options);
+      return build.call(this);
+    }
+    // What was open has left the top of the page, and a form may now be heard somewhere else.
+    for (const node of this.querySelectorAll('*')) {
+      node.dispatchEvent(new Event('lu-moved'));
+      if (node.matches('dialog[class^="lu-"]')) (node as HTMLDialogElement).close();
+    }
+    // Options given while it was out of the page.
+    this.update();
+  };
+  element.disconnectedCallback = function () {
+    queueMicrotask(() => {
+      if (!this.isConnected && built.delete(this)) release.call(this);
+    });
+  };
 }
 
 /** Registers an element whose options are properties and, except for events, attributes. */
@@ -54,5 +85,6 @@ export function define(name: string, type: CustomElementConstructor, options: st
   ) {
     this[attributes[attribute]] = value;
   };
+  keep(type.prototype as Element, options);
   customElements.define(name, type);
 }

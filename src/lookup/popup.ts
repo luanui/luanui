@@ -289,6 +289,9 @@ export function createPopup(host: PopupHost) {
     if (shown && !inline && !panel.open) close();
   });
 
+  // Moved in the page, a list is no longer shown.
+  field.addEventListener('lu-moved', close);
+
   return {
     open,
     close,
@@ -310,6 +313,7 @@ export function createPopup(host: PopupHost) {
     },
     destroy(): void {
       close();
+      field.removeEventListener('lu-moved', close);
       panel.remove();
     },
   };

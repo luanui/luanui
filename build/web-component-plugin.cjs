@@ -15,11 +15,10 @@ module.exports = () => ({
 
       // An option without a value must not become the text "undefined".
       if (code.includes('el.setAttribute(')) fix(/el\.setAttribute\(/g, 'setAttr(el, ');
-      // Attribute names were compared partially, so "value" also matched "onValueChange".
-      fix(
-        /this\.getAttributeNames\(\)\.forEach[\s\S]*?\n {4}\}\);\n/,
-        'adoptOptions(this, this.componentProps);\n',
-      );
+      // Attribute names were compared partially, so "value" also matched "onValueChange". The options
+      // are read by `define`, which also receives their only list.
+      fix(/\n {4}this\.getAttributeNames\(\)\.forEach[\s\S]*?\n {4}\}\);/, '');
+      fix(/\n[^\n]*this\.componentProps = \[[^\]]*\];/, '');
       // Restoring the previous text would undo a new value from the application.
       if (typed) {
         fix(
@@ -28,6 +27,16 @@ module.exports = () => ({
         );
         fix(/ *\/\/ hydrate input state\s+if \(preValues\.length\) \{[\s\S]*?\n {4}\}\n/, '');
         fix(/\n {2}getStateful\(el\) \{[\s\S]*?(?=\n {2}updateBindings\(\))/, '');
+      }
+      // Written in every element, even in the ones that never call it.
+      if (code.split('renderTextNode(').length === 2) {
+        fix(/\n {2}\/\/ Helper to render content\n {2}renderTextNode[\s\S]*?\n {2}\}/, '');
+        // Without content that is shown and hidden, there are no nodes to keep and remove.
+        if (!code.includes('nodesToDestroy.push')) {
+          fix(/[^\n]*show\/for\n[^\n]*this\.nodesToDestroy = \[\];\n/, '');
+          fix(/[^\n]*this\.destroyAnyNodes\(\);[^\n]*\n/g, '');
+          fix(/\n {2}destroyAnyNodes\(\) \{[\s\S]*?\n {2}\}\n/, '');
+        }
       }
       // A change from an undefined value was not noticed.
       fix(/__prev\.find\(/g, '__prev.some(');
@@ -42,7 +51,7 @@ module.exports = () => ({
         /customElements\.define\("([^"]+)", (\w+)\);/,
         (_, name, type) => `define("lu-${name}", ${type}, ${options.replace(/\s+/g, ' ')});`,
       );
-      return 'import { adoptOptions, Base, define, setAttr } from "../core/element";\n' + code;
+      return 'import { Base, define, setAttr } from "../core/element";\n' + code;
     },
   },
 });

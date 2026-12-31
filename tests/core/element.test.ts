@@ -1,14 +1,13 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { adoptOptions, define, setAttr } from '../../src/core/element';
+import { define, setAttr } from '../../src/core/element';
 
 const options = ['value', 'readOnly', 'onValueChange'];
 
 class Sample extends HTMLElement {
   props: Record<string, unknown> = {};
   update = vi.fn();
-  connectedCallback() {
-    adoptOptions(this, options);
-  }
+  connectedCallback() {}
+  disconnectedCallback() {}
 }
 
 describe('setAttr', () => {
@@ -25,6 +24,62 @@ describe('setAttr', () => {
     setAttr(element, 'data-size', 5);
     expect(element.getAttribute('required')).toBe('');
     expect(element.getAttribute('data-size')).toBe('5');
+  });
+});
+
+describe('an element moved in the page', () => {
+  const built = vi.fn();
+  const released = vi.fn();
+  const updated = vi.fn();
+  class Kept extends HTMLElement {
+    props: Record<string, unknown> = {};
+    update = updated;
+    connectedCallback() {
+      built();
+      this.innerHTML = '<input /><dialog class="lu-picker"></dialog><dialog></dialog>';
+    }
+    disconnectedCallback() {
+      released();
+    }
+  }
+  define('lu-kept', Kept, []);
+
+  const make = () => document.body.appendChild(document.createElement('lu-kept'));
+  const later = () => new Promise((resolve) => setTimeout(resolve));
+
+  beforeEach(async () => {
+    document.body.innerHTML = '';
+    // The ones of the test before are released.
+    await later();
+    vi.clearAllMocks();
+  });
+
+  test('is not built again, and tells its parts, with its own windows closed', async () => {
+    const element = make();
+    const [own, other] = element.querySelectorAll('dialog');
+    own.show();
+    other.show();
+    const moved = vi.fn();
+    element.querySelector('input')!.addEventListener('lu-moved', moved);
+    document.body.appendChild(document.createElement('div')).append(element);
+    await later();
+    expect([built, updated, released, moved].map((spy) => spy.mock.calls.length)).toEqual([
+      1, 1, 0, 1,
+    ]);
+    expect([own.open, other.open]).toEqual([false, true]);
+  });
+
+  test('is released once when it stays out, and built again if it comes back', async () => {
+    const element = make();
+    element.remove();
+    document.body.append(element);
+    element.remove();
+    expect(released).not.toHaveBeenCalled();
+    await later();
+    expect(released).toHaveBeenCalledTimes(1);
+    document.body.append(element);
+    expect(built).toHaveBeenCalledTimes(2);
+    expect(updated).toHaveBeenCalledTimes(1);
   });
 });
 

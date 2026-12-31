@@ -73,9 +73,39 @@ describe('Web Components plugin', () => {
     expect(fixed).not.toContain('el.setAttribute(');
   });
 
-  test('options are read by the helper instead of by partial names', () => {
-    expect(fixed).toContain('adoptOptions(this, this.componentProps);');
+  test('options are not read by partial names, and are listed only for `define`', () => {
     expect(fixed).not.toContain('regexp');
+    expect(fixed).not.toContain('componentProps');
+  });
+
+  test('a helper that is never called is left out, with what only it used', () => {
+    const helper = `
+  destroyAnyNodes() {
+    this.nodesToDestroy.forEach((el) => el.remove());
+  }
+
+  // Helper to render content
+  renderTextNode(el, text) {
+    this.nodesToDestroy.push(el);
+  }
+}`;
+    const written = generated
+      .replace(
+        '  }\n  connectedCallback',
+        `    // used to keep track of all nodes created by show/for
+    this.nodesToDestroy = [];
+    this.destroyAnyNodes(); // clean up
+  }
+  connectedCallback`,
+      )
+      .replace(/\n}\n\ncustomElements/, `\n${helper}\n\ncustomElements`);
+    expect(run(written)).not.toMatch(/renderTextNode|nodesToDestroy|destroyAnyNodes/);
+    // One that is shown and hidden keeps its nodes, and one that writes text keeps the helper.
+    const shown = written.replace('this.updateBindings();', 'this.nodesToDestroy.push(child);');
+    expect(run(shown)).toContain('destroyAnyNodes() {');
+    expect(run(shown)).not.toContain('renderTextNode');
+    const text = written.replace('this.updateBindings();', 'this.renderTextNode(el, text);');
+    expect(run(text)).toContain('renderTextNode(el, text) {');
   });
 
   test('a change from an undefined value is noticed', () => {
@@ -97,9 +127,7 @@ describe('Web Components plugin', () => {
 
   test('the element has the prefix and receives its options as properties', () => {
     expect(fixed).toContain('define("lu-date-input", DateInput, ["value", "onValueChange"]);');
-    expect(fixed).toMatch(
-      /^import \{ adoptOptions, Base, define, setAttr \} from "\.\.\/core\/element";/,
-    );
+    expect(fixed).toMatch(/^import \{ Base, define, setAttr \} from "\.\.\/core\/element";/);
   });
 
   test('the element is exported, as the index expects', () => {

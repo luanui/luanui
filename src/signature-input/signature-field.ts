@@ -1,6 +1,6 @@
 // The Signature Input: lines drawn on a canvas, or a typed name, taken to forms by a file input.
 import { createReport } from '../core/entry';
-import { isOn } from '../core/field';
+import { hearReset, isOn } from '../core/field';
 import { applyStyle } from '../core/style';
 import { element } from '../pickers/dom';
 import { signatureTexts } from './texts';
@@ -372,7 +372,7 @@ export function createSignatureInput(container: HTMLElement) {
     report.commit();
     config.onBlur?.(event);
   });
-  on(container.getRootNode(), 'reset', (event) => {
+  const deaf = hearReset(container, (event) => {
     if (event.target !== field.form) return;
     // The browser resets its own fields after this event, unless the application prevents it.
     setTimeout(() => {
@@ -385,6 +385,7 @@ export function createSignatureInput(container: HTMLElement) {
       report.commit();
     });
   });
+  removed.signal.addEventListener('abort', deaf);
 
   return {
     write(value: unknown): void {
