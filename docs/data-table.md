@@ -222,8 +222,16 @@ else, such as money or a date.
 default, so they stay when the page, the order or the records change. A record without it, or that shares it with another,
 cannot be marked. With `load`, only the records of the page on screen can be compared, so the identifier must be unique.
 
-A mark stays when its record is filtered out or removed, and is still counted below the table. To show another list,
-such as that of another patient, give the table a new element (a `key` in React or Vue) or clear `selected`.
+A mark stays when its record is filtered out or removed, and is still counted below the table. **What the application
+does with the keys may then reach records the person no longer sees**, so the person can see and undo it:
+
+- With `rows`, the count says how many marked records are not in the list, such as "3 selected, 2 not in the list".
+  With `load` the table has one page only and cannot know that.
+- While something is marked, a button beside the count clears every mark, those of other pages and of records that are
+  gone included. It calls `onSelectionChange` with no keys. It is not shown without `selectable`.
+
+To show another list, such as that of another patient, still give the table a new element (a `key` in React or Vue) or
+clear `selected`, so that the marks of one are not carried to the other.
 
 `onSelectionChange` receives `{ keys, rows }`: the keys of every marked record, of any page, and the records the table
 has had. Give `selected`, a list of keys, to mark records from your code. It is followed when its content changes, so to
@@ -292,14 +300,20 @@ out of it.
 In Web Components a row is drawn again when its record, the columns or the locale change. A cell that depends on
 something else needs one of these to change too.
 
-A template that throws is reported as an error of the page, and the table draws what it would without it: the plain value
-in a cell, so do not count on a template alone to hide a value.
+A template that throws is reported as an error of the page. A title, an empty message and a failure are then drawn as
+without it. A cell never is, as its template may be what hides the value: it shows ⚠, which is read as "Could not be
+shown". In the first column, the checkbox of the row is then named by the identifier. This covers `renderCell` as a
+function that returns a text or an element. In React, Vue, Svelte and Angular the framework runs the template, so what
+happens when it throws is up to the framework.
+
+The name of a checkbox has the plain value of the first column, whatever its template draws. Keep what has to be hidden
+out of that column.
 
 ## Events
 
 | Event | When |
 |-------|------|
-| `onSelectionChange` | The person marked or unmarked: `{ keys, rows }` |
+| `onSelectionChange` | The person marked, unmarked or cleared: `{ keys, rows }` |
 | `onRowActivate` | A row was activated: the record |
 | `onSortChange` | The person chose an order: `{ key, direction }`, or `null` |
 | `onPageChange` | The page or its size changed, by the person or because the page stopped existing: `{ page, pageSize }` |
@@ -309,12 +323,15 @@ in a cell, so do not count on a template alone to hide a value.
 
 | Key | Action |
 |-----|--------|
-| Tab | Moves through the titles, the checkboxes, the rows and the pages |
+| Tab | Moves through the titles, the checkboxes, the rows, the button that clears the marks and the pages |
 | Enter, Space on a title | Ascending, descending, then no order |
 | Up, Down, Home, End on a row | Moves between rows |
 | Enter on a row | Activates it |
 | Space on a row | Marks it, when `selectable` |
 | Arrows on a table wider than its place | Scrolls it |
+
+A screen reader is told the new order when a title is used, also when the order is taken away, and that the marks were
+cleared.
 
 ## Appearance
 

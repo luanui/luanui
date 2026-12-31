@@ -91,6 +91,7 @@
   }
   .lu-data-table__move,
   .lu-data-table__retry,
+  .lu-data-table__clear,
   .lu-data-table__size select {
     min-height: 2em;
     border: 1px solid var(--lu-table-line);
@@ -122,6 +123,7 @@
       .lu-data-table__sort,
       .lu-data-table__move,
       .lu-data-table__retry,
+      .lu-data-table__clear,
       .lu-data-table__select input,
       .lu-data-table__size select,
       tbody tr
@@ -144,7 +146,8 @@
   .lu-data-table__note[data-state='failed'] {
     color: var(--lu-table-error-color, var(--lu-color-danger, #b3261e));
   }
-  .lu-data-table__retry {
+  .lu-data-table__retry,
+  .lu-data-table__clear {
     padding: 0 0.75em;
   }
   .lu-data-table__footer {

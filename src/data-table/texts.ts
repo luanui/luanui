@@ -13,6 +13,13 @@ export interface TableTexts {
   selectAll: string;
   /** Has `{count}`. */
   selected: string;
+  /** Instead of `selected` when some have no record in `rows`. Has `{count}` and `{outside}`. */
+  selectedOutside: string;
+  clearSelection: string;
+  /** Said after clearing. */
+  cleared: string;
+  /** In a cell whose template failed. */
+  unshown: string;
   pageSize: string;
   pages: string;
   first: string;
@@ -26,6 +33,8 @@ export interface TableTexts {
   /** Said after sorting. Both have `{column}`. */
   ascending: string;
   descending: string;
+  /** Said after the order is taken away. */
+  unsorted: string;
 }
 
 const texts: Record<'en' | 'pt' | 'es', TableTexts> = {
@@ -38,6 +47,10 @@ const texts: Record<'en' | 'pt' | 'es', TableTexts> = {
     select: 'Select',
     selectAll: 'Select all on this page',
     selected: '{count} selected',
+    selectedOutside: '{count} selected, {outside} not in the list',
+    clearSelection: 'Clear selection',
+    cleared: 'Selection cleared.',
+    unshown: 'Could not be shown',
     pageSize: 'Rows per page',
     pages: 'Pages',
     first: 'First page',
@@ -48,6 +61,7 @@ const texts: Record<'en' | 'pt' | 'es', TableTexts> = {
     range: '{from}–{to} of {total}',
     ascending: 'Sorted by {column}, ascending.',
     descending: 'Sorted by {column}, descending.',
+    unsorted: 'Sorting removed.',
   },
   pt: {
     table: 'Tabela',
@@ -58,6 +72,10 @@ const texts: Record<'en' | 'pt' | 'es', TableTexts> = {
     select: 'Selecionar',
     selectAll: 'Selecionar todos desta página',
     selected: 'Selecionados: {count}',
+    selectedOutside: 'Selecionados: {count}, {outside} fora da lista',
+    clearSelection: 'Limpar seleção',
+    cleared: 'Seleção limpa.',
+    unshown: 'Não foi possível exibir',
     pageSize: 'Linhas por página',
     pages: 'Páginas',
     first: 'Primeira página',
@@ -68,6 +86,7 @@ const texts: Record<'en' | 'pt' | 'es', TableTexts> = {
     range: '{from}–{to} de {total}',
     ascending: 'Ordenado por {column}, crescente.',
     descending: 'Ordenado por {column}, decrescente.',
+    unsorted: 'Ordenação removida.',
   },
   es: {
     table: 'Tabla',
@@ -78,6 +97,10 @@ const texts: Record<'en' | 'pt' | 'es', TableTexts> = {
     select: 'Seleccionar',
     selectAll: 'Seleccionar todos de esta página',
     selected: 'Seleccionados: {count}',
+    selectedOutside: 'Seleccionados: {count}, {outside} fuera de la lista',
+    clearSelection: 'Borrar selección',
+    cleared: 'Selección borrada.',
+    unshown: 'No se pudo mostrar',
     pageSize: 'Filas por página',
     pages: 'Páginas',
     first: 'Primera página',
@@ -88,6 +111,7 @@ const texts: Record<'en' | 'pt' | 'es', TableTexts> = {
     range: '{from}–{to} de {total}',
     ascending: 'Ordenado por {column}, ascendente.',
     descending: 'Ordenado por {column}, descendente.',
+    unsorted: 'Orden eliminado.',
   },
 };
 

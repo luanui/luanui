@@ -84,7 +84,8 @@ function mount(given: DataTableConfig = {}, width = 900) {
     position: () => find('.lu-data-table__position').textContent,
     boxes: () => all('tbody input[type="checkbox"]') as HTMLInputElement[],
     selectAll: () => find<HTMLInputElement>('thead input'),
-    chosen: () => find('.lu-data-table__summary span:last-child').textContent,
+    chosen: () => find('.lu-data-table__summary span:nth-child(2)').textContent,
+    clear: () => find<HTMLButtonElement>('.lu-data-table__clear'),
   };
 }
 
@@ -173,6 +174,18 @@ describe('a list of the application', () => {
     expect(table.column()).toEqual(['Carla', 'ana']);
     expect(table.find('th').hasAttribute('aria-sort')).toBe(false);
     expect(onSortChange).toHaveBeenLastCalledWith(null);
+    expect(table.status()).toBe('Sorting removed. 1–2 of 5');
+    // The same again, such as on a render of the application, says nothing more.
+    table.set({ rows: [...patients] });
+    expect(table.status()).toBe('Sorting removed. 1–2 of 5');
+    // It was said of the change, not of the pages after it.
+    await click(table.move('Next'));
+    expect(table.status()).toBe('3–4 of 5');
+    await click(table.move('First'));
+    // Also when the application takes the order away.
+    table.set({ sort: { key: 'name', direction: 'asc' } });
+    table.set({ sort: null });
+    expect(table.status()).toBe('Sorting removed. 1–2 of 5');
 
     // Numbers by their value, and records without one at the end in both directions.
     table.set({ pageSize: 5 });
@@ -551,7 +564,7 @@ describe('choosing records', () => {
     // Given back, then changed by the application.
     table.set({ selected: keys });
     table.set({ selected: ['p3', 'gone'] });
-    expect(table.chosen()).toBe('2 selected');
+    expect(table.chosen()).toBe('2 selected, 1 not in the list');
     expect(checked().filter(Boolean)).toHaveLength(1);
     await click(table.boxes()[0]);
     expect(onSelectionChange.mock.lastCall![0].keys).toEqual(['p3', 'gone', 'p2']);
@@ -562,6 +575,71 @@ describe('choosing records', () => {
     table.set({ selectable: false });
     expect(table.boxes()).toHaveLength(0);
     expect(table.selectAll()).toBeNull();
+  });
+
+  test('says which marks are not in the list, and clears them all', async () => {
+    const onSelectionChange = vi.fn();
+    const table = mount({ columns, rows: patients, selectable: true, onSelectionChange });
+    expect(table.clear().hidden).toBe(true);
+    table.set({ selected: [1, 2, 9] });
+    expect(table.chosen()).toBe('3 selected, 1 not in the list');
+    expect(table.clear().textContent).toBe('Clear selection');
+    table.set({ rows: patients.slice(1) });
+    expect(table.chosen()).toBe('3 selected, 2 not in the list');
+    // Records that may still be coming are not missed.
+    table.set({ rows: undefined });
+    expect(table.chosen()).toBe('3 selected');
+    table.set({ rows: [] });
+    expect(table.chosen()).toBe('3 selected, 3 not in the list');
+
+    // Without records, the focus stays in the table when the whole footer leaves.
+    table.clear().focus();
+    await press('{Enter}');
+    expect(onSelectionChange).toHaveBeenLastCalledWith({ keys: [], rows: [] });
+    expect(document.activeElement).toBe(table.find('.lu-data-table__frame'));
+    expect(table.footer().hidden).toBe(true);
+    expect(table.status()).toBe('Selection cleared.');
+
+    table.set({ rows: patients, locale: 'pt-BR', selected: [2, 9] });
+    expect(table.chosen()).toBe('Selecionados: 2, 1 fora da lista');
+    expect(table.clear().textContent).toBe('Limpar seleção');
+    table.clear().focus();
+    await press(' ');
+    expect(table.boxes().map((box) => box.checked)).toEqual([false, false, false, false, false]);
+    expect(table.clear().hidden).toBe(true);
+    expect(document.activeElement).toBe(table.selectAll());
+
+    // Also when the application takes the marks away.
+    table.set({ locale: 'es-ES', selected: [1, 8, 9] });
+    expect(table.chosen()).toBe('Seleccionados: 3, 2 fuera de la lista');
+    expect(table.clear().textContent).toBe('Borrar selección');
+    table.clear().focus();
+    table.set({ selected: [] });
+    expect(document.activeElement).toBe(table.selectAll());
+
+    table.set({ selected: [1], selectable: false });
+    expect(table.clear().hidden).toBe(true);
+    expect(getComputedStyle(table.clear()).display).toBe('none');
+  });
+
+  test('clears the marks of other pages of a function, which it cannot miss', async () => {
+    const api = server();
+    const onSelectionChange = vi.fn();
+    const table = mount({
+      columns,
+      load: api.load,
+      selectable: true,
+      selected: [1, 500],
+      onSelectionChange,
+    });
+    await settle();
+    await api.last().answer(30);
+    expect(table.chosen()).toBe('2 selected');
+    await click(table.clear());
+    expect(onSelectionChange).toHaveBeenLastCalledWith({ keys: [], rows: [] });
+    expect(table.chosen()).toBe('');
+    expect(table.boxes()[0].checked).toBe(false);
+    expect((await axe.run(table.root)).violations).toEqual([]);
   });
 
   test('activates a row with the pointer and the keyboard', async () => {
@@ -717,8 +795,24 @@ describe('never another record, and nothing old as current', () => {
       renderCell: (_row, { column, value }) =>
         column.key === 'name' && value === 'Davi' ? broken() : (value as string),
     });
-    // What is on screen is what is acted on.
-    expect(table.column()).toEqual(['Bruno', 'Davi']);
+    // What is on screen is what is acted on. A value its template failed to draw is not shown,
+    // as the template may be what hides it.
+    expect(table.column()).toEqual(['Bruno', '⚠\uFE0E']);
+    const mark = () => table.rows()[1].querySelector('.lu-data-table__value [role="img"]')!;
+    expect(mark().getAttribute('aria-label')).toBe('Could not be shown');
+    table.set({ locale: 'pt-BR' });
+    expect(mark().getAttribute('aria-label')).toBe('Não foi possível exibir');
+    table.set({ locale: 'es-ES' });
+    expect(mark().getAttribute('aria-label')).toBe('No se pudo mostrar');
+    // Nor is the value of the first column said in the name of the checkbox.
+    table.set({ locale: 'en-US', selectable: true });
+    const names = () => table.boxes().map((box) => box.getAttribute('aria-label'));
+    expect(names()).toEqual(['Select: Bruno', 'Select: 4']);
+    expect((await axe.run(table.root)).violations).toEqual([]);
+    table.set({ renderCell: broken });
+    expect(names()).toEqual(['Select: 3', 'Select: 4']);
+    expect(table.column(1)).toEqual(['⚠\uFE0E', '⚠\uFE0E']);
+    table.set({ selectable: false, renderCell: undefined });
     // Nothing is written for a value that is not there.
     expect(table.column(1)).toEqual(['', '']);
     expect(table.title('Age').textContent).toBe('Age↕');
@@ -815,7 +909,7 @@ describe('never another record, and nothing old as current', () => {
     table.set({ rows: [] });
     expect(document.activeElement).toBe(frame);
     expect(table.footer().hidden).toBe(false);
-    expect(table.chosen()).toBe('2 selected');
+    expect(table.chosen()).toBe('2 selected, 2 not in the list');
     expect(table.range()).toBe('');
     expect(getComputedStyle(table.find('nav')).display).toBe('none');
   });

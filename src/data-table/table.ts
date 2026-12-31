@@ -79,7 +79,8 @@ export function createDataTable(container: HTMLElement) {
   const given: Record<string, string> = {};
   // The keys of the marked records, and the records that are known.
   const marked = new Map<RowKey, TableRow | undefined>();
-  // Keys that more than one record has, and where they were last looked for.
+  // Keys of the records, those that more than one has, and where they were last looked for.
+  const seen = new Set<RowKey>();
   const twins = new Set<RowKey>();
   let searched: TableRow[] | undefined;
   let searchedBy: string | undefined;
@@ -103,6 +104,8 @@ export function createDataTable(container: HTMLElement) {
   let noteLook = '';
   let sizesLook = '';
   let said = '';
+  // False while there is an order, true from when it is taken away until the page changes.
+  let unsorted: boolean | undefined;
   let titles: { cell: HTMLElement; key: string; arrow: HTMLElement }[] = [];
   let all: HTMLInputElement | undefined;
 
@@ -116,6 +119,7 @@ export function createDataTable(container: HTMLElement) {
   const note = element('div', { class: 'lu-data-table__note' });
   const range = element('span');
   const chosen = element('span');
+  const clear = element('button', { type: 'button', class: 'lu-data-table__clear' });
   const position = element('span', { class: 'lu-data-table__position' });
   const sizes = element('select');
   const sizesText = element('span');
@@ -130,7 +134,7 @@ export function createDataTable(container: HTMLElement) {
   const footer = element(
     'div',
     { class: 'lu-data-table__footer' },
-    element('div', { class: 'lu-data-table__summary' }, range, chosen),
+    element('div', { class: 'lu-data-table__summary' }, range, chosen, clear),
     sizesLabel,
     pager,
   );
@@ -158,7 +162,7 @@ export function createDataTable(container: HTMLElement) {
     if (records === searched && config.rowKey === searchedBy) return;
     searched = records;
     searchedBy = config.rowKey;
-    const seen = new Set<RowKey>();
+    seen.clear();
     twins.clear();
     for (const row of records) {
       const key = keyOf(row);
@@ -266,6 +270,7 @@ export function createDataTable(container: HTMLElement) {
   function go(next: number): void {
     page = next;
     current = 0;
+    unsorted = undefined;
     refresh();
     config.onPageChange?.({ page, pageSize: size });
   }
@@ -285,6 +290,10 @@ export function createDataTable(container: HTMLElement) {
       else marked.delete(key);
     }
     list.forEach((row) => marked.has(idOf(row)!) && marked.set(idOf(row)!, row));
+    tell();
+  }
+
+  function tell(): void {
     draw();
     config.onSelectionChange?.({
       keys: [...marked.keys()],
@@ -352,7 +361,15 @@ export function createDataTable(container: HTMLElement) {
     for (const column of columns) {
       const value = valueOf(row, column.key);
       const content = element('div', { class: 'lu-data-table__value' });
-      const own = config.renderCell && custom(() => config.renderCell!(row, { column, value }));
+      let own = config.renderCell && custom(() => config.renderCell!(row, { column, value }));
+      // The template may be what hides the value, so a failed one never gives way to it.
+      if (config.renderCell && own === undefined) {
+        const words = texts().unshown;
+        own = element('span', { role: 'img', 'aria-label': words, title: words }, '⚠\uFE0E');
+        // Nor is it said in the name of the checkbox.
+        if (column === columns[0])
+          box?.setAttribute('aria-label', `${texts().select}: ${asText(key)}`);
+      }
       content.append(own ?? asText(value));
       const cell = element('td', { role: 'cell', 'data-align': column.align || 'start' }, content);
       if (config.narrow === 'stack') {
@@ -474,13 +491,24 @@ export function createDataTable(container: HTMLElement) {
       to: number.format(Math.min(page * size, total)),
       total: number.format(total),
     });
-    chosen.textContent =
-      isOn(config.selectable) && marked.size
-        ? fill(text.selected, { count: number.format(marked.size) })
-        : '';
-    // Without records there are no pages, but what is marked is still said.
-    if (!total && footer.contains(focused())) frame.focus();
-    footer.hidden = !total && !chosen.textContent;
+    const count = isOn(config.selectable) ? marked.size : 0;
+    // Only a whole list tells which marks have no record.
+    const outside =
+      !config.load && config.rows ? [...marked.keys()].filter((key) => !seen.has(key)).length : 0;
+    chosen.textContent = count
+      ? fill(outside ? text.selectedOutside : text.selected, {
+          count: number.format(count),
+          outside: number.format(outside),
+        })
+      : '';
+    clear.textContent = text.clearSelection;
+    // Without records there are no pages, but what is marked is still said. What is about to
+    // leave does not take the focus with it.
+    const had = focused();
+    if (had === clear ? !count : !total && footer.contains(had))
+      (had === clear && all && !all.disabled ? all : frame).focus();
+    clear.hidden = !count;
+    footer.hidden = !total && !count;
     pager.hidden = !total;
     // Not said of the records of another page, or of none.
     range.textContent = total && !loading && !failed ? words : '';
@@ -566,9 +594,13 @@ export function createDataTable(container: HTMLElement) {
     if (frame.hasAttribute('role')) frame.setAttribute('aria-label', config.label || text.table);
 
     const column = columns.find((one) => one.key === sort?.key);
+    if (sort) unsorted = false;
+    else if (unsorted === false) unsorted = true;
     const sorted = column
       ? fill(sort!.direction === 'asc' ? text.ascending : text.descending, { column: column.title })
-      : '';
+      : unsorted
+        ? text.unsorted
+        : '';
     const message =
       state === 'rows' ? `${sorted} ${words}`.trim() : state === 'none' ? '' : text[state];
     if (message !== said) status.textContent = said = message;
@@ -595,6 +627,13 @@ export function createDataTable(container: HTMLElement) {
   });
   head.addEventListener('change', (event) => {
     if (event.target === all) mark(shown, all!.checked);
+  });
+
+  // Those of records that are not on screen, or no longer exist, included.
+  clear.addEventListener('click', () => {
+    marked.clear();
+    tell();
+    status.textContent = texts().cleared;
   });
 
   body.addEventListener('change', (event) => {

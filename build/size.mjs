@@ -116,7 +116,7 @@ export const cases = {
     styles: ['theme', 'schedule'],
   },
   DataTable: {
-    budget: 10 * 1024,
+    budget: 11 * 1024,
     names: ['DataTable'],
     styles: ['theme', 'data-table'],
   },
