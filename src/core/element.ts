@@ -5,6 +5,9 @@ interface Element extends HTMLElement {
   update(): void;
 }
 
+// A server has no `HTMLElement`, and only imports the elements without ever making one.
+export const Base = (globalThis.HTMLElement || class {}) as typeof HTMLElement;
+
 export function setAttr(element: HTMLElement, name: string, value: unknown): void {
   if (value === undefined || value === null || value === false) element.removeAttribute(name);
   else element.setAttribute(name, value === true ? '' : String(value));
@@ -24,7 +27,7 @@ export function adoptOptions(element: HTMLElement, options: string[]): void {
 
 /** Registers an element whose options are properties and, except for events, attributes. */
 export function define(name: string, type: CustomElementConstructor, options: string[]): void {
-  if (customElements.get(name)) return;
+  if (!globalThis.customElements || customElements.get(name)) return;
   const attributes: Record<string, string> = {};
   for (const option of options) {
     Object.defineProperty(type.prototype, option, {

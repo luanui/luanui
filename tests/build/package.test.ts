@@ -24,8 +24,6 @@ const given = [
   'DataTable',
   'SignatureInput',
   'Schedule',
-  'SignatureInput',
-  'Schedule',
   'subSearch',
   'photo',
   'toast',
@@ -120,3 +118,21 @@ export { DateInput, DateTimeInput, change, moment, props, wrong };`;
 test('the React package can be used in applications with server components', () => {
   expect(read('react/dist/index.js')).toMatch(/^["']use client["'];/);
 });
+
+// What npm shows and what a licence asks for, which are not in `dist`.
+test.each(['angular', 'react', 'svelte', 'vue', 'webcomponent'])(
+  'the %s package carries its licence and how to start',
+  (target) => {
+    expect(read(`${target}/LICENSE`)).toBe(readFileSync(root + 'LICENSE', 'utf8'));
+    expect(read(`${target}/README.md`)).toContain(`npm install @luanui/${target}`);
+  },
+);
+
+// An application that makes its pages on a server imports the package where there is no document.
+test.each(['react', 'vue', 'webcomponent'])(
+  'the %s package can be imported on a server',
+  async (target) => {
+    const made = await import(/* @vite-ignore */ `${root}packages/${target}/dist/index.js`);
+    expect(made.Lookup).toBeDefined();
+  },
+);

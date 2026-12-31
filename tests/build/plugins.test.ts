@@ -98,12 +98,13 @@ describe('Web Components plugin', () => {
   test('the element has the prefix and receives its options as properties', () => {
     expect(fixed).toContain('define("lu-date-input", DateInput, ["value", "onValueChange"]);');
     expect(fixed).toMatch(
-      /^import \{ adoptOptions, define, setAttr \} from "\.\.\/core\/element";/,
+      /^import \{ adoptOptions, Base, define, setAttr \} from "\.\.\/core\/element";/,
     );
   });
 
   test('the element is exported, as the index expects', () => {
-    expect(fixed).toContain('export default class DateInput extends HTMLElement');
+    // Not `HTMLElement` itself, which a server does not have.
+    expect(fixed).toContain('export default class DateInput extends Base');
   });
 
   test('a component that draws no field keeps its input state', () => {

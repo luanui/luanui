@@ -35,14 +35,14 @@ module.exports = () => ({
       // Changes made by update hooks were not shown.
       fix(/this\.onUpdate\(\);/, 'this.onUpdate();\n    this.render();');
       // The generated index imports the element, which was not exported.
-      fix(/\nclass (\w+) extends HTMLElement/, '\nexport default class $1 extends HTMLElement');
+      fix(/\nclass (\w+) extends HTMLElement/, '\nexport default class $1 extends Base');
       // Without this, "self" is the window.
       fix(/onMount\(\) \{/, 'onMount() {\n    const self = this;');
       fix(
         /customElements\.define\("([^"]+)", (\w+)\);/,
         (_, name, type) => `define("lu-${name}", ${type}, ${options.replace(/\s+/g, ' ')});`,
       );
-      return 'import { adoptOptions, define, setAttr } from "../core/element";\n' + code;
+      return 'import { adoptOptions, Base, define, setAttr } from "../core/element";\n' + code;
     },
   },
 });

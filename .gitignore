@@ -1,6 +1,8 @@
 node_modules/
 output/
 dist/
+# Copied from the root when the packages are built.
+packages/*/LICENSE
 coverage/
 .vitest-attachments/
 .vitest/

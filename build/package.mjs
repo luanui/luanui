@@ -172,6 +172,11 @@ export type * from './types/core/picker';
 ${declaration}`,
   );
 }
+// npm takes the licence from the folder of the package, not from `dist`.
+for (const target of Object.keys(entries)) {
+  cpSync(`LICENSE`, `packages/${target}/LICENSE`);
+}
+
 // Next.js needs the mark to accept components with state.
 writeFileSync(dist('react') + 'index.js', await bundle(entries.react, { banner: "'use client';" }));
 writeFileSync(dist('vue') + 'index.js', await bundle(entries.vue));
