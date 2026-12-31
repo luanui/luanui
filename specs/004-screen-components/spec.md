@@ -251,7 +251,8 @@ A clerk marks several appointments to confirm them at once.
   reader.
 - **FR-016a**: In the week view with more than one resource, each appointment MUST also show the name of its resource
   after its own title or content, which has priority. Where only one line fits, the title and the name share it, the
-  title keeping most of the width. With content drawn by the application, the name is the first to be cut.
+  title keeping most of the width. With the default content, the title is cut before the name leaves the card, and a
+  time is shown whole or not at all. With content drawn by the application, the name is the first to be cut.
   A resource MAY have a short name, which the appointments of the week view show only where the full name does not
   fit. Column titles, the list of columns, tooltips and screen reader labels keep the full name.
 - **FR-016b**: A clock change MUST NOT make a booked time look free or be booked: an appointment covers every time

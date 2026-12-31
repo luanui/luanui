@@ -734,6 +734,89 @@ describe('whose appointment it is, in a week', () => {
     expect(time.bottom).toBeLessThanOrEqual(card.bottom);
   });
 
+  /** What is seen of a part of a card. Half a time could be misread. */
+  const seen = (screen: Screen, id: string, part: string) => {
+    const card = screen.box(id).getBoundingClientRect();
+    const box = screen.box(id).querySelector(`.lu-schedule__${part}`)!.getBoundingClientRect();
+    if (box.left >= card.right || box.top >= card.bottom) return 'none';
+    return box.right <= card.right && box.bottom <= card.bottom ? 'whole' : 'cut';
+  };
+  const crowded = [
+    appointment('a', '09:00', '10:00', { title: 'Maria Souza' }),
+    appointment('b', '09:30', '10:00', { title: 'João Lima', resource: 'bruno' }),
+    appointment('c', '10:00', '11:30', { title: 'Ultrasound, Ana Reis', resource: 'bruno' }),
+    appointment('d', '11:00', '12:00', { title: 'Team meeting' }),
+  ];
+
+  test.each(['small', 'medium', 'large'] as const)(
+    'stays on cards that share a time, and no time is cut in half (%s)',
+    (size) => {
+      const screen = week({ size, movable: true, appointments: crowded });
+      for (const { id } of crowded as { id: string }[]) {
+        expect([id, seen(screen, id, 'name'), seen(screen, id, 'resource')]).toEqual([
+          id,
+          'whole',
+          'whole',
+        ]);
+        expect([id, seen(screen, id, 'time')]).not.toEqual([id, 'cut']);
+      }
+      // A long card still has room for it.
+      expect(seen(screen, 'c', 'time')).toBe('whole');
+    },
+  );
+
+  test.each(['small', 'medium', 'large'] as const)(
+    'leaves no time cut in half on the narrow cards of a day (%s)',
+    (size) => {
+      const appointments = [15, 30, 60].map((minutes, index) =>
+        appointment(`n${index}`, '09:00', minutes === 60 ? '10:00' : `09:${minutes}`, {
+          title: 'Maria Aparecida de Souza',
+        }),
+      );
+      const screen = open({ size, movable: true, appointments });
+      screen.root.style.width = '400px';
+      // Three share the time, so each is narrow.
+      expect(screen.box('n0').getBoundingClientRect().width).toBeLessThan(150);
+      for (const id of ['n0', 'n1', 'n2']) {
+        expect([id, seen(screen, id, 'time')]).not.toEqual([id, 'cut']);
+      }
+      expect(seen(screen, 'n0', 'time')).toBe('none');
+    },
+  );
+
+  test.each(['small', 'medium', 'large'] as const)(
+    'keeps the time on a half hour of a narrow column (%s)',
+    (size) => {
+      // The first one started before the hours shown, so its position does not tell when.
+      const appointments = [
+        appointment('Rui', '07:30', '08:30'),
+        appointment('Ana', '09:00', '09:30'),
+      ];
+      const screen = open({ size, movable: true, appointments });
+      screen.root.style.width = '270px';
+      expect([seen(screen, 'Rui', 'time'), seen(screen, 'Ana', 'time')]).toEqual([
+        'whole',
+        'whole',
+      ]);
+    },
+  );
+
+  test('leaves the time beside the title on a wide card', () => {
+    const screen = open({ appointments: [appointment('Maria', '09:00', '09:30')] });
+    const box = (part: string) =>
+      screen.box('Maria').querySelector(`.lu-schedule__${part}`)!.getBoundingClientRect();
+    expect(box('time').top).toBeLessThan(box('name').bottom);
+    expect(seen(screen, 'Maria', 'time')).toBe('whole');
+    // A long title moves it to the next line whole.
+    for (let letters = 30; letters < 60; letters++) {
+      screen.set({
+        appointments: [appointment('Maria', '09:00', '09:30', { title: 'Ana '.repeat(letters) })],
+      });
+      const time = screen.box('Maria').querySelector('.lu-schedule__time')!;
+      expect(time.getClientRects()).toHaveLength(1);
+    }
+  });
+
   test('is what a very short card cuts, under the content of the application', () => {
     const screen = week({
       appointments: [lasting('both', 15)],

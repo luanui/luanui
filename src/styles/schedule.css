@@ -196,6 +196,7 @@
     background: var(--lu-schedule-line);
   }
   .lu-schedule__appointment {
+    container: lu-appointment / size;
     z-index: 1;
     inset-inline-start: calc(var(--lane) / var(--lanes) * 100%);
     width: calc(100% / var(--lanes) - 2px);
@@ -255,8 +256,11 @@
   .lu-schedule__name {
     font-weight: 600;
   }
+  /* It goes to the next line whole. */
   .lu-schedule__time {
+    display: inline-block;
     font-size: 0.875em;
+    text-wrap: balance;
   }
   /* Whose appointment it is, in a week with several resources. */
   .lu-schedule__resource {
@@ -266,28 +270,73 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  /* A card with room for one line only: the title shares it with the name and keeps most of it. */
-  .lu-schedule__appointment:has(.lu-schedule__name + .lu-schedule__resource) {
-    container: lu-appointment / size;
+  /*
+   * One part under the other. A part with no room goes beside the card, out of sight, instead of being cut in half:
+   * half a time could be misread.
+   */
+  @container lu-appointment (width < 17em) {
+    .lu-schedule__content:has(> .lu-schedule__name + .lu-schedule__time) {
+      box-sizing: border-box;
+      display: flex;
+      flex-flow: column wrap;
+      align-content: flex-start;
+      column-gap: 4em;
+      height: 100%;
+      padding-block: 0.0625em 0;
+      /* A little closer, so that the title and the time fit in half an hour. */
+      line-height: 1.1;
+    }
+    .lu-schedule__content:has(> .lu-schedule__name + .lu-schedule__time) > * {
+      width: 100%;
+    }
   }
-  @container lu-appointment (height < 2.45em) {
-    .lu-schedule__content {
+  /* In a week the title is cut before the name of whose appointment it is goes out of the card. */
+  @container lu-appointment (height >= 2.5em) {
+    .lu-schedule__content:has(> .lu-schedule__name + .lu-schedule__resource) {
+      box-sizing: border-box;
+      display: flex;
+      flex-flow: column wrap;
+      align-content: flex-start;
+      column-gap: 4em;
+      height: 100%;
+      padding-block-end: 0;
+    }
+    .lu-schedule__content:has(> .lu-schedule__name + .lu-schedule__resource) > * {
+      width: 100%;
+    }
+    .lu-schedule__name:has(+ .lu-schedule__resource) {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+  @container lu-appointment (height >= 3.75em) {
+    .lu-schedule__name:has(+ .lu-schedule__resource) {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      white-space: normal;
+    }
+  }
+  /* A card with room for one line only: the title shares it with the name and keeps most of it. */
+  @container lu-appointment (height < 2.5em) {
+    .lu-schedule__content:has(> .lu-schedule__name + .lu-schedule__resource) {
       display: flex;
       align-items: baseline;
       gap: 0.375em;
       white-space: nowrap;
     }
-    .lu-schedule__name {
+    .lu-schedule__name:has(+ .lu-schedule__resource) {
       overflow: hidden;
       text-overflow: ellipsis;
     }
     /* A third when the title needs the rest, and more when it does not. */
-    .lu-schedule__resource {
+    .lu-schedule__name + .lu-schedule__resource {
       flex: 1 0 35%;
       max-width: max-content;
     }
     /* The position shows it, and half a time could be misread. */
-    .lu-schedule__time {
+    .lu-schedule__resource + .lu-schedule__time {
       display: none;
     }
   }
