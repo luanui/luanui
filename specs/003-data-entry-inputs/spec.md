@@ -233,7 +233,8 @@ A patient sends a photo of a document from a phone.
 - **FR-006**: Developers MUST be able to provide a rule that accepts or refuses a complete text, with its own message.
 - **FR-007**: Masked Input MUST NOT include rules or shapes for specific documents or countries. The documentation MUST have
   complete examples for CPF, CNPJ with letters, Brazilian phone numbers and postal codes.
-- **FR-008**: Developers MUST be able to hide part of the text while the input is not focused, for sensitive documents.
+- **FR-008**: Developers MUST be able to hide part of the text while the input is not focused, for sensitive documents,
+  also while it is incomplete or refused.
 
 #### Number Input
 

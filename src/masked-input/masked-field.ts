@@ -86,7 +86,8 @@ export function createMaskedInput(container: HTMLElement, field: HTMLInputElemen
   }
 
   function shown(): string {
-    const hides = config.displayFormat && !entry.isInside() && raw && !reason;
+    // Also while incomplete or refused, as a document with a mistake is as private.
+    const hides = config.displayFormat && !entry.isInside() && raw && reason !== 'unreadable';
     if (!hides) return text;
     try {
       return config.displayFormat!(text, raw);

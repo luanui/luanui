@@ -248,6 +248,25 @@ inSource('typing in a shape', 'MaskedInput', (open) => {
     expect(onError).toHaveBeenCalled();
   });
 
+  test('hides an incomplete or a wrong value too, since it is as private', async () => {
+    const screen = await open({
+      mask: cpf,
+      validate: (value: string) => value !== '52998224700',
+      displayFormat: (text: string) => text.replace(/\d/g, '*'),
+    });
+    await screen.press('52998');
+    await screen.leave();
+    expect(screen.field.value).toBe('***.**');
+    screen.field.focus();
+    await settle();
+    expect(screen.field.value).toBe('529.98');
+    await screen.set({ value: '52998224700' });
+    await screen.leave();
+    expect(screen.field.value).toBe('***.***.***-**');
+    // What the shape cannot hold is shown as saved, so the person can tell what is wrong.
+    await screen.set({ value: 'see the paper' });
+    expect(screen.field.value).toBe('see the paper');
+  });
   test('works with a form, the clear button and the states of the field', async () => {
     const screen = await open({
       mask: '000',

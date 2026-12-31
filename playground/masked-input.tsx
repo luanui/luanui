@@ -84,7 +84,11 @@ const options = [
   ['`deliver`', '`raw`', '`masked` also gives the fixed characters.'],
   ['`uppercase`', '`false`', 'Writes letters in upper case.'],
   ['`validate`', 'none', 'Your own check of a complete value, such as check digits.'],
-  ['`displayFormat`', 'none', 'Text of a valid value while the field is not focused.'],
+  [
+    '`displayFormat`',
+    'none',
+    'Text shown while the field is not focused, also of an incomplete value.',
+  ],
   ...singleOptions,
 ];
 

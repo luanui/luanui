@@ -121,7 +121,8 @@ function isCpf(value) {
 <MaskedInput
   mask="000.000.000-00"
   validate={(value) => isCpf(value) || 'Check the CPF.'}
-  displayFormat={(text) => `***.${text.slice(4, 11)}-**`}
+  // Also works with a number that is not complete.
+  displayFormat={(text) => text.replace(/^\d{1,3}/, '***').replace(/-\d*$/, '-**')}
 />;
 ```
 
@@ -176,7 +177,7 @@ With a list, the shortest shape that holds what was typed is used, or the one `s
 | `deliver` | `raw` | `masked` also delivers the fixed characters |
 | `uppercase` | `false` | Writes letters in upper case |
 | `validate` | None | Your own check of a complete value, such as check digits. `false` or a text refuses it |
-| `displayFormat` | None | Text shown while the field is not focused and the value is valid. Receives the masked and the raw text |
+| `displayFormat` | None | Text shown while the field is not focused. Receives the masked and the raw text, which may be incomplete |
 | `messages` | Built in | Replaces the error messages |
 
 `name`, `inputId`, `placeholder`, `describedBy`, `locale`, `size`, `disabled`, `readOnly`, `required`, `invalid`,
@@ -196,7 +197,8 @@ in the [Date Input](date-input.md).
 - A key that the shape does not take changes nothing, not even a selected part.
 - Erasing in the middle moves what follows back. When that would lose characters, as a digit of a plate moving to the
   place of a letter, nothing is erased and the cursor only moves. To change a character there, select it and type over it.
-- An incomplete or refused value is not hidden by `displayFormat`.
+- `displayFormat` also hides an incomplete or refused value, so it must accept a partial text. Only a saved value that
+  no shape holds is left as it is.
 - A saved value that no shape holds is shown as it is and reported, never cut by the component. Once the person edits it,
   only what the shape takes remains.
 - `validate` and `displayFormat` that throw are reported to `onError` once for the same content.

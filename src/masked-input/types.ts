@@ -36,7 +36,10 @@ export interface MaskedInputProps extends EntryProps {
    * `false` uses the built-in one.
    */
   validate?: (value: string) => boolean | string | void;
-  /** What is shown while the field is not focused, to hide part of a document. */
+  /**
+   * What is shown while the field is not focused, to hide part of a document. The text may be
+   * incomplete or refused.
+   */
   displayFormat?: (text: string, value: string) => string;
   messages?: MaskedMessages;
   onValueChange?: (change: MaskedInputChange) => void;
