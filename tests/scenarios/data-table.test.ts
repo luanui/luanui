@@ -1,6 +1,6 @@
 import axe from 'axe-core';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { frameworks } from '../hosts/every';
 import type { Options } from '../hosts/host';
 import '../../src/styles/theme.css';
@@ -806,11 +806,27 @@ describe('never another record, and nothing old as current', () => {
     expect(mark().getAttribute('aria-label')).toBe('No se pudo mostrar');
     // Nor is the value of the first column said in the name of the checkbox.
     table.set({ locale: 'en-US', selectable: true });
-    const names = () => table.boxes().map((box) => box.getAttribute('aria-label'));
+    // As a reader says it: the label of the box, then whatever the cell it points to shows.
+    const names = () =>
+      table.boxes().map((box) => {
+        const [, cell] = box.getAttribute('aria-labelledby')?.split(' ') || [];
+        const shows = cell ? ` ${document.getElementById(cell)!.textContent}` : '';
+        return box.getAttribute('aria-label') + shows;
+      });
     expect(names()).toEqual(['Select: Bruno', 'Select: 4']);
     expect((await axe.run(table.root)).violations).toEqual([]);
     table.set({ renderCell: broken });
     expect(names()).toEqual(['Select: 3', 'Select: 4']);
+    // A template that hides part of the value hides it from a reader too.
+    table.set({ renderCell: () => 'B***' });
+    expect(names()).toEqual(['Select: B***', 'Select: B***']);
+    await expect
+      .element(page.getByRole('checkbox', { name: 'Select: B***' }).first())
+      .toBeInTheDocument();
+    // One that shows nothing leaves the identifier, so the boxes can be told apart.
+    table.set({ renderCell: () => '' });
+    expect(names()).toEqual(['Select: 3', 'Select: 4']);
+    table.set({ renderCell: broken });
     expect(table.column(1)).toEqual(['⚠\uFE0E', '⚠\uFE0E']);
     table.set({ selectable: false, renderCell: undefined });
     // Nothing is written for a value that is not there.

@@ -40,6 +40,9 @@ function custom(make: () => unknown): Node | string | undefined {
 }
 
 const asText = (value: unknown) => (value === null || value === undefined ? '' : String(value));
+// Ids must not repeat between the tables of a page.
+let named = 0;
+
 const fill = (text: string, values: Record<string, string>) =>
   text.replace(/\{(\w+)\}/g, (_, name) => values[name]);
 
@@ -363,14 +366,24 @@ export function createDataTable(container: HTMLElement) {
       const content = element('div', { class: 'lu-data-table__value' });
       let own = config.renderCell && custom(() => config.renderCell!(row, { column, value }));
       // The template may be what hides the value, so a failed one never gives way to it.
-      if (config.renderCell && own === undefined) {
+      const failed = config.renderCell && own === undefined;
+      if (failed) {
         const words = texts().unshown;
         own = element('span', { role: 'img', 'aria-label': words, title: words }, '⚠\uFE0E');
-        // Nor is it said in the name of the checkbox.
-        if (column === columns[0])
-          box?.setAttribute('aria-label', `${texts().select}: ${asText(key)}`);
       }
       content.append(own ?? asText(value));
+      // The checkbox is named by what the cell shows, which a template may draw later, and never
+      // by the value it may hide. One that shows nothing to name it by leaves the identifier.
+      if (box && column === columns[0] && config.renderCell) {
+        const select = `${texts().select}:`;
+        if (failed || own === '') box.setAttribute('aria-label', `${select} ${asText(key)}`);
+        else {
+          box.id = `lu-data-table-${++named}`;
+          content.id = `${box.id}-name`;
+          box.setAttribute('aria-label', select);
+          box.setAttribute('aria-labelledby', `${box.id} ${content.id}`);
+        }
+      }
       const cell = element('td', { role: 'cell', 'data-align': column.align || 'start' }, content);
       if (config.narrow === 'stack') {
         // Seen beside the value when the titles are not above it. Readers have the titles.

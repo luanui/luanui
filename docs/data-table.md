@@ -306,8 +306,9 @@ shown". In the first column, the checkbox of the row is then named by the identi
 function that returns a text or an element. In React, Vue, Svelte and Angular the framework runs the template, so what
 happens when it throws is up to the framework.
 
-The name of a checkbox has the plain value of the first column, whatever its template draws. Keep what has to be hidden
-out of that column.
+A screen reader names the checkbox of a row by what the cell of the first column shows, so what a template hides there is
+hidden from it too. Without a template it is the value. When the cell shows nothing that names it, give the template text,
+such as the `alt` of an image.
 
 ## Events
 

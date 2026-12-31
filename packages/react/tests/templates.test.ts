@@ -3,7 +3,7 @@ import { createContext, createElement as h, useContext, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, test, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import {
   AttachmentInput,
   DataTable,
@@ -152,6 +152,7 @@ test('draws the cells, titles and messages of the table', async () => {
       h(DataTable, {
         columns,
         rows: people,
+        selectable: true,
         renderTitle: (column: { title: string }) => h('i', null, column.title.toUpperCase()),
         renderCell: (row: object, { value }: { value: unknown }) => h('em', null, String(value)),
       }),
@@ -165,6 +166,8 @@ test('draws the cells, titles and messages of the table', async () => {
   });
   await vi.waitFor(() => expect(all('tbody em')).toEqual(['Ana', 'Bia']));
   expect(all('thead i')).toEqual(['NAME']);
+  // The template, which React draws later, is also what names the checkbox of its row.
+  await expect.element(page.getByRole('checkbox', { name: 'Select: Ana' })).toBeInTheDocument();
   await vi.waitFor(() => expect(all('u')).toEqual(['nobody']));
   await vi.waitFor(() => expect(all('s')).toEqual(['down']));
 });
