@@ -13,6 +13,7 @@ import {
   plainOf,
   plainOfTyped,
   readPasted,
+  readTyped,
   regionOf,
   shifted,
 } from './decimal';
@@ -58,6 +59,9 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
   // The text while the field is used: without thousands separators, unless digits are shifted.
   let text = '';
   let reason: NumberReason | '' = '';
+  // The last text typed by hand, and its characters as typed: a "." may be shown as ",".
+  let typedText = '';
+  let typedRaw = '';
 
   const report = createReport<NumberInputChange>(() => config);
 
@@ -215,8 +219,9 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
 
   /** What was typed at one place of the text, or erased from it. */
   function typed({ inputType, data }: InputEvent): number {
-    // What could not be read is only erased, or typed over as in an empty field.
-    const lost = !!inputType && unread();
+    // What was pasted or received and could not be read is only erased, or typed over as in an
+    // empty field. What was typed by hand is edited where it is.
+    const lost = !!inputType && unread() && text !== typedText;
     const old = lost ? '' : text;
     const value = lost ? (data ?? '') : field.value;
     let caret = lost ? value.length : field.selectionStart!;
@@ -234,25 +239,29 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
       return text.length;
     }
     const { decimal } = regionOf(config.locale);
-    const head = old.slice(0, start);
-    const tail = old.slice(end);
-    // A whole number takes the separator of the region, so that what follows it is not joined.
-    const own = added === decimal;
-    // Either separator of the keyboard is the one of the region.
-    if (added === '.' || added === ',') added = decimal;
     if (added === '\u2212') added = '-';
-    const next = head + added + tail;
+    // The same length as the text, so a place in one is the same place in the other.
+    const raw = old === typedText ? typedRaw : old;
+    const next = raw.slice(0, start) + added + raw.slice(end);
     const allowed = places();
-    const shape = new RegExp(`^${negatives() ? '-?' : ''}\\d*(\\${decimal}\\d*)?$`);
+    const shown = readTyped(next, decimal, allowed);
+    const [, after = '', more] = next.split(decimal);
+    // After the separator of the region, what is beyond the places is refused. Only what adds is:
+    // erasing and fixing a saved number stay possible.
     const fits =
-      shape.test(next) &&
-      (added !== decimal || allowed !== 0 || own) &&
-      // Only what adds places is refused: erasing and fixing a saved number stay possible.
-      (!added || allowed === undefined || (next.split(decimal)[1]?.length || 0) <= allowed);
+      new RegExp(`^${negatives() ? '-?' : ''}[\\d.,${decimal}]*$`).test(next) &&
+      (shown !== next ||
+        (more === undefined && (allowed === undefined || after.length <= allowed)));
     if (added && !fits) return lost ? text.length : end;
-    text = next;
-    plain = plainOfTyped(text, decimal);
-    check();
+    typedRaw = next;
+    typedText = text = shown ?? next;
+    if (shown === null) {
+      plain = null;
+      reason = 'ambiguous';
+    } else {
+      plain = plainOfTyped(text, decimal);
+      check();
+    }
     // Only the minus and the separator are not yet a number, and nothing is empty.
     if (!text) reason = '';
     return inputType === 'deleteContentForward' && !added ? start : start + added.length;

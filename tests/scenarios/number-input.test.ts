@@ -34,7 +34,9 @@ inSource('typing a number', 'NumberInput', (open) => {
     await screen.press('72.5');
     expect(screen.field.value).toBe('72,5');
     expect(screen.last()).toEqual({ value: '72.5', reason: null, text: '72,5' });
-    await screen.press('9,x-');
+    // With the separator of the region, what is beyond the places is only refused.
+    screen.field.select();
+    await screen.press('72,59,x-');
     expect(screen.field.value).toBe('72,5');
     expect(screen.field.selectionStart).toBe(4);
     const unit = screen.find('.lu-number-input__unit');
@@ -265,9 +267,69 @@ inSource('typing a number', 'NumberInput', (open) => {
     await screen.press('72,5');
     expect(screen.field.value).toBe('72,');
     expect(screen.last().value).toBe('72');
-    screen.field.select();
-    // The separator of thousands is only ignored.
+  });
+
+  test('never reads a separator of thousands as the decimal one', async () => {
+    const screen = await open(price);
+    const money = { currency: 'BRL', decimals: undefined };
+    const whole = { currency: undefined, decimals: 0 };
+    const free = { currency: undefined, decimals: undefined };
+    const us = { locale: 'en-US', decimals: 2 };
+    // Options, what is typed, what the field shows, and the value, which is `null` in doubt.
+    for (const [options, typed, shown, value] of [
+      [money, '1.500', '1.500', null],
+      [money, '36.8', '36,8', '36.8'],
+      [money, '72,5', '72,5', '72.5'],
+      [money, '1500', '1500', '1500'],
+      [money, '1.500,00', '1.500,00', null],
+      [money, '1.234.567', '1.234.567', null],
+      // The 4 is refused, as always after the separator of the region.
+      [money, '1,234.56', '1,23.56', null],
+      [{ currency: undefined, decimals: 1 }, '36.85', '36.85', null],
+      [whole, '72.5', '72.5', null],
+      [whole, '1.500', '1.500', null],
+      [free, '1.500', '1.500', null],
+      [free, '1.5000', '1,5000', '1.5000'],
+      [free, '0.125', '0,125', '0.125'],
+      [us, '1,500', '1,500', null],
+      [us, '1,500.00', '1,500.00', null],
+      [us, '36,8', '36.8', '36.8'],
+    ] as const) {
+      await screen.set(options);
+      screen.field.select();
+      await screen.press(typed);
+      expect([screen.field.value, screen.last().value], typed).toEqual([shown, value]);
+      expect(screen.last().reason, typed).toBe(value === null ? 'ambiguous' : null);
+      expect(screen.sent(), typed).toEqual([value ?? '']);
+    }
+  });
+
+  test('keeps a number in doubt until it is corrected', async () => {
+    const screen = await open({ ...price, step: 1 });
     await screen.press('1.500');
+    await screen.press('x{ArrowUp}');
+    await screen.leave();
+    expect(screen.field.value).toBe('1.500');
+    expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+    screen.field.focus();
+    // Typing goes on in the text, and erasing leaves the doubt.
+    await screen.press('{End}0');
+    expect(screen.field.value).toBe('1.5000');
+    await screen.press('{Backspace}{Backspace}');
+    expect(screen.field.value).toBe('1,50');
+    expect(screen.last()).toEqual({ value: '1.50', reason: null, text: '1,50' });
+    // Still the separator of the keypad.
+    await screen.press('0');
+    expect(screen.field.value).toBe('1.500');
+    // A separator put in the middle of a number.
+    screen.field.select();
+    await screen.press('1500');
+    screen.select(1);
+    await screen.press('.');
+    expect(screen.field.value).toBe('1.500');
+    expect(screen.field.selectionStart).toBe(2);
+    expect(screen.last().reason).toBe('ambiguous');
+    await screen.press('{Backspace}');
     expect(screen.last().value).toBe('1500');
   });
 

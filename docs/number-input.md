@@ -131,11 +131,23 @@ in the [Date Input](date-input.md).
 
 ## Typing
 
-A dot or a comma typed in a field with decimal places is its decimal separator, never a separator of thousands: in
-`pt-BR`, typing `1.500` in a price gives `1,50`, and the last zero is not accepted.
+A numeric keypad may give a dot or a comma, so either one is taken as the decimal separator of the region: in `pt-BR`,
+`36.8` is shown as `36,8`. When the one that is not of the region may mean something else, such as a separator of
+thousands, the field keeps what was typed, reports `ambiguous` and delivers no value. That is when it:
 
-In a whole number, such as with `decimals={0}`, the decimal separator of the region stays in the field and no digit
-follows it, so `72,5` in `pt-BR` gives `72`, not `725`. The other separator is ignored.
+- is followed by exactly three digits, after one to three digits that do not start with zero: `1.500`, even where three
+  places are allowed;
+- is followed by more digits than the places allowed: `36.85` with one place, `72.5` in a whole number;
+- comes with another separator: `1.500,00`, `1.234.567`.
+
+In `en-US` the comma is the one that is not of the region, so `1,500` is ambiguous.
+
+While ambiguous, typing and erasing change the text where it is, and the error leaves once the text has a single
+reading: erasing the last zero of `1.500` gives `1,50`. As this is judged at each key, `onValueChange` delivers `1.50`
+before that zero arrives. A number with three places, such as `1.250` kg, is typed with the separator of the region.
+
+The separator of the region is never in doubt: a digit beyond the places allowed is not accepted. In a whole number,
+such as with `decimals={0}`, it stays in the field and no digit follows it, so `72,5` in `pt-BR` gives `72`, not `725`.
 
 With `fromSmallest`, a saved number with more decimal places than the field writes is replaced by what is typed next,
 or erased. Its digits are never moved to another place.

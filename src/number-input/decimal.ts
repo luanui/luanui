@@ -70,6 +70,24 @@ export function plainOfTyped(text: string, decimal: string): string | null {
   return NEGATIVE_ZERO.test(plain) ? null : plain;
 }
 
+/**
+ * What was typed by hand, as the field shows it. A "." or a "," that is not the decimal separator
+ * of the region is taken for it, as a keypad may give it. `null` when it may be something else, such
+ * as a separator of thousands: the text then has two readings.
+ *
+ * @param typed Digits, a minus and the separators as they were typed
+ * @param places Decimal places allowed, or `undefined` for any
+ */
+export function readTyped(typed: string, decimal: string, places?: number): string | null {
+  const marks = typed.replace(/[-\d]/g, '');
+  // Nothing but separators of the region.
+  if (!marks.split(decimal).join('')) return typed;
+  if (marks.length > 1) return null;
+  const after = typed.split(marks)[1].length;
+  const thousands = after === 3 && /^-?[1-9]\d{0,2}\D/.test(typed);
+  return thousands || after > (places ?? after) ? null : typed.replace(marks, decimal);
+}
+
 export const local = (plain: string, decimal: string): string => plain.replace('.', decimal);
 
 /** With the thousands separators of the region. */

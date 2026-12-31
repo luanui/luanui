@@ -8,6 +8,7 @@ import {
   plainOf,
   plainOfTyped,
   readPasted,
+  readTyped,
   regionOf,
   shifted,
 } from '../../src/number-input/decimal';
@@ -51,6 +52,19 @@ describe('decimal text', () => {
     expect(['', '-', ',', '-0', '-0,0'].map((text) => plainOfTyped(text, ','))).toEqual(
       Array(5).fill(null),
     );
+  });
+
+  test('takes the other separator for the decimal one only without doubt', () => {
+    expect(readTyped('36.8', ',', 2)).toBe('36,8');
+    expect(readTyped('1234.567', ',')).toBe('1234,567');
+    expect(readTyped('-.500', ',', 3)).toBe('-,500');
+    expect(readTyped('72,5', ',', 0)).toBe('72,5');
+    expect(readTyped('36,8', '.', 1)).toBe('36.8');
+    expect(
+      ['1.500', '-12.500', '1.5,', '1,2.', '1.2.'].map((text) => readTyped(text, ',')),
+    ).toEqual(Array(5).fill(null));
+    expect(readTyped('36.85', ',', 1)).toBeNull();
+    expect(readTyped('72.5', ',', 0)).toBeNull();
   });
 
   test('knows where the sign of a currency goes', () => {
