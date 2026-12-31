@@ -13,11 +13,14 @@ export type { TimeSlots } from '../core/picker';
 export { wheels } from './wheels';
 export type { WheelsOptions } from './wheels';
 
-/** One picker on phones and another elsewhere, decided when the input starts. */
+/**
+ * One picker on phones and another elsewhere, decided when the input starts. On a server, which has
+ * no screen, it gives the other one.
+ */
 export function byDevice(
   phone: Picker,
   other: Picker,
   query = '(pointer: coarse) and (max-width: 599px)',
 ): Picker {
-  return matchMedia(query).matches ? phone : other;
+  return typeof matchMedia === 'function' && matchMedia(query).matches ? phone : other;
 }

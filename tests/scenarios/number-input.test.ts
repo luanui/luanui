@@ -643,6 +643,51 @@ inSource('typing a number', 'NumberInput', (open) => {
     ]);
   });
 
+  test('never moves what is pasted or typed over a part from the smallest place', async () => {
+    const screen = await open({ ...price, fromSmallest: true, value: '12.34' });
+    // Where, how, what is written, what the field shows, and the value, which is `null` in doubt.
+    for (const [from, to, way, written, shown, value] of [
+      [3, 5, 'paste', '5,00', '12,5,00', null],
+      [0, 0, 'paste', '50,00', '50,0012,34', null],
+      [5, 5, 'paste', '5,00', '12,345,00', null],
+      [3, 5, 'paste', '5', '12,5', null],
+      [3, 5, 'paste', '56', '12,56', '12.56'],
+      [3, 5, 'press', ',00', '12,,00', null],
+      [2, 5, 'press', ',00', '12,00', '12.00'],
+      [1, 1, 'press', ',', '1,2,34', null],
+    ] as const) {
+      await screen.set({ value: null });
+      await screen.set({ value: '12.34' });
+      screen.select(from, to);
+      await settle();
+      // What a browser says of a paste.
+      if (way === 'paste') {
+        screen.field.setRangeText(written, from, to, 'end');
+        const event = { inputType: 'insertFromPaste', data: written };
+        screen.field.dispatchEvent(new InputEvent('input', event));
+      } else await screen.press(written);
+      expect([screen.field.value, screen.last().value], written).toEqual([shown, value]);
+    }
+    screen.field.select();
+    await screen.press('-');
+    screen.field.value = '-500';
+    const event = { inputType: 'insertFromPaste', data: '500' };
+    screen.field.dispatchEvent(new InputEvent('input', event));
+    expect(screen.field.value).toBe('-500');
+    expect(screen.last().reason).toBe('unreadable');
+  });
+
+  test('takes a decimals of null as none, and leaves out zeros beyond the places', async () => {
+    const screen = await open({ locale: 'pt-BR', decimals: null });
+    await screen.press('72,5');
+    expect(screen.last().value).toBe('72.5');
+    await screen.set({ decimals: 1, value: '72.50' });
+    expect([screen.field.value, screen.field.validationMessage]).toEqual(['72,5', '']);
+    expect(screen.sent()).toEqual(['72.5']);
+    await screen.set({ decimals: 0, value: '8.00' });
+    expect(screen.field.value).toBe('8');
+  });
+
   // What the forms of Angular use.
   test('takes a value written by a form over what was typed', () => {
     const root = document.body.appendChild(document.createElement('div'));

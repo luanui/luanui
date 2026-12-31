@@ -37,13 +37,15 @@ value of `name` for each tag.
 | `min`, `max` | None | How many tags |
 | `separators` | `,` | Characters that end a word and split pasted text. A line always does |
 | `maxVisible` | All | Tags shown while the input is not in use. The others are counted |
-| `renderTag` | The name | Content of each tag |
+| `renderTag` | The name | Content of each tag. Not used while the record of an identifier is not known |
 | `mode` | `lookup` | `select` opens a panel, which stays open to choose more |
 
 The data, the search, the sub-search, the buttons of the application and the appearance are those of the
 [Lookup](lookup.md). In the sub-search several records are marked and confirmed together.
 
-A new word is `text` with `allow="words"` and `{ new: text }` with `allow="both"`. Its tag has a dashed border.
+A new word is `text` with `allow="words"` and `{ new: text }` with `allow="both"`. Its tag has a dashed border. With
+`both`, the full name of a record in `options` or in the open list, written in any case and with or without accents,
+adds the record. What was refused stays in the field, to be corrected.
 
 ## Templates
 

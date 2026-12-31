@@ -162,7 +162,10 @@ sent or has failed, the form is not valid. A file still being looked at is not s
 ## Choosing and replacing
 
 Without `multiple`, the new file replaces the old one only after it passes every rule, `photo` and `check`; then
-`beforeRemove` is asked. A refused file leaves the old one where it was.
+`beforeRemove` is asked. A refused file leaves the old one where it was. A saved file with `removable: false` is never
+replaced: the new file is refused.
+
+A `readOnly` input still sends its files with the form, and is not validated, as the native read-only fields.
 
 `maxSize` and `maxTotalSize` are measured on what is delivered, so with `photo` an image is measured after it is
 prepared.
@@ -212,7 +215,7 @@ each file are kept beside your content.
 - `camera` opens the camera on phones, and adds a button to choose a file that is already there.
 - `removeLocation` draws each image again, so it goes without the place where it was taken or other data about it. An
   image the browser cannot draw is refused. An image that arrives without a type is known by the end of its name. Videos
-  and other files are delivered as they are.
+  and other files are delivered as they are. A GIF that is drawn again is delivered as PNG, which keeps its transparency.
 - `maxSide` reduces larger images.
 
 Only applications that import `photo` receive its code.

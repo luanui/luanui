@@ -36,7 +36,12 @@ describe('parseFormat', () => {
 
   test('requires a century rule for two-digit years', () => {
     expect(() => parseFormat('dd/MM/yy')).toThrow(/resolveYear/);
-    expect(parseFormat('dd/MM/yy', resolveYear)[2]).toEqual({ kind: 'y', size: 2, after: '' });
+    expect(parseFormat('dd/MM/yy', resolveYear)[2]).toEqual({
+      kind: 'y',
+      size: 2,
+      after: '',
+      century: resolveYear,
+    });
   });
 });
 

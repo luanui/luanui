@@ -66,6 +66,7 @@ function sortRows(rows: TableRow[], sort: TableSort, locale?: string): TableRow[
 interface Drawn {
   node: HTMLTableRowElement;
   box?: HTMLInputElement;
+  row: TableRow;
   /** What the row was drawn from: the options and the content of the record. */
   look: string;
   data: unknown;
@@ -352,7 +353,9 @@ export function createDataTable(container: HTMLElement) {
     head.replaceChildren(row);
   }
 
-  function buildRow(row: TableRow, key: RowKey | undefined, columns: TableColumn[]) {
+  function buildRow(row: TableRow, id: string, columns: TableColumn[]) {
+    const key = keyOf(row);
+    const unique = idOf(row) !== undefined;
     const node = element('tr', { role: 'row' });
     let box: HTMLInputElement | undefined;
     if (isOn(config.selectable)) {
@@ -364,7 +367,9 @@ export function createDataTable(container: HTMLElement) {
     for (const column of columns) {
       const value = valueOf(row, column.key);
       const content = element('div', { class: 'lu-data-table__value' });
-      let own = config.renderCell && custom(() => config.renderCell!(row, { column, value }));
+      // Tells the templates of a framework that it is the same cell, also with another record.
+      const given = { column, value, spot: unique ? `${column.key}/${id}` : undefined };
+      let own = config.renderCell && custom(() => config.renderCell!(row, given));
       // The template may be what hides the value, so a failed one never gives way to it.
       const failed = config.renderCell && own === undefined;
       if (failed) {
@@ -428,8 +433,9 @@ export function createDataTable(container: HTMLElement) {
         // A record that points to itself is only the same while it is the same object.
       }
       let made = drawn.get(id);
-      if (made?.look !== look || made.data !== data) {
-        made = { ...buildRow(row, key, columns), look, data };
+      // A template also receives the record itself, which may be another one with the same content.
+      if (made?.look !== look || made.data !== data || (config.renderCell && made.row !== row)) {
+        made = { ...buildRow(row, id, columns), row, look, data };
       }
       next.set(id, made);
       const unique = idOf(row);

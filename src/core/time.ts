@@ -21,6 +21,8 @@ const two = (value: number) => pad(value, 2);
 const range = (from: number, to: number, step = 1) =>
   Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, index) => from + index * step);
 
+const divisor = (one: number, other: number): number => (other ? divisor(other, one % other) : one);
+
 /** The parts of the text already complete: `yyyy-MM-dd`, then `THH:mm:ss` when there is a time too. */
 export function draftOf(text: string, fields: Field[], century?: (year: number) => number): string {
   const parts = splitText(text, fields);
@@ -59,6 +61,8 @@ function move(wall: string, kind: string, amount: number, step: number): string 
 export function timePicking(zone: string, step: number, fields: Field[]): TimePicking {
   const twelve = fields.some((field) => field.kind === 'h');
   const interval = step || 1;
+  // The minutes that some hour allows: with a step of 45, also 15 and 30.
+  const minutes = divisor(interval, 60);
 
   return {
     zone,
@@ -70,7 +74,10 @@ export function timePicking(zone: string, step: number, fields: Field[]): TimePi
         minute: 'numeric',
       }).formatToParts(new Date());
       const part = (type: string) => +clock.find((item) => item.type === type)!.value;
-      return { H: part('hour'), m: part('minute') - (part('minute') % interval), s: 0 };
+      // The last allowed time of the day.
+      let at = part('hour') * 60 + part('minute');
+      at -= at % interval;
+      return { H: Math.floor(at / 60), m: at % 60, s: 0 };
     },
     write: ({ H, m, s }: Choice) => `${two(H)}:${two(m)}:${two(s)}`,
     row({ time, locale, custom, chosen, done }) {
@@ -122,8 +129,8 @@ export function timePicking(zone: string, step: number, fields: Field[]): TimePi
       const minute: WheelColumn = {
         name: 'm',
         label: texts.minute,
-        values: range(0, 59, interval),
-        read: (choice) => choice.m - (choice.m % interval),
+        values: range(0, 59, minutes),
+        read: (choice) => choice.m - (choice.m % minutes),
         write: (choice, value) => {
           choice.m = value;
           choice.s = 0;

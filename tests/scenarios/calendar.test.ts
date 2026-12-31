@@ -232,6 +232,10 @@ inReact('calendar', (start) => {
     expect(byDevice(wheels(), calendar(), '(min-width: 1px)').type).toBe('wheels');
     expect(byDevice(wheels(), calendar(), '(max-width: 1px)').type).toBe('calendar');
     expect(byDevice(wheels(), calendar()).type).toBe('calendar');
+    // A server has no screen to ask about.
+    vi.stubGlobal('matchMedia', undefined);
+    expect(byDevice(wheels(), calendar()).type).toBe('calendar');
+    vi.unstubAllGlobals();
   });
 });
 

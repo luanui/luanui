@@ -31,7 +31,11 @@ export function createSnippets(context: Map<unknown, unknown>, snippets: () => S
       mounted.delete(id);
     }
     for (const place of drawn) {
-      if (mounted.has(place.id)) continue;
+      const old = mounted.get(place.id);
+      if (old) {
+        (old as { update(args: unknown[]): void }).update(templateArgs(place));
+        continue;
+      }
       const props = { snippet: () => snippets()[place.template], args: templateArgs(place) };
       mounted.set(place.id, mount(Template, { target: place.host, context, props }));
     }

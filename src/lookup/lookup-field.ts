@@ -24,6 +24,8 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
   let depends: string | undefined;
   let pending: LookupChange | undefined;
   let finding: AbortController | undefined;
+  // Set while a record is checked again, to report it when it no longer applies.
+  let recheck = false;
   // What was already asked of the application, so it is not asked again on each update.
   let asked = '';
   let options: LookupRecord[] | undefined;
@@ -94,6 +96,7 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
         // A chosen record may have a new name.
         if (!found || found === record) return;
         record = found;
+        reason = '';
         show();
       },
     },
@@ -111,10 +114,9 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
     },
   });
 
-  /** A record that is not available keeps its identifier. */
+  /** A record that is not known keeps its identifier. */
   function delivered() {
-    if (reason === 'unchosen') return null;
-    if (!record) return reason === 'unavailable' ? id : null;
+    if (!record) return id;
     return config.deliver === 'record' ? record : id;
   }
 
@@ -180,11 +182,20 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
   function take(next: LookupRecord | null): void {
     finding?.abort();
     finding = undefined;
+    recheck = false;
     record = next;
     id = next === null ? null : chooser.accessOf().id(next);
     reason = '';
     show();
     report();
+  }
+
+  /** Shows what was found, and tells the application when it no longer applies. */
+  function verdict(): void {
+    show();
+    if (!recheck || (!record && !reason)) return;
+    recheck = false;
+    if (reason === 'unavailable') report();
   }
 
   /** Asks the application for the record of a saved identifier. */
@@ -196,12 +207,12 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
     reason = '';
     if (found !== undefined) {
       record = found;
-      return show();
+      return verdict();
     }
     record = null;
     if (!config.find) {
       if (config.options?.length) reason = 'unavailable';
-      return show();
+      return verdict();
     }
     asked = keyOf(wanted);
     const controller = (finding = new AbortController());
@@ -210,7 +221,7 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
       finding = undefined;
       record = next ?? null;
       reason = next === undefined ? problem : '';
-      show();
+      verdict();
     };
     const fail = (error: unknown) => {
       if (controller.signal.aborted) return;
@@ -244,6 +255,7 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
     finding = undefined;
     reason = '';
     pending = undefined;
+    recheck = false;
     if (value === null || value === undefined || value === '') {
       id = record = null;
       show();
@@ -315,9 +327,8 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
       const { key } = event;
       if (event.ctrlKey || event.metaKey || config.disabled || config.readOnly) return;
       if (chooser.popup.isOpen()) {
-        if (key === 'Tab') chooser.popup.close();
         // Enter with no option active finishes, as with the list closed.
-        else if (!chooser.popup.key(event) && key === 'Enter') commit();
+        if (!chooser.popup.key(event) && key === 'Enter') commit();
         return;
       }
       if (key === 'Enter' && !select()) return commit();
@@ -351,7 +362,7 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
       const incoming = next.value === undefined ? undefined : keyFor(next.value);
       const dependency = JSON.stringify(next.dependsOn);
       // Kept before anything is reported: the application may update again at once.
-      const renewed = depends !== undefined && depends !== dependency;
+      const renewed = started && depends !== dependency;
       const before = options;
       depends = dependency;
       options = next.options;
@@ -362,12 +373,11 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
       if (incoming !== received) {
         received = incoming;
         // The application giving back what it received changes nothing.
-        const current = keyOf(delivered() === null ? null : id);
-        if (incoming !== undefined && incoming !== current) set(next.value);
+        if (incoming !== undefined && incoming !== keyOf(id)) set(next.value);
         else redraw();
       } else if (renewed && keyOf(id)) {
+        recheck = true;
         resolve();
-        if (reason === 'unavailable') report();
       } else if (keyOf(id) && !record && !finding && canResolve(before)) resolve();
       else if (typeof next.value === 'object' && next.value && keyFor(next.value) === keyOf(id)) {
         record = next.value;

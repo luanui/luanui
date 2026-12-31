@@ -391,6 +391,17 @@ describe('a signature input', () => {
     expect(screen.sent('sign-saved')).toEqual(['/a.png']);
     screen.set({ disabled: true });
     expect(screen.sent('sign-saved')).toEqual([]);
+
+    // A disabled fieldset around it does the same as the option.
+    screen.set({ disabled: false, readOnly: false, value: null });
+    const fieldset = screen.form.appendChild(document.createElement('fieldset'));
+    fieldset.disabled = true;
+    fieldset.append(screen.root);
+    draw(screen, ...LINE);
+    expect(screen.events.onValueChange).not.toHaveBeenCalled();
+    fieldset.disabled = false;
+    draw(screen, ...LINE);
+    expect(screen.events.onValueChange).toHaveBeenCalledTimes(1);
   });
 
   test('uses the label, the language and the styles of the application', async () => {

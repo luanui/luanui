@@ -1,7 +1,7 @@
 import { onMount, onUnMount, onUpdate, useMetadata, useRef, useStore } from '@builder.io/mitosis';
 import { parseDate } from '../core/calendar-date';
 import { decode, encode, formText, valueKey } from '../core/codec';
-import { editText } from '../core/edit';
+import { editText, isoDate } from '../core/edit';
 import {
   browserEvent,
   dateOf,
@@ -158,7 +158,8 @@ export default function DateInput(props: DateInputProps) {
       const input = event.target as HTMLInputElement;
       const fields = parseFormat(state.pattern, props.resolveYear);
       const caret = input.selectionStart || 0;
-      const edit = editText(state.text, input.value, caret, fields, erasesForward(event));
+      const forward = erasesForward(event);
+      const edit = editText(state.text, input.value, caret, fields, forward, isoDate);
       const changed = edit.text !== state.text;
       input.value = edit.text;
       input.setSelectionRange(edit.caret, edit.caret);
@@ -282,6 +283,7 @@ export default function DateInput(props: DateInputProps) {
     props.min,
     props.max,
     props.unavailableWeekdays,
+    props.isUnavailable,
     props.messages,
   ]);
 

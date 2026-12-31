@@ -81,7 +81,9 @@ function handling(options: PhotoOptions): PhotoHandling {
       canvas.height = Math.max(1, Math.round(image.height * scale));
       canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
       image.close();
-      const type = /^image\/(png|webp)$/.test(file.type) ? file.type : 'image/jpeg';
+      // A GIF may be transparent, which JPEG cannot keep.
+      const wanted = file.type === 'image/gif' ? 'image/png' : file.type;
+      const type = /^image\/(png|webp)$/.test(wanted) ? wanted : 'image/jpeg';
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.92));
       if (!blob) throw new Error('luanui: the image could not be written');
       // A browser that does not write the type asked for writes PNG.

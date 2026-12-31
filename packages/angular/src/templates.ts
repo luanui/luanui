@@ -43,7 +43,7 @@ abstract class TemplateDirective implements OnInit, OnDestroy {
     inject(Toaster, { optional: true }) ??
     inject(DataTable, { optional: true }) ??
     inject(Schedule)) as unknown as Holder;
-  private readonly views = new Map<number, EmbeddedViewRef<unknown>>();
+  private readonly views = new Map<number, EmbeddedViewRef<object>>();
   private readonly templates = createTemplates((drawn) => this.sync(drawn));
 
   ngOnInit(): void {
@@ -66,12 +66,15 @@ abstract class TemplateDirective implements OnInit, OnDestroy {
       this.views.delete(id);
     }
     for (const place of drawn) {
-      if (this.views.has(place.id)) continue;
       const { record, column, name, text } = place.props;
-      const view = this.anchor.createEmbeddedView(this.template, {
-        ...place.props,
-        $implicit: record ?? column ?? name ?? text,
-      });
+      const context = { ...place.props, $implicit: record ?? column ?? name ?? text };
+      const old = this.views.get(place.id);
+      if (old) {
+        Object.assign(old.context, context);
+        old.detectChanges();
+        continue;
+      }
+      const view = this.anchor.createEmbeddedView<object>(this.template, context);
       view.detectChanges();
       place.host.append(...view.rootNodes);
       this.views.set(place.id, view);

@@ -291,7 +291,7 @@ A patient sends a photo of a document from a phone.
   | Number Input | 10 KB |
   | Attachment Input | 10 KB |
   | Camera options, in addition to the above | 3 KB |
-  | All three components, without the camera options | 19 KB |
+  | All three components, without the camera options | 19.5 KB |
 
   The first targets (5, 5, 8 and 14 KB) were raised after measuring, as their assumption allowed: see the plan.
 

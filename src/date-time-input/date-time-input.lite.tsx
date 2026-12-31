@@ -341,6 +341,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
     props.max,
     props.step,
     props.unavailableWeekdays,
+    props.isUnavailable,
     props.messages,
   ]);
 

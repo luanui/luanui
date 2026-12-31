@@ -473,6 +473,13 @@ describe('a time range', () => {
     );
     await userEvent.keyboard('{Escape}');
 
+    // A time that is not in the list is not replaced by Enter.
+    screen.set({ value: { start: '22:15', end: '23:00' } });
+    await userEvent.click(screen.start);
+    expect(screen.options().length).toBeGreaterThan(0);
+    await userEvent.keyboard('{Enter}');
+    expect(screen.values()).toEqual(['22:15', '23:00']);
+
     // The wheel chooses instead of typing, as in the Time Select.
     screen.set({ picker: wheels(), value: { start: '23:00', end: '00:00' } });
     expect(screen.root.querySelectorAll('.lu-time-list')).toHaveLength(0);

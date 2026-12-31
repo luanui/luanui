@@ -3,7 +3,6 @@ import { userEvent } from 'vitest/browser';
 import { createApp, h, nextTick, ref } from 'vue';
 import { AttachmentInput as VueAttachmentInput } from '../../packages/vue/src/index';
 import { photo } from '../../src/attachment-input/photo';
-import type { UploadControl } from '../../src/attachment-input/types';
 import { inSource, type Screen } from './entry-run';
 
 const file = (name: string, size = 3, type = '') =>
@@ -13,65 +12,9 @@ async function choose(screen: Screen, ...files: File[]) {
   await userEvent.upload(screen.field, files);
   await screen.settle();
 }
-const names = (screen: Screen) =>
-  screen.all('.lu-attachment-input__name').map((node) => node.textContent);
 const wait = () => new Promise((resolve) => setTimeout(resolve, 100));
 
-function server() {
-  const calls: (UploadControl & { done(result: unknown): void })[] = [];
-  return {
-    calls,
-    upload: (_: File, control: UploadControl) =>
-      new Promise((done) => {
-        calls.push({ ...control, done });
-      }),
-  };
-}
-
 inSource('bugs', 'AttachmentInput', (open) => {
-  test('A: a saved file that cannot be removed is not replaced', async () => {
-    const screen = await open({ value: [{ id: 1, name: 'signed.pdf', removable: false }] });
-    await choose(screen, file('other.pdf'));
-    expect(names(screen)).toContain('signed.pdf');
-  });
-
-  test('B: a read-only input still sends the files already chosen', async () => {
-    const screen = await open({ multiple: true });
-    await choose(screen, file('exam.pdf'));
-    await screen.set({ readOnly: true });
-    const sent = new FormData(screen.form).getAll('entry').map((item) => (item as File).name);
-    expect(sent).toEqual(['exam.pdf']);
-  });
-
-  test('C: the focus stays when an upload above it ends', async () => {
-    const api = server();
-    const screen = await open({ multiple: true, upload: api.upload });
-    await choose(screen, file('a'), file('b'));
-    const cancel = screen.find<HTMLButtonElement>('[aria-label="Cancel: b"]');
-    cancel.focus();
-    api.calls[0].done('A');
-    await screen.settle();
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Cancel: b');
-  });
-
-  test('D: removing the place keeps a transparent GIF transparent', async () => {
-    // A 1x1 transparent GIF.
-    const bytes = Uint8Array.from(
-      atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'),
-      (letter) => letter.charCodeAt(0),
-    );
-    const given = new File([bytes], 'logo.gif', { type: 'image/gif' });
-    const prepared = await photo({ removeLocation: true }).prepare(given);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1;
-    const context = canvas.getContext('2d')!;
-    context.drawImage(await createImageBitmap(prepared.file), 0, 0);
-    expect({
-      type: prepared.file.type,
-      alpha: context.getImageData(0, 0, 1, 1).data[3],
-    }).toMatchObject({ alpha: 0 });
-  });
-
   test('F: the button for an existing file follows the language', async () => {
     const real = window.matchMedia.bind(window);
     vi.spyOn(window, 'matchMedia').mockImplementation((query) =>

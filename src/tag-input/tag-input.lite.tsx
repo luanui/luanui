@@ -137,6 +137,8 @@ export default function TagInput(props: TagInputProps) {
     state.refresh();
   }, [
     props.value,
+    // Read so that Vue sees a list changed in place.
+    String(props.value),
     props.options,
     props.search,
     props.find,

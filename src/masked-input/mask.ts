@@ -210,10 +210,11 @@ export function edit(change: Change, shapes: Shape[], rule?: ShapeRule, uppercas
   // A full text has no room, so what is typed takes the place of what follows.
   const longest = Math.max(...shapes.map((item) => item.slots.length));
   const over = Math.max(0, head.length + typed.length + tail.length - longest);
-  const next = take('', head + typed + tail.slice(over), shapes, rule, uppercase);
-  // Nothing typed fits, or erasing a part would take with it what follows, as in a plate where a
+  const rest = tail.slice(over);
+  const next = take('', head + typed + rest, shapes, rule, uppercase);
+  // Nothing typed fits, or the change would take with it what follows, as in a plate where a
   // digit would move to the place of a letter. The text stays as it was.
-  if (added ? !typed : next.length < head.length + tail.length) {
+  if ((added && !typed) || next.length < head.length + typed.length + rest.length) {
     if (added || end - start > 1) return { raw, text, caret: start, end };
     // Erasing one character still moves the cursor past it.
     const at = forward ? end : start;

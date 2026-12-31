@@ -141,7 +141,7 @@ export function createMaskedInput(container: HTMLElement, field: HTMLInputElemen
     load(value === null || value === undefined ? '' : String(value));
   }
 
-  const sync = createSync(set, delivered);
+  const sync = createSync(set, delivered, container);
 
   const entry = createEntry(container, field, {
     focus: () => paint(),

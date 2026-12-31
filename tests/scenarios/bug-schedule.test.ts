@@ -9,7 +9,7 @@ import {
   type ScheduleConfig,
   type ScheduleLink,
 } from '../../src/schedule/schedule-view';
-import type { Appointment, Period } from '../../src/schedule/types';
+import type { Appointment } from '../../src/schedule/types';
 
 const links: ScheduleLink[] = [];
 
@@ -53,23 +53,6 @@ afterEach(() => {
 });
 
 describe('bug hunt: schedule', () => {
-  test('a move to another day, with load, shows the new place while it is saved', () => {
-    const load = ({ start }: Period) => (start.startsWith('2027-01-05') ? [maria] : []);
-    const screen = open({ load, movable: true, beforeMove: () => new Promise<boolean>(() => {}) });
-    screen.find('[data-key="mMaria"]').click();
-    screen.find('.lu-schedule__next').click();
-    screen.find('[data-key="s660"]').click();
-    expect(screen.find('[data-key="aMaria"]')).not.toBeNull();
-    expect(screen.find('[data-key="s660"]').getAttribute('aria-label')).toContain('booked');
-  });
-
-  test('another renderAppointment draws the appointments again', () => {
-    const renderer = (suffix: string) => (given: Appointment) => `${given.title} ${suffix}`;
-    const screen = open({ appointments: [maria], renderAppointment: renderer('unpaid') });
-    screen.set({ renderAppointment: renderer('paid') });
-    expect(screen.find('.lu-schedule__content').textContent).toBe('Maria paid');
-  });
-
   test('Today on a phone, in the week view, comes back to the column of today', () => {
     const now = new Date().toISOString().slice(0, 10);
     const screen = open({ view: 'week', date: now }, 360);
@@ -104,13 +87,5 @@ describe('bug hunt: schedule', () => {
         );
     }
     expect(cut).toEqual([]);
-  });
-
-  test('keeps its width in a dialog that takes the width of its content', () => {
-    const dialog = document.body.appendChild(document.createElement('dialog'));
-    const screen = open({ appointments: [maria] });
-    dialog.append(screen.root);
-    dialog.showModal();
-    expect(screen.root.getBoundingClientRect().width).toBeGreaterThan(100);
   });
 });

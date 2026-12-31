@@ -134,3 +134,72 @@ describe('define', () => {
     expect(customElements.get('lu-sample')).toBe(Sample);
   });
 });
+
+test('value = null again empties what was written since, and keeps what delivers nothing yet', () => {
+  const seen: unknown[] = [];
+  class Held extends Sample {
+    state: Record<string, unknown> = { known: '', received: '' };
+    constructor() {
+      super();
+      this.update = vi.fn(() => void seen.push([this.props.value, this.state.received]));
+    }
+  }
+  define('lu-held', Held, options);
+  const held = document.body.appendChild(document.createElement('lu-held')) as Held &
+    Record<string, unknown>;
+  for (const known of ['', '|', '2026-12-24']) {
+    held.state.known = known;
+    held.value = null;
+  }
+  // Each time, a moment without a value and then the null.
+  expect(seen).toEqual([
+    [undefined, ''],
+    [null, ''],
+    [undefined, ''],
+    [null, ''],
+    [undefined, '?'],
+    [null, '?'],
+  ]);
+});
+
+test('notes what is told to the application, to know it when it is written back', () => {
+  class Told extends Sample {
+    owed?: string[];
+    state: Record<string, unknown> = {};
+  }
+  define('lu-told', Told, ['value', 'onValueChange', 'onChange']);
+  const told = document.body.appendChild(document.createElement('lu-told')) as Told &
+    Record<string, unknown>;
+  const field = told.appendChild(document.createElement('input'));
+  field.focus();
+  const heard: unknown[] = [];
+  const listener = (change: { value: unknown }) => void heard.push(change.value);
+  const tell = (event: string, value: unknown) => (told.props[event] as typeof listener)({ value });
+
+  // `onChange` alone is noted.
+  told.onChange = listener;
+  expect(told.onChange).toBe(listener);
+  tell('onChange', 'a');
+  expect(told.owed).toEqual(['a']);
+  // With `onValueChange`, only that one, and no more than a hundred.
+  told.onValueChange = listener;
+  tell('onChange', 'b');
+  for (let at = 0; at <= 100; at++) tell('onValueChange', at);
+  expect(told.owed).toHaveLength(100);
+  expect(told.owed![0]).toBe('1');
+  expect(heard).toHaveLength(103);
+  // A late one does not reach the options.
+  told.value = 1;
+  expect(told.value).toBeUndefined();
+  // Enter taken by the element ends nothing, and Enter left to the form does.
+  const enter = () =>
+    new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+  const taken = enter();
+  taken.preventDefault();
+  field.dispatchEvent(taken);
+  expect(told.owed).toHaveLength(99);
+  field.dispatchEvent(enter());
+  expect(told.owed).toEqual([]);
+  told.onValueChange = undefined;
+  expect(told.onValueChange).toBeUndefined();
+});

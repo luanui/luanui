@@ -357,6 +357,16 @@ inSource('sub-search', 'Lookup', (open) => {
     finder.close();
   });
 
+  test('closes when the input becomes disabled or read-only', async () => {
+    const screen = await open({ options: [{ id: 1, name: 'Ana' }], subSearch: subSearch() });
+    for (const locked of [{ disabled: true }, { readOnly: true }]) {
+      await screen.set({ disabled: false, readOnly: false });
+      await screen.click(screen.find('.lu-lookup__open-search'));
+      await screen.set(locked);
+      expect(screen.find<HTMLDialogElement>('.lu-sub').open).toBe(false);
+    }
+  });
+
   test('lets each area be replaced, keeping search, choice and keyboard', async () => {
     let seen: SubSearchApi | undefined;
     const text = (value: string) => () => document.createTextNode(value);

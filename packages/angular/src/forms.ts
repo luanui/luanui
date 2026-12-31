@@ -20,25 +20,26 @@ import TagInput from '../../../output/angular/src/tag-input/tag-input';
 import TimeInput from '../../../output/angular/src/time-input/time-input';
 import TimeSelect from '../../../output/angular/src/time-select/time-select';
 
-// Read only when Angular asks, after the classes exist.
-const itself = forwardRef(() => DateInputForms);
-const itselfWithTime = forwardRef(() => DateTimeInputForms);
+// Read only when Angular asks, after the classes exist. Each call is marked as free of effects, or an
+// application that imports one component would keep all of them.
+const itself = /* @__PURE__ */ forwardRef(() => DateInputForms);
+const itselfWithTime = /* @__PURE__ */ forwardRef(() => DateTimeInputForms);
 
-const itselfForTime = forwardRef(() => TimeInputForms);
+const itselfForTime = /* @__PURE__ */ forwardRef(() => TimeInputForms);
 
-const itselfForSelect = forwardRef(() => TimeSelectForms);
+const itselfForSelect = /* @__PURE__ */ forwardRef(() => TimeSelectForms);
 
-const itselfForRange = forwardRef(() => DateRangeInputForms);
+const itselfForRange = /* @__PURE__ */ forwardRef(() => DateRangeInputForms);
 
-const itselfForLookup = forwardRef(() => LookupForms);
+const itselfForLookup = /* @__PURE__ */ forwardRef(() => LookupForms);
 
-const itselfForTags = forwardRef(() => TagInputForms);
+const itselfForTags = /* @__PURE__ */ forwardRef(() => TagInputForms);
 
-const itselfForMask = forwardRef(() => MaskedInputForms);
-const itselfForNumber = forwardRef(() => NumberInputForms);
-const itselfForFiles = forwardRef(() => AttachmentInputForms);
-const itselfForSignatureInput = forwardRef(() => SignatureInputForms);
-const itselfForTimeRange = forwardRef(() => TimeRangeForms);
+const itselfForMask = /* @__PURE__ */ forwardRef(() => MaskedInputForms);
+const itselfForNumber = /* @__PURE__ */ forwardRef(() => NumberInputForms);
+const itselfForFiles = /* @__PURE__ */ forwardRef(() => AttachmentInputForms);
+const itselfForSignatureInput = /* @__PURE__ */ forwardRef(() => SignatureInputForms);
+const itselfForTimeRange = /* @__PURE__ */ forwardRef(() => TimeRangeForms);
 
 // A text the input never holds, so the next value is always taken as new.
 const FORGOTTEN = '\u0000';

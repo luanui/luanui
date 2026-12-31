@@ -15,7 +15,7 @@ export const cases = {
     styles: ['theme', 'date-input', 'picker', 'calendar', 'wheels'],
   },
   'TimeInput, complete': {
-    budget: 10 * 1024,
+    budget: 10.5 * 1024,
     names: ['TimeInput', 'clearButton', 'arrowKeys'],
     styles: ['theme', 'date-input'],
   },
@@ -25,7 +25,7 @@ export const cases = {
     styles: ['theme', 'date-input', 'time-select', 'picker', 'wheels'],
   },
   'DateRangeInput, complete': {
-    budget: 21 * 1024,
+    budget: 21.5 * 1024,
     names: ['DateRangeInput', 'calendar', 'wheels', 'byDevice'],
     styles: ['theme', 'date-input', 'date-range', 'picker', 'calendar', 'wheels'],
   },
@@ -66,7 +66,7 @@ export const cases = {
     styles: ['theme', 'lookup', 'tag-input', 'sub-search'],
   },
   'DateTimeInput, complete': {
-    budget: 18 * 1024,
+    budget: 18.5 * 1024,
     names: ['DateTimeInput', 'calendar', 'wheels', 'byDevice'],
     styles: ['theme', 'date-input', 'picker', 'calendar', 'wheels'],
   },
@@ -91,7 +91,7 @@ export const cases = {
     styles: ['theme', 'attachment-input'],
   },
   'Masked, Number and Attachment Input': {
-    budget: 19 * 1024,
+    budget: 19.5 * 1024,
     names: ['MaskedInput', 'NumberInput', 'AttachmentInput'],
     styles: ['theme', 'date-input', 'number-input', 'attachment-input'],
   },

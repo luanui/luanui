@@ -986,6 +986,16 @@ describe('content and appearance', () => {
     expect(onSelectionChange).not.toHaveBeenCalled();
   });
 
+  test('has a width where its place takes the width of what it holds', async () => {
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    const table = mount({ columns, rows: patients });
+    table.root.style.width = '';
+    dialog.append(table.root);
+    dialog.showModal();
+    await settle();
+    expect(table.find('table').getBoundingClientRect().width).toBeGreaterThan(200);
+  });
+
   test('speaks the language of the page, with texts that can be replaced', () => {
     const table = mount({ columns, rows: [], locale: 'pt-BR' });
     expect(table.note()).toBe('Nenhum registro encontrado.');
@@ -1075,6 +1085,8 @@ describe('content and appearance', () => {
 describe.each(frameworks)('a data table in %s', (_name, start) => {
   test('shows the records, takes new ones and tells what was chosen', async () => {
     const container = document.body.appendChild(document.createElement('div'));
+    // Where an element with no width of its own would collapse.
+    container.style.cssText = 'display:flex;width:800px';
     const onRowActivate = vi.fn();
     const onSelectionChange = vi.fn();
     const app = await start(
@@ -1092,6 +1104,7 @@ describe.each(frameworks)('a data table in %s', (_name, start) => {
     await settle();
     const rows = () => container.querySelectorAll<HTMLElement>('tbody tr');
     expect(rows()).toHaveLength(5);
+    expect(container.querySelector('table')!.getBoundingClientRect().width).toBeGreaterThan(700);
     await userEvent.click(rows()[1].querySelectorAll('td')[1]);
     expect(onRowActivate).toHaveBeenCalledWith(patients[1]);
     await userEvent.click(rows()[2].querySelector('input')!);

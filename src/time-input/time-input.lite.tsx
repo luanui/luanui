@@ -168,7 +168,10 @@ export default function TimeInput(props: TimeInputProps) {
       const fields = parseTimeFormat(state.pattern);
       const caret = input.selectionStart || 0;
       const forward = erasesForward(event);
-      const edit = editText(state.text, input.value, caret, fields, forward, wholeTime);
+      // A pasted time may start as the one it replaces, and then looks like one character typed.
+      const { data, inputType } = browserEvent(event) as InputEvent;
+      const pasted = data?.length !== 1 && inputType?.[0] !== 'd';
+      const edit = editText(state.text, input.value, caret, fields, forward, wholeTime, pasted);
       const changed = edit.text !== state.text;
       input.value = edit.text;
       input.setSelectionRange(edit.caret, edit.caret);
@@ -275,7 +278,16 @@ export default function TimeInput(props: TimeInputProps) {
       }
     }
     state.refreshExtras();
-  }, [props.value, props.format, props.locale, props.min, props.max, props.step, props.messages]);
+  }, [
+    props.value,
+    props.format,
+    props.locale,
+    props.min,
+    props.max,
+    props.step,
+    props.isUnavailable,
+    props.messages,
+  ]);
 
   onUpdate(() => {
     applyStyle(container, props.rootStyle);

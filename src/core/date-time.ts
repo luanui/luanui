@@ -3,7 +3,14 @@
 import { isCalendarDate, pad, parseDate } from './calendar-date';
 import type { FormatContext, MomentCodec } from './codec';
 import type { WholeText } from './edit';
-import { type Field, regionalFormat, type ResolveYear, splitText, writeFields } from './format';
+import {
+  type Field,
+  regionalFormat,
+  type ResolveYear,
+  splitText,
+  writable,
+  writeFields,
+} from './format';
 import type { Reason } from './reading';
 import { momentsOf, offsetAt, wallClock } from './zone';
 
@@ -36,7 +43,13 @@ const SHAPE = /^(?=.*d)(?=.*M)(?=.*y)[dMy]{3}(Hm|Hms|hma|hmsa)$/;
 export function parseDateTimeFormat(pattern: string, resolveYear?: ResolveYear): Field[] {
   const tokens = [...pattern.matchAll(TOKEN)];
   const fields = tokens.map(
-    ([, name, after]) => ({ kind: name[0], size: name === 'a' ? 2 : name.length, after }) as Field,
+    ([, name, after]) =>
+      ({
+        kind: name[0],
+        size: name === 'a' ? 2 : name.length,
+        after,
+        century: name === 'yy' ? resolveYear : undefined,
+      }) as Field,
   );
   const whole = tokens.map(([token]) => token).join('') === pattern;
   if (!whole || !SHAPE.test(fields.map((field) => field.kind).join(''))) {
@@ -222,10 +235,15 @@ export const wholeDateTime =
       const three = fields
         .slice(0, 3)
         .map((field, index) => ({ ...field, after: index < 2 ? field.after : '' }));
-      return writeFields({ d: date.day, M: date.month, y: date.year }, three);
+      return writeFields({ d: date.day, M: date.month, y: date.year }, writable(three, date.year));
     }
-    const moment = momentOfText(pasted, zone);
-    return moment === null ? undefined : writeDateTime(wallOf(moment, zone), fields);
+    // Without an offset it is written as it is, as in UTC, which skips no time. A time that the clock
+    // of the zone skips is then refused.
+    const at = TEXT.exec(pasted)?.[5] ? zone : 'UTC';
+    const moment = momentOfText(pasted, at);
+    if (moment === null) return;
+    const wall = wallOf(moment, at);
+    return writeDateTime(wall, writable(fields, +wall.slice(0, 4)));
   };
 
 /** The name of a zone, also for the one of the device. */

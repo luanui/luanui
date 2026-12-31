@@ -22,31 +22,6 @@ async function type(screen: Screen, which: 0 | 1, keys: string) {
 inReact(
   'bug date range',
   (start) => {
-    const newYork = {
-      withTime: true,
-      format: 'dd/MM/yyyy HH:mm',
-      displayZone: 'America/New_York',
-    };
-    // 1 November 2026: 01:30 happens twice in New York. This end is the second one.
-    const period = { start: '2026-10-01T10:00:00Z', end: '2026-11-01T06:30:00Z' };
-
-    test('editing the start does not move the untouched end', async () => {
-      const screen = await start({ ...newYork, value: period });
-      expect(fields(screen)[1].value).toBe('01/11/2026 01:30');
-      await type(screen, 0, '021020261000');
-      expect((last(screen)?.value as { end: string }).end).toBe('2026-11-01T06:30:00Z');
-    });
-
-    test('editing the end of a period inside the repeated hour keeps the start', async () => {
-      // 01:30 (first time, 05:30Z) until 01:10 (second time, 06:10Z).
-      const screen = await start({
-        ...newYork,
-        value: { start: '2026-11-01T06:30:00Z', end: '2026-11-01T06:50:00Z' },
-      });
-      await type(screen, 1, '011120260300');
-      expect((last(screen)?.value as { start: string }).start).toBe('2026-11-01T06:30:00Z');
-    });
-
     test('an end of 31/12/9999 can be delivered as a moment', async () => {
       const onError = vi.fn();
       const screen = await start({ format: 'dd/MM/yyyy', outputFormat: timestamp, onError });

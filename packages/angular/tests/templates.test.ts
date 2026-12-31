@@ -180,7 +180,7 @@ test('draws the files and the messages', async () => {
     TableTitleTemplate,
     TableFailureTemplate,
   ],
-  template: `<lu-data-table [columns]="columns" [rows]="people">
+  template: `<lu-data-table [columns]="columns" [rows]="people()">
       <ng-template luTitle let-column
         ><i>{{ column.title }}?</i></ng-template
       >
@@ -196,17 +196,22 @@ test('draws the files and the messages', async () => {
     </lu-data-table>`,
 })
 class Tabled {
-  readonly people = people;
+  readonly people = signal(people);
   readonly columns = [{ key: 'name', title: 'Name' }];
   readonly fail = () => Promise.reject(new Error('down'));
 }
 
 test('draws the cells, titles and messages of the table', async () => {
-  await open(Tabled);
+  const app = await open(Tabled);
   await vi.waitFor(() => expect(all('tbody em')).toEqual(['1 Ana', '2 Bia']));
   expect(all('thead i')).toEqual(['Name?']);
   await vi.waitFor(() => expect(all('u')).toEqual(['nobody']));
   await vi.waitFor(() => expect(all('s')).toEqual(['down']));
+  // The cell stays when its record changes.
+  const cell = find('tbody em');
+  app.people.set([{ ...people[0], name: 'Ann' }, people[1]]);
+  await vi.waitFor(() => expect(all('tbody em')).toEqual(['1 Ann', '2 Bia']));
+  expect(find('tbody em')).toBe(cell);
 });
 @Component({
   selector: 'test-schedule',

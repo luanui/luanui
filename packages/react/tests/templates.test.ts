@@ -1,5 +1,5 @@
 // Render functions of an application that return React content.
-import { createContext, createElement as h, useContext, useState } from 'react';
+import { createContext, createElement as h, useContext, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -171,6 +171,70 @@ test('draws the cells, titles and messages of the table', async () => {
   await vi.waitFor(() => expect(all('u')).toEqual(['nobody']));
   await vi.waitFor(() => expect(all('s')).toEqual(['down']));
 });
+test('keeps a cell, and its focus, when its record changes', async () => {
+  const columns = [{ key: 'name', title: 'Name' }];
+  let reload!: () => void;
+  const known: boolean[] = [];
+  open(function App() {
+    const [rows, setRows] = useState(people);
+    // The same records fetched again.
+    reload = () => flushSync(() => setRows((all) => structuredClone(all)));
+    return h(DataTable, {
+      columns,
+      rows,
+      renderCell: (row: Person, { value }: { value: unknown }) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            onClick: () => {
+              known.push(rows.includes(row));
+              setRows((all) =>
+                all.map((one) => (one === row ? { ...one, name: `${one.name}!` } : one)),
+              );
+            },
+          },
+          String(value),
+        ),
+    });
+  });
+  await vi.waitFor(() => expect(all('tbody button')).toEqual(['Ana', 'Bia']));
+  const button = find<HTMLButtonElement>('tbody button');
+  button.focus();
+  await userEvent.keyboard('{Enter}');
+  await vi.waitFor(() => expect(button.textContent).toBe('Ana!'));
+  expect(document.activeElement).toBe(button);
+  reload();
+  await userEvent.keyboard('{Enter}');
+  await vi.waitFor(() => expect(button.textContent).toBe('Ana!!'));
+  expect(known).toEqual([true, true]);
+});
+
+test('keeps the content of a message when its modal window is removed with it', async () => {
+  let save!: () => void;
+  function Window() {
+    const dialog = useRef<HTMLDialogElement>(null);
+    useEffect(() => dialog.current!.showModal(), []);
+    return h('dialog', { ref: dialog }, h('button', { type: 'button', onClick: save }, 'Save'));
+  }
+  open(function App() {
+    const [shown, setShown] = useState(true);
+    save = () => {
+      setShown(false);
+      toast.success('Stored');
+    };
+    return h(
+      'div',
+      null,
+      h(Toaster, { renderMessage: (message: { text: string }) => h('b', null, message.text) }),
+      shown && h(Window),
+    );
+  });
+  await userEvent.click(find('dialog button'));
+  await vi.waitFor(() => expect(all('.lu-toaster__content b')).toEqual(['Stored']));
+  find('.lu-toaster__close').click();
+});
+
 test('draws the appointments and the titles of the schedule', async () => {
   open(function App() {
     return h(Schedule, {

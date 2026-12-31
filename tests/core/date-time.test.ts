@@ -14,7 +14,7 @@ import {
   wallOf,
   writeDateTime,
 } from '../../src/core/date-time';
-import { editText } from '../../src/core/edit';
+import { editText, isoDate } from '../../src/core/edit';
 import { momentsOf } from '../../src/core/zone';
 import {
   aspNetDateTime,
@@ -121,12 +121,13 @@ describe('typing a date with time', () => {
     let caret = 0;
     for (const key of keys) {
       const raw = text.slice(0, caret) + key + text.slice(caret);
-      ({ text, caret } = editText(text, raw, caret + 1, format, false));
+      ({ text, caret } = editText(text, raw, caret + 1, format, false, isoDate));
     }
     return text;
   };
   const erase = (text: string, caret: number, format = fields) =>
-    editText(text, text.slice(0, caret - 1) + text.slice(caret), caret - 1, format, false).text;
+    editText(text, text.slice(0, caret - 1) + text.slice(caret), caret - 1, format, false, isoDate)
+      .text;
 
   test('adds every separator', () => {
     expect(type('241220261430')).toBe('24/12/2026 14:30');
@@ -139,7 +140,7 @@ describe('typing a date with time', () => {
     expect(type('2412202602 3p', twelve)).toBe('24/12/2026 02:03 PM');
     expect(type('p', twelve)).toBe('');
     const full = '24/12/2026 02:30 PM';
-    expect(editText(full, full + 'a', 20, twelve, false).text).toBe('24/12/2026 02:30 AM');
+    expect(editText(full, full + 'a', 20, twelve, false, isoDate).text).toBe('24/12/2026 02:30 AM');
   });
 
   test('erases the half of the day as one', () => {

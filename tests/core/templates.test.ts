@@ -92,3 +92,24 @@ test('makes the content again when what it shows cannot be compared', async () =
   await next();
   expect(templates.render.renderCell(ana, given)).not.toBe(first);
 });
+
+test('keeps the place of a cell, which receives what is new', async () => {
+  const { box, changed, templates, latest } = open();
+  const draw = (row: object, value: unknown) =>
+    templates.render.renderCell(row, { column, value, spot: 'name/1' } as never);
+  const first = draw(ana, 'Ana');
+  box.append(first);
+  await next();
+  expect(draw(ana, 'Ana')).toBe(first);
+  await next();
+  expect(changed).toHaveBeenCalledTimes(1);
+  // Another record with the same content, then another value of the same record.
+  const again = { ...ana };
+  expect(draw(again, 'Ana')).toBe(first);
+  await next();
+  expect(latest()[0].props.record).toBe(again);
+  expect(draw(again, 1n)).toBe(first);
+  await next();
+  expect(latest()[0].props.value).toBe(1n);
+  expect(changed).toHaveBeenCalledTimes(3);
+});

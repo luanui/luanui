@@ -15,7 +15,7 @@ import {
   wholeDateTime,
   zoneName,
 } from '../core/date-time';
-import { editText } from '../core/edit';
+import { editText, isoDate } from '../core/edit';
 import {
   browserEvent,
   focusMoved,
@@ -95,6 +95,8 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       end: '',
       startDraft: '',
       endDraft: '',
+      startValue: '',
+      endValue: '',
       startRange: null as RangeChoosing | null,
       endRange: null as RangeChoosing | null,
     },
@@ -320,6 +322,8 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       state.screen.end = endWritten;
       state.screen.startDraft = start.draft;
       state.screen.endDraft = end.draft;
+      state.screen.startValue = start.value;
+      state.screen.endValue = end.value;
       state.startText = startWritten;
       state.endText = endWritten;
       state.reason = message;
@@ -338,11 +342,23 @@ export default function DateRangeInput(props: DateRangeInputProps) {
         }),
       };
     },
-    /** Tells the application what the user has written. */
-    take(startWritten: string, endWritten: string) {
+    /**
+     * A side whose text still writes its moment keeps it, because the text alone does not say which
+     * one it is when a clock change shows it twice.
+     */
+    sideNow(written: string, value: string): Side {
+      return written === writeSide(value, state.config)
+        ? judgeSide(value, state.config)
+        : readSide(written, state.config);
+    },
+    /**
+     * Tells the application what the user has written. A side is read from `startRead` or `endRead`,
+     * which is its text, or a pasted moment with its offset.
+     */
+    take(startWritten: string, endWritten: string, startRead: string, endRead: string) {
       const change = state.judge(
-        readSide(startWritten, state.config),
-        readSide(endWritten, state.config),
+        state.sideNow(startRead, state.screen.startValue),
+        state.sideNow(endRead, state.screen.endValue),
         startWritten,
         endWritten,
       );
@@ -357,23 +373,24 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     handleInput(event: Event) {
       const input = event.target as HTMLInputElement;
       const which = state.sideOf(input);
+      const limits = state.config;
       // Both dates, chosen in the picker.
       const both = !state.hasTime && /^(\d{4}-\d\d-\d\d)\/(\d{4}-\d\d-\d\d)$/.exec(input.value);
       if (both) {
-        const start = writeSide(both[1], state.config);
-        const end = writeSide(both[2], state.config);
+        const dates = parseFormat(limits.format, limits.resolveYear);
+        const start = isoDate(both[1], dates)!;
+        const end = isoDate(both[2], dates)!;
         input.value = which === 'start' ? start : end;
-        state.take(start, end);
+        state.take(start, end, start, end);
         state.handleCommit();
         state.refreshPickers();
         return;
       }
       const previous = which === 'start' ? state.screen.start : state.screen.end;
-      const limits = state.config;
       const fields = state.hasTime
         ? parseDateTimeFormat(limits.format, limits.resolveYear)
         : parseFormat(limits.format, limits.resolveYear);
-      const whole = state.hasTime ? wholeDateTime(limits.zone) : undefined;
+      const whole = state.hasTime ? wholeDateTime(limits.zone) : isoDate;
       const caret = input.selectionStart || 0;
       // A moment with its offset is read as it is, before it is written as a reading of the clock.
       const offset = state.hasTime && /(Z|[+-]\d\d:?\d\d)\s*$/.test(input.value) ? input.value : '';
@@ -383,18 +400,9 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       input.setSelectionRange(edit.caret, edit.caret);
       if (!changed) return;
       const other = which === 'start' ? state.screen.end : state.screen.start;
-      if (offset) {
-        const exact = readSide(offset, limits);
-        const rest = readSide(other, limits);
-        const change =
-          which === 'start'
-            ? state.judge(exact, rest, edit.text, other)
-            : state.judge(rest, exact, other, edit.text);
-        state.sent = valueKey(change.value);
-        noteChange(state.link, change);
-        if (props.onValueChange) props.onValueChange(change);
-      } else if (which === 'start') state.take(edit.text, other);
-      else state.take(other, edit.text);
+      const read = offset || edit.text;
+      if (which === 'start') state.take(edit.text, other, read, other);
+      else state.take(other, edit.text, other, read);
       if (isFinished(event, input)) state.handleCommit();
       state.refreshPickers();
     },
@@ -492,8 +500,8 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       const end = state.screen.end;
       const before = state.reason;
       const change = state.judge(
-        readSide(start, state.config),
-        readSide(end, state.config),
+        state.sideNow(start, state.screen.startValue),
+        state.sideNow(end, state.screen.endValue),
         start,
         end,
       );

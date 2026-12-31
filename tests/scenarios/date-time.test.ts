@@ -336,6 +336,27 @@ inReact(
       expect(finished).toEqual(['open', 'close']);
     });
 
+    test('a day whose clock skips the time is shown and refused', async () => {
+      // New York skips 02:00 to 02:59 on 11 March 2007.
+      const screen = await open({
+        displayZone: 'America/New_York',
+        value: '2007-03-07T07:30:00Z',
+        picker: calendar(),
+      });
+      screen.root.querySelector<HTMLElement>('.lu-date-input__button')!.click();
+      await screen.settle();
+      screen.root.querySelector<HTMLElement>('[data-date="2007-03-11"]')!.click();
+      await screen.settle();
+      expect(screen.field.value).toBe('11/03/2007 02:30');
+      expect(screen.last()).toMatchObject({ value: null, reason: 'impossible' });
+    });
+
+    test('checks the moment again when the application refuses other times', async () => {
+      const screen = await open({ value: stored });
+      await screen.set({ isUnavailable: () => true });
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+    });
+
     test('a time chosen before the day waits for it', async () => {
       const screen = await open({ picker: calendar({ closeOnSelect: true }) });
       await openPicker(screen);
@@ -389,6 +410,22 @@ inReact(
       await click(screen, '.lu-wheels__confirm');
       expect(screen.field.value).toBe('24/12/2026 15:45');
       expect(last(screen)?.value).toBe('2026-12-24T18:45:00Z');
+    });
+
+    test('wheels offer the minutes of a step that does not divide the hour', async () => {
+      const screen = await open({ step: 45, picker: wheels() });
+      await openPicker(screen);
+      const wheel = (name: string) => find(screen, `.lu-wheels__wheel--${name}`);
+      const offered = [...wheel('m').querySelectorAll('[role="option"]')];
+      expect(offered.map((item) => item.textContent)).toEqual(['00', '15', '30', '45']);
+      // An empty input starts on an allowed time.
+      expect(find<HTMLButtonElement>(screen, '.lu-wheels__confirm').disabled).toBe(false);
+      wheel('H').focus();
+      await userEvent.keyboard('{PageUp}{PageUp}{PageUp}{PageUp}{PageUp}{ArrowDown}');
+      wheel('m').focus();
+      await userEvent.keyboard('{PageUp}{ArrowDown}{ArrowDown}');
+      await click(screen, '.lu-wheels__confirm');
+      expect(screen.field.value.slice(11)).toBe('01:30');
     });
 
     test('wheels of a 12 hour region choose the half of the day', async () => {

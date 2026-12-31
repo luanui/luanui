@@ -136,15 +136,30 @@ export function createEntry(container: HTMLElement, field: HTMLInputElement, hoo
   };
 }
 
-/** Takes the values of the application, without mistaking for new what the person has just given. */
-export function createSync(set: (value: unknown) => void, delivered: () => unknown) {
+/**
+ * Takes the values of the application, without mistaking for new what the person has just given.
+ *
+ * A value may be written back late, as after a server, when the person has already typed more. Values
+ * come back in the order they were given, so, while the person is in the field, one that was given and
+ * has not come back yet is such an echo and is ignored. Any other value is applied, as is any value
+ * given from outside the field. The limit: from inside the field, an application cannot choose for the
+ * first time a value that the person has passed through and that it never wrote back.
+ */
+export function createSync(
+  set: (value: unknown) => void,
+  delivered: () => unknown,
+  box: HTMLElement,
+) {
   let received: string | undefined;
   let initial: unknown;
   let started = false;
   // Only what the person has written can come back from the application as an echo.
   let edited = false;
+  // What was delivered before the current value, and may still come back.
+  let pending: string[] = [];
   const take = (value: unknown) => {
     edited = false;
+    pending = [];
     set(value);
   };
   return {
@@ -154,15 +169,35 @@ export function createSync(set: (value: unknown) => void, delivered: () => unkno
       const incoming = value === undefined ? undefined : valueKey(value);
       if (incoming === received) return;
       received = incoming;
-      if (incoming === undefined) return;
-      if (!edited || incoming !== valueKey(delivered())) take(value);
+      // Without a value the application no longer follows, as when a Web Component is emptied.
+      if (incoming === undefined) {
+        pending = [];
+        return;
+      }
+      // Also while the person is in another window, which the focus events take for leaving.
+      const inside = box.contains((box.getRootNode() as Document).activeElement);
+      const late = inside ? pending.indexOf(incoming) : -1;
+      // The older ones will not come anymore.
+      if (late >= 0) pending.splice(0, late + 1);
+      else if (!edited || incoming !== valueKey(delivered())) take(value);
+      else pending = [];
     },
     /** A value of a form, which wins over what the person wrote. */
     write(value: unknown): void {
       received = valueKey(value);
       take(value);
     },
+    /** Called before what the person does changes the value. */
     edited(): void {
+      if (edited) {
+        const before = valueKey(delivered());
+        // Nothing to wait for when the application already has it and no other is on the way.
+        if (
+          (pending.length || before !== (received ?? '')) &&
+          before !== pending[pending.length - 1]
+        )
+          pending.push(before);
+      }
       edited = true;
     },
     initial: () => initial,

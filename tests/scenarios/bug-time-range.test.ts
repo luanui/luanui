@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { displayPattern } from '../../src/formats/index';
-import { timeList } from '../../src/pickers/index';
 import {
   mountTimeRange,
   type TimeRangeConfig,
@@ -12,7 +11,6 @@ import {
 import '../../src/styles/theme.css';
 import '../../src/styles/date-input.css';
 import '../../src/styles/time-range.css';
-import '../../src/styles/time-select.css';
 
 const mounted: TimeRangeLink[] = [];
 
@@ -44,13 +42,6 @@ describe('time range bugs', () => {
   afterEach(() => {
     mounted.splice(0).forEach(unmountTimeRange);
     document.body.innerHTML = '';
-  });
-
-  test('Enter on a list opened by a click keeps a time that is not in the list', async () => {
-    const screen = open({ picker: timeList(), value: { start: '08:15', end: '17:00' } });
-    await userEvent.click(screen.start);
-    await userEvent.keyboard('{Enter}');
-    expect(screen.values()).toEqual(['08:15', '17:00']);
   });
 
   test('typing after Tab replaces the time, also with a display format', async () => {

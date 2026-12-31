@@ -32,6 +32,8 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
   let started = false;
   let depends: string | undefined;
   let finding: AbortController | undefined;
+  // Set while records are checked again, to report those that no longer apply.
+  let recheck = false;
   // What was already asked of the application, so it is not asked again on each update.
   const asked = new Set<string>();
   let options: LookupRecord[] | undefined;
@@ -60,17 +62,15 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
         report();
       },
       creates: (text) => words() && !!text.trim(),
-      create(text) {
-        if (!word(text)) return;
-        next();
-        report();
-      },
+      create: (text) => addWords(split(text)),
       enter(text) {
-        if (words() && word(text)) {
-          next();
-          report();
-        }
+        if (words() && text.trim()) addWords(split(text));
         return !!text.trim();
+      },
+      typed(data, text) {
+        if (!separates(data)) return false;
+        addWords(split(text));
+        return true;
       },
       arrived(records) {
         let changed = false;
@@ -168,22 +168,35 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
 
   const add = (record: LookupRecord) => push(recordItem(record));
 
-  function word(text: string): boolean {
-    const clean = text.trim();
-    if (!clean) return false;
+  /** Takes one part of a list, which is already trimmed. */
+  function word(clean: string): boolean {
+    // The name of a record, written in full, is the record.
+    if (config.allow === 'both') {
+      const access = chooser.accessOf();
+      const record = [...chooser.popup.found(), ...(config.options || [])].find(
+        (other) => !access.disabled(other) && fold(access.label(other)) === fold(clean),
+      );
+      if (record !== undefined) return add(record);
+    }
     if (config.accept && !config.accept(clean)) return refuse(clean, 'refused');
     return push(wordItem(clean));
   }
 
-  /** Adds each word of a list, and leaves in the field what was not added. */
+  /** Adds each word of a list, and leaves what was not added where it was typed. */
   function addWords(parts: string[]): void {
     const before = items.length;
     refusal = '';
     const left = parts.filter((part) => !word(part));
     // What was refused is said after what was added.
     if (refusal) announce(refusal);
-    field.value = left.join(', ');
-    chooser.popup.close();
+    const rest = left.join(`${marks()[0]} `);
+    // The panel stays open for more.
+    if (chooser.popup.isOpen() && !chooser.popup.isInline()) chooser.popup.empty(rest);
+    // A refused Enter changes nothing, so the list under the field stays.
+    else if (rest !== field.value || items.length > before) {
+      field.value = rest;
+      chooser.popup.close();
+    }
     if (items.length > before) report();
   }
 
@@ -205,7 +218,8 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
   }
 
   function reason(): TagReason | '' {
-    if (failed) return failed;
+    // Removing the tag that was not found ends the problem.
+    if (failed && items.some((item) => !item.isNew && item.record === null)) return failed;
     const least = Math.max(Number(config.min) || 0, config.required ? 1 : 0);
     // An optional input may stay empty.
     return items.length < least && (items.length || config.required) ? 'too-few' : '';
@@ -225,8 +239,10 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
       });
       if (item.isNew) node.setAttribute('data-new', '');
       const content = element('span', { class: 'lu-tag__label' });
+      // A record not known yet is not given to the application as if it were its name.
+      const given = item.isNew ? item.label : item.record;
       content.append(
-        config.renderTag?.(item.record ?? item.label, { isNew: item.isNew }) ?? item.label,
+        (given === null ? null : config.renderTag?.(given, { isNew: item.isNew })) ?? item.label,
       );
       node.append(content);
       if (!locked()) {
@@ -304,7 +320,8 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
 
   function drop(index: number): void {
     const item = items[index];
-    if (!item || locked()) return;
+    // A disabled `fieldset` disables the field too.
+    if (!item || field.matches(':disabled') || config.readOnly) return;
     items.splice(index, 1);
     announce(chooser.texts().removed(item.label));
     config.onRemove?.(tagOf(item));
@@ -324,6 +341,15 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
   };
   const keysOf = (all: unknown[]) => JSON.stringify(all.map(keyFor));
 
+  /** Shows what was found, and tells the application when a record no longer applies. */
+  function verdict(): void {
+    paint();
+    const waiting = !failed && items.some((item) => !item.isNew && item.record === null);
+    if (!recheck || waiting) return;
+    recheck = false;
+    if (failed === 'unavailable') report();
+  }
+
   /** Asks the application for the records of the identifiers not yet known. */
   function resolve(): void {
     finding?.abort();
@@ -335,10 +361,10 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
       if (found[at] !== undefined) Object.assign(item, recordItem(found[at]));
     });
     const missing = items.filter((item) => !item.isNew && item.record === null);
-    if (!missing.length) return paint();
+    if (!missing.length) return verdict();
     if (!config.find) {
       if (config.options?.length) failed = 'unavailable';
-      return paint();
+      return verdict();
     }
     missing.forEach((item) => asked.add(item.key));
     const controller = (finding = new AbortController());
@@ -347,7 +373,7 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
       finding = undefined;
       failed = 'failed';
       config.onError?.(error);
-      paint();
+      verdict();
     };
     paint();
     try {
@@ -362,7 +388,7 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
             item.label = chooser.texts().unavailable;
           } else Object.assign(item, recordItem(record));
         }
-        paint();
+        verdict();
       }, fail);
     } catch (error) {
       fail(error);
@@ -381,6 +407,7 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
 
   /** A value of the application. */
   function set(value: unknown[] | undefined): void {
+    recheck = false;
     items = (Array.isArray(value) ? value : []).map((each: unknown) => {
       if (isWord(each)) return wordItem(each.new);
       if (typeof each === 'object' && each !== null) return recordItem(each);
@@ -400,10 +427,10 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
   }
 
   const select = () => config.mode === 'select';
+  const marks = () => config.separators || [','];
   const separates = (text: string) =>
-    words() &&
-    (/[\r\n]/.test(text) || (config.separators || [',']).some((it) => text.includes(it)));
-  const split = (text: string) => splitList(text, config.separators || [',']);
+    words() && (/[\r\n]/.test(text) || marks().some((it) => text.includes(it)));
+  const split = (text: string) => splitList(text, marks());
 
   // The field stays when the controller goes, so its listeners are removed with it.
   const removed = new AbortController();
@@ -419,9 +446,11 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
     'input',
     (event) => {
       if (select()) return void (field.value = '');
-      if ((event as InputEvent).isComposing) return;
+      const { isComposing, data } = event as InputEvent;
+      if (isComposing) return;
       const text = field.value;
-      if (separates(text)) return addWords(split(text));
+      // Only a separator just typed ends the words: what was refused may still be edited.
+      if (separates(data || '')) return addWords(split(text));
       if (chooser.popup.isOpen()) chooser.popup.ask(text);
       else chooser.popup.open(text);
     },
@@ -429,16 +458,22 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
   );
   field.addEventListener(
     'compositionend',
-    () => field.dispatchEvent(new Event('input')),
+    ({ data }) => field.dispatchEvent(new InputEvent('input', { data })),
     listening,
   );
-  field.addEventListener(
+  // Also the search of the panel, where nothing else splits a list.
+  container.addEventListener(
     'paste',
     (event) => {
+      const input = event.target as HTMLInputElement;
+      const searching = input.matches('.lu-lookup__panel .lu-lookup__search');
       const text = event.clipboardData?.getData('text') || '';
-      if (select() || locked() || !separates(text)) return;
+      if (!searching && (input !== field || select())) return;
+      if (locked() || !separates(text)) return;
       event.preventDefault();
-      addWords(split(field.value + text));
+      // Over what is selected, as any paste. An input would lose the lines.
+      const { value, selectionStart, selectionEnd } = input;
+      addWords(split(value.slice(0, selectionStart!) + text + value.slice(selectionEnd!)));
     },
     listening,
   );
@@ -455,6 +490,8 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
     (event) => {
       const { key } = event;
       if (event.ctrlKey || event.metaKey || config.disabled) return;
+      // The Enter that ends a composition is not one of the component.
+      if (event.isComposing || event.keyCode === 229) return;
       const atStart = !field.value && (key === 'Backspace' || key === 'ArrowLeft');
       if (atStart && items.length) {
         event.preventDefault();
@@ -466,15 +503,11 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
         return focusTag(items.length - 1);
       }
       if (config.readOnly) return;
-      if (chooser.popup.isOpen()) {
-        if (key === 'Tab') chooser.popup.close();
-        else chooser.popup.key(event);
-        return;
-      }
+      if (chooser.popup.isOpen()) return void chooser.popup.key(event);
       if (key === 'ArrowDown' || key === 'ArrowUp') chooser.popup.open(field.value);
       else if (select() && (key === 'Enter' || key === ' ')) chooser.popup.open();
       else if (select() && key.length === 1 && !event.altKey) chooser.popup.open(key);
-      else if (key === 'Enter' && field.value.trim() && words()) addWords([field.value]);
+      else if (key === 'Enter' && field.value.trim() && words()) addWords(split(field.value));
       else return;
       event.preventDefault();
     },
@@ -526,11 +559,12 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
       const incoming = next.value === undefined ? undefined : keysOf(next.value || []);
       const dependency = JSON.stringify(next.dependsOn);
       // Kept before anything is reported: the application may update again at once.
-      const renewed = depends !== undefined && depends !== dependency;
+      const renewed = started && depends !== dependency;
       const before = options;
       depends = dependency;
       options = next.options;
-      if (!started) initial = next.value;
+      // A copy: the application may change its own list in place.
+      if (!started) initial = next.value?.slice();
       started = true;
       if (incoming !== received) {
         received = incoming;
@@ -539,8 +573,8 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
         else paint();
       } else if (renewed && items.length) {
         for (const item of items) if (!item.isNew) item.record = null;
+        recheck = true;
         resolve();
-        if (reason() === 'unavailable') report();
       } else if (!finding && canResolve(before)) resolve();
       else paint();
       chooser.popup.redraw();

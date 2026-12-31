@@ -336,6 +336,12 @@ describe('the appointments of a day', () => {
     expect(render).toHaveBeenCalledTimes(2);
     screen.set({ appointments: [{ ...list[0], title: 'Maria Silva' }] });
     expect(render).toHaveBeenCalledTimes(3);
+    // Another function draws again, also one with the same source.
+    const suffixed = (suffix: string) => (given: Appointment) => `${given.title} ${suffix}`;
+    screen.set({ renderAppointment: suffixed('unpaid') });
+    screen.set({ renderAppointment: suffixed('paid') });
+    expect(screen.find('.lu-schedule__content').textContent).toBe('Maria Silva paid');
+    screen.set({ renderAppointment: render });
     // The keys of what is inside it are left alone.
     const inner = screen.find('.lu-schedule__content button');
     inner.focus();
@@ -1216,6 +1222,28 @@ describe('moving', () => {
     expect(onMove).not.toHaveBeenCalled();
   });
 
+  test('shows a move to another day while it is saved, on the period that load answers', async () => {
+    const maria = appointment('Maria', '09:00', '10:00');
+    const load = ({ start }: Period) => (start.startsWith('2027-01-05') ? [maria] : []);
+    let answer!: (value: boolean) => void;
+    const screen = day({
+      load,
+      appointments: undefined,
+      beforeMove: () => new Promise<boolean>((resolve) => (answer = resolve)),
+    });
+    screen.handle('Maria').click();
+    screen.find('.lu-schedule__next').click();
+    screen.slot(660, 0).click();
+    expect(screen.columnOf('Maria')).toBe(0);
+    expect(screen.label(screen.slot(660, 0))).toContain('booked');
+    // Refused, it is where it was.
+    answer(false);
+    await settle();
+    expect(screen.item('Maria')).toBeNull();
+    screen.find('.lu-schedule__previous').click();
+    expect(screen.columnOf('Maria')).toBe(0);
+  });
+
   test('by dragging with the mouse', async () => {
     const onMove = vi.fn((move: Move) => void move);
     const onOpen = vi.fn();
@@ -1714,6 +1742,15 @@ describe('what must not go wrong', () => {
 });
 
 describe('on a phone', () => {
+  test('keeps a width in a dialog that takes the width of its content', () => {
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    const screen = open();
+    screen.root.style.width = '';
+    dialog.append(screen.root);
+    dialog.showModal();
+    expect(screen.root.getBoundingClientRect().width).toBeGreaterThan(100);
+  });
+
   test('one column is shown at a time, and the person moves between them', async () => {
     await page.viewport(390, 800);
     const screen = open({ resources, appointments: [appointment('Maria', '09:00', '10:00')] }, 360);

@@ -114,6 +114,15 @@ interface View {
   destroy(): void;
 }
 
+/** The modal windows of the page, those in open shadow roots included. */
+const modals = (root: Document | ShadowRoot): Element[] =>
+  Array.from(root.querySelectorAll('*'), (node) =>
+    node.shadowRoot ? modals(node.shadowRoot) : node.matches('dialog:modal') ? [node] : [],
+  ).flat();
+
+/** What has the focus in the tree of a node, which is not the document inside a shadow root. */
+const focusAt = (node: Node) => (node.getRootNode() as Document).activeElement as HTMLElement;
+
 function createView(container: HTMLElement): View {
   let config: ToasterProps = {};
   const items = new Map<number, Item>();
@@ -144,11 +153,11 @@ function createView(container: HTMLElement): View {
   /** A window opened as modal covers the page, so the messages go inside it. */
   function place(again?: boolean): void {
     // From the last, as a window inside another covers it.
-    const open = Array.from(document.querySelectorAll('dialog:modal')).reverse();
-    const top = open.find((dialog) => dialog.contains(document.activeElement)) || open[0];
+    const open = modals(document).reverse();
+    const top = open.find((dialog) => dialog.contains(focusAt(dialog))) || open[0];
     // The component may be off the page, such as one a framework removes or keeps for later.
     const home = top || (container.isConnected ? container : document.body);
-    const focused = document.activeElement as HTMLElement;
+    const focused = focusAt(region);
     const inside = region.contains(focused);
     // Shown again, so it comes above what has just opened.
     if (again && region.matches(':popover-open')) region.hidePopover();
@@ -156,6 +165,8 @@ function createView(container: HTMLElement): View {
     if (!region.matches(':popover-open')) region.showPopover();
     // Moving takes the focus away.
     if (inside) focused.focus();
+    // The body does not tell what happens inside a shadow root.
+    watch(region.getRootNode());
   }
 
   // Windows that open or close while there are messages.
@@ -165,6 +176,13 @@ function createView(container: HTMLElement): View {
     );
     if (toggled || !region.isConnected) place(true);
   });
+
+  const watch = (root: Node) =>
+    windows.observe(root === document ? document.body : root, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['open'],
+    });
 
   function run(item: Item): void {
     if (!item.left || item.held || item.timer) return;
@@ -214,7 +232,7 @@ function createView(container: HTMLElement): View {
       const item = items.get(message.id);
       if (item?.node !== node) return;
       item.over = over ?? item.over;
-      item.held = item.over || node.contains(document.activeElement);
+      item.held = item.over || node.contains(focusAt(node));
       if (item.held) pause(item);
       else run(item);
     };
@@ -267,7 +285,7 @@ function createView(container: HTMLElement): View {
       let gone = -1;
       for (const [id, item] of items) {
         if (visible.some((message) => message.id === id)) continue;
-        if (item.node.contains(document.activeElement)) {
+        if (item.node.contains(focusAt(item.node))) {
           gone = Array.from(list.children).indexOf(item.node);
         }
         clearTimeout(item.timer);
@@ -281,7 +299,7 @@ function createView(container: HTMLElement): View {
         const left =
           message.duration ?? (message.kind === 'error' ? 0 : Number(config.duration ?? 5000));
         const node = build(message);
-        const focused = document.activeElement!;
+        const focused = focusAt(region);
         const inside = old?.node.contains(focused);
         clearTimeout(old?.timer);
         if (old) old.node.replaceWith(node);
@@ -312,8 +330,8 @@ function createView(container: HTMLElement): View {
         if (region.parentElement !== container) container.append(region);
         return;
       }
+      watch(document);
       place();
-      windows.observe(document.body, { subtree: true, childList: true, attributeFilter: ['open'] });
     },
     update(next) {
       config = next;

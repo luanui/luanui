@@ -195,8 +195,9 @@ in the [Date Input](date-input.md).
 
 - Typing and pasting skip what the shape does not take. Fixed characters are written by the component.
 - A key that the shape does not take changes nothing, not even a selected part.
-- Erasing in the middle moves what follows back. When that would lose characters, as a digit of a plate moving to the
-  place of a letter, nothing is erased and the cursor only moves. To change a character there, select it and type over it.
+- Typing, pasting and erasing in the middle move what follows. When that would lose characters, as a digit of a plate
+  moving to the place of a letter, nothing changes; after an erase of one character, the cursor still moves. To change a
+  character there, select it and type one over it.
 - `displayFormat` also hides an incomplete or refused value, so it must accept a partial text. Only a saved value that
   no shape holds is left as it is.
 - A saved value that no shape holds is shown as it is and reported, never cut by the component. Once the person edits it,

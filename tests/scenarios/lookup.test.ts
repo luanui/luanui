@@ -314,6 +314,33 @@ inSource('lookup as a select', 'Lookup', (open) => {
     expect(screen.field.disabled).toBe(true);
     expect(screen.root.hasAttribute('data-disabled')).toBe(true);
     expect(screen.sent()).toEqual([]);
+    // What is open closes with it.
+    for (const locked of [{ disabled: true }, { readOnly: true }]) {
+      await screen.set({ disabled: false, readOnly: false });
+      await screen.click(screen.field);
+      await screen.set(locked);
+      expect(isOpen(screen)).toBe(false);
+    }
+  });
+
+  test('keeps the focus on a button of the application that updates, also from it', async () => {
+    let update = () => {};
+    const actions = (label = 'Refresh') => [{ label, run: () => update() }];
+    const screen = await open({ options: cities, actions: actions() });
+    update = () => void screen.set({ actions: actions() });
+    const button = () => screen.find<HTMLButtonElement>('.lu-lookup > .lu-lookup__action');
+    button().focus();
+    await screen.set({ actions: actions() });
+    expect(document.activeElement).toBe(button());
+    await screen.press('{Enter}');
+    expect(document.activeElement).toBe(button());
+    expect(screen.events.onBlur).toHaveLength(0);
+    // A button that is another one is drawn again, even from its own press.
+    update = () => void screen.set({ actions: actions('Again') });
+    await screen.press('{Enter}');
+    expect(screen.all('.lu-lookup > .lu-lookup__action').map((node) => node.textContent)).toEqual([
+      'Again',
+    ]);
   });
 
   test('goes back to the first value when the form is reset', async () => {
@@ -326,6 +353,15 @@ inSource('lookup as a select', 'Lookup', (open) => {
     await settle();
     expect(screen.field.value).toBe('São Paulo');
     expect(screen.last()!.value).toBe(1);
+  });
+
+  test('gives the saved identifier again on a reset, while its record is looked for', async () => {
+    const screen = await open({ find: () => new Promise(() => {}), search: () => [], value: 1 });
+    screen.form.reset();
+    await wait(20);
+    await settle();
+    expect(screen.last()!.value).toBe(1);
+    expect(screen.sent()).toEqual(['1']);
   });
 
   test('tells once when the person arrives and leaves, not while the panel is used', async () => {
@@ -479,6 +515,30 @@ inSource('lookup as the person types', 'Lookup', (open) => {
     await screen.press('{ArrowDown}{Tab}');
     expect(isOpen(screen)).toBe(false);
     expect(screen.field.value).toBe('Santos');
+  });
+
+  test('reaches the buttons of the list with the keyboard', async () => {
+    const run = vi.fn();
+    const screen = await open({
+      ...lookup,
+      actions: [{ label: 'New city', places: ['list'], run }],
+    });
+    const button = () => screen.find<HTMLButtonElement>('.lu-lookup__footer button');
+    await screen.focus();
+    await screen.press('zz{Tab}');
+    expect(document.activeElement).toBe(button());
+    await screen.press('{Enter}{Shift}');
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(isOpen(screen)).toBe(true);
+    await screen.press('{Escape}');
+    expect(isOpen(screen)).toBe(false);
+    expect(document.activeElement).toBe(screen.field);
+    // Leaving the list closes it.
+    await screen.press('{ArrowDown}{Tab}{Tab}');
+    expect(isOpen(screen)).toBe(false);
+    await screen.focus();
+    await screen.press('{ArrowDown}{Shift>}{Tab}{/Shift}');
+    expect(isOpen(screen)).toBe(false);
   });
 
   test('searches again when an input method finishes a character', async () => {
@@ -661,11 +721,41 @@ inSource('lookup in a server', 'Lookup', (open) => {
     expect(screen.field.value).toBe('Natal');
   });
 
+  test('is valid with a record that a search brought after the find failed', async () => {
+    const screen = await open({
+      search: () => cities,
+      find: () => Promise.reject(new Error('offline')),
+      value: 1,
+    });
+    await screen.click(screen.field);
+    await screen.press('{Escape}');
+    expect(screen.field.value).toBe('São Paulo');
+    expect(screen.field.validationMessage).toBe('');
+  });
+
   test('checks the record again when what it depends on changes', async () => {
     const screen = await open({ options: cities, value: 1, dependsOn: 'SP' });
     await screen.set({ options: cities.slice(2), dependsOn: 'PE' });
     expect(screen.last()).toMatchObject({ value: 1, reason: 'unavailable' });
     expect(screen.sent()).toEqual(['1']);
+  });
+
+  test('reports a record that no longer applies, however it is told', async () => {
+    // By options that arrive later, after the first choice of the parent.
+    const later = await open({ options: cities, value: 1, dependsOn: undefined });
+    await later.set({ options: [], dependsOn: 'PE' });
+    expect(later.last()).toBeUndefined();
+    await later.set({ options: cities.slice(2) });
+    expect(later.last()).toMatchObject({ value: 1, reason: 'unavailable' });
+    later.remove();
+    document.body.innerHTML = '';
+    // By `find`.
+    let found = [cities[0]];
+    const screen = await open({ find: async () => found, value: 1, dependsOn: 'SP' });
+    found = [];
+    await screen.set({ dependsOn: 'PE' });
+    expect(screen.field.value).toBe('This record is not available.');
+    expect(screen.last()).toMatchObject({ value: 1, reason: 'unavailable' });
   });
 });
 

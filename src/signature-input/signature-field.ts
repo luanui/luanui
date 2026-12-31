@@ -302,7 +302,8 @@ export function createSignatureInput(container: HTMLElement) {
   }
 
   on(canvas, 'pointerdown', (event) => {
-    if (event.button !== 0 || !drawable()) return;
+    // A disabled `fieldset` disables the field, but a canvas knows nothing of it.
+    if (event.button !== 0 || !drawable() || field.matches(':disabled')) return;
     // Another finger or the palm does not disturb the line. A pen takes the place of a touch,
     // which may be the palm that rested first.
     if (stroke && !(stroke.touch && event.pointerType === 'pen')) return;

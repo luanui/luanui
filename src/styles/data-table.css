@@ -1,4 +1,10 @@
 @layer luanui {
+  /* The elements of the Web Component and of Angular, around the table. */
+  lu-data-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
   .lu-data-table {
     --lu-table-line: var(--lu-table-border-color, var(--lu-color-border, #73738c));
     --lu-table-highlight: var(--lu-table-accent, var(--lu-color-primary, #3b3bd8));
@@ -6,7 +12,10 @@
     --lu-table-space: var(--lu-table-padding, 0.5em 0.75em);
     display: block;
     width: 100%;
+    min-width: 0;
     container: lu-table / inline-size;
+    /* The container has no width of its own, which a dialog or another shrinking place asks for. */
+    contain-intrinsic-inline-size: min(41rem, 75vw);
     font: var(--lu-table-font, 1rem var(--lu-font, system-ui));
     color: var(--lu-table-text-color, var(--lu-color-text, CanvasText));
   }

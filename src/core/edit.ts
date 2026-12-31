@@ -1,5 +1,5 @@
 import { pad } from './calendar-date';
-import { type Field, splitText, writeText } from './format';
+import { type Field, splitText, writable, writeText } from './format';
 
 export interface Edit {
   text: string;
@@ -18,13 +18,15 @@ const ISO = /^\s*(\d{4})-(\d\d)-(\d\d)\s*$/;
 const HALF =
   /(?<![\d:])(1[0-2]|0?[1-9])(:[0-5]\d(?::[0-5]\d)?)\s*([ap])\.?(?:m\.?)?(?![\p{L}\p{N}])/giu;
 
-/** A field of 24 hours writes the hour that was meant, instead of dropping its half. */
-function in24Hours(text: string, fields: Field[]): string {
-  if (!fields.some((field) => field.kind === 'H')) return text;
-  return text.replace(HALF, (_, hour, rest, half) => {
+/** Writes the times that have their half of the day as times of 24 hours. */
+export const to24 = (text: string): string =>
+  text.replace(HALF, (_, hour, rest, half) => {
     return pad((+hour % 12) + (/p/i.test(half) ? 12 : 0), 2) + rest;
   });
-}
+
+/** A field of 24 hours writes the hour that was meant, instead of dropping its half. */
+const in24Hours = (text: string, fields: Field[]): string =>
+  fields.some((field) => field.kind === 'H') ? to24(text) : text;
 
 function locate(parts: string[], fields: Field[], position: number): Draft {
   let index = 0;
@@ -82,10 +84,10 @@ function insert(draft: Draft, added: string, fields: Field[]): void {
 /** Writes a pasted text that is a whole value, or gives nothing when it is not one. */
 export type WholeText = (pasted: string, fields: Field[]) => string | undefined;
 
-const isoDate: WholeText = (pasted, fields) => {
+export const isoDate: WholeText = (pasted, fields) => {
   const match = ISO.exec(pasted);
   return match
-    ? writeText({ year: +match[1], month: +match[2], day: +match[3] }, fields)
+    ? writeText({ year: +match[1], month: +match[2], day: +match[3] }, writable(fields, +match[1]))
     : undefined;
 };
 
@@ -96,6 +98,7 @@ const isoDate: WholeText = (pasted, fields) => {
  * @param raw Text after the change, as left by the browser
  * @param caret Cursor position in `raw`
  * @param forward Whether the user erased what comes after the cursor
+ * @param pasted Whether the text may have arrived at once, even if it adds one character or none
  */
 export function editText(
   previous: string,
@@ -103,7 +106,8 @@ export function editText(
   caret: number,
   fields: Field[],
   forward: boolean,
-  whole: WholeText = isoDate,
+  whole: WholeText,
+  pasted?: boolean,
 ): Edit {
   // Finds what was removed from the previous text and what was added in its place.
   let start = 0;
@@ -124,7 +128,8 @@ export function editText(
   // Pasting over everything may keep the first characters, so `added` may not have the whole date.
   // What is typed one character at a time is never completed, even when it already reads as a value.
   const text =
-    added.length > 1 && ((caret === raw.length && whole(full, fields)) || whole(added, fields));
+    (pasted || added.length > 1) &&
+    ((caret === raw.length && whole(full, fields)) || whole(added, fields));
   if (text) return { text, caret: text.length };
 
   const empty = fields.map(() => '');

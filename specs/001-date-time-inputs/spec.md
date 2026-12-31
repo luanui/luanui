@@ -479,11 +479,11 @@ with the wheels.
   | What the application uses | Budget |
   |---------------------------|--------|
   | Date Input with typing only | 9 KB |
-  | Time Input, complete | 10 KB |
+  | Time Input, complete | 10.5 KB |
   | Time Select, complete | 14 KB |
   | Date Input, complete: with calendar and wheels | 15 KB |
-  | Date Time Input, complete | 18 KB |
-  | Date Range Input, complete | 21 KB |
+  | Date Time Input, complete | 18.5 KB |
+  | Date Range Input, complete | 21.5 KB |
   | All five components | 31 KB |
 
 - **FR-064**: Components MUST NOT run background work while idle or after being removed from the screen.

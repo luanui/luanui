@@ -215,6 +215,7 @@ actions={[
 | Enter | Chooses. With the list closed, sends the form in the `lookup` mode |
 | Escape | Closes and keeps what there was |
 | Delete, Backspace | Clears an optional select |
+| Tab | Closes. In the `lookup` mode, first goes to the buttons of the list, when it has any |
 | F4 | Opens the sub-search |
 
 ## Styles

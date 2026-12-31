@@ -147,7 +147,8 @@ In Angular, import `ToastMessageTemplate`.
 - The time stops while the pointer or the focus is on a message. Clicking a message does not take the focus.
 - The same message again is shown once, with how many times it happened. A message with another `data` or another
   `action` (its `label` or its `run` function) is shown apart.
-- With a modal window open, the messages are shown inside it.
+- With a modal window open, the messages are shown inside it. For one in an open shadow root, load `theme.css` and
+  `toaster.css` in that root too.
 
 ## Styles
 

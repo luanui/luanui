@@ -73,6 +73,26 @@ inReact(
       expect(screen.field.hasAttribute('aria-invalid')).toBe(false);
     });
 
+    test('checks the time again when the application refuses other times', async () => {
+      const screen = await open({ value: '10:00' });
+      await screen.set({ isUnavailable: () => true });
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+    });
+
+    test.each([
+      ['HH:mm:ss', '14:30', '14:31', '14:31:00'],
+      ['hh:mm a', '14:30', '02:35', '02:35'],
+      ['hh:mm a', '08:00', '2:30:00 PM', '14:30'],
+      ['hh:mm:ss a', '08:00', '2:30 PM', '14:30:00'],
+      ['HH:mm', '', '2026-12-24T14:30:00-03:00', '14:30'],
+    ])('a %s field with "%s" takes %s pasted over it', async (format, value, pasted, taken) => {
+      const screen = await open({ format, value });
+      screen.field.focus();
+      screen.field.select();
+      await screen.paste(pasted);
+      expect(screen.last()?.value).toBe(taken);
+    });
+
     test('accepts a period across midnight', async () => {
       const screen = await open({ min: '22:00', max: '06:00' });
       await screen.press('2330');

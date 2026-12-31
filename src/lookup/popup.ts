@@ -24,6 +24,8 @@ export interface PopupHost {
   enter(text: string): boolean;
   /** Buttons shown at the end of the list. */
   footer(): HTMLElement[];
+  /** Text typed in the search of the panel. Says whether it was taken, so it is not searched. */
+  typed?(data: string, text: string): boolean;
   /** Records that arrived, which may carry new names. */
   arrived(records: LookupRecord[]): void;
 }
@@ -245,9 +247,19 @@ export function createPopup(host: PopupHost) {
 
   /** Keys of the field that has the text being searched. */
   function key(event: KeyboardEvent): boolean {
-    if (!shown || event.isComposing) return false;
+    // Some browsers send the Enter that ends a composition after it, with this code.
+    if (!shown || event.isComposing || event.keyCode === 229) return false;
     const { key: name } = event;
-    if (name === 'Escape') close();
+    if (name === 'Tab') {
+      // The list under the field keeps open to let its buttons be reached.
+      const first =
+        inline && !event.shiftKey && footer.querySelector<HTMLElement>('button:enabled');
+      if (!first) {
+        close();
+        return false;
+      }
+      first.focus();
+    } else if (name === 'Escape') close();
     else if (name === 'Enter') {
       if (!list.chooseActive() && !host.enter(input().value) && inline) return false;
     } else if (!list.move(name)) return false;
@@ -264,7 +276,8 @@ export function createPopup(host: PopupHost) {
   // The events of this field are not the ones of the input.
   search.addEventListener('input', (event) => {
     event.stopPropagation();
-    if (!composing) ask(search.value);
+    const data = (event as InputEvent).data || '';
+    if (!composing && !host.typed?.(data, search.value)) ask(search.value);
   });
   search.addEventListener('change', (event) => event.stopPropagation());
   cancel.addEventListener('click', close);
@@ -279,6 +292,17 @@ export function createPopup(host: PopupHost) {
   panel.addEventListener('click', (event) => {
     // A click on the dialog itself is a click outside its content.
     if (event.target === panel) close();
+  });
+  // Keys of the buttons of the list, which the field does not receive.
+  panel.addEventListener('keydown', (event) => {
+    if (!inline || event.key !== 'Escape') return;
+    event.preventDefault();
+    field.focus();
+    close();
+  });
+  panel.addEventListener('focusout', (event) => {
+    const next = event.relatedTarget as Node | null;
+    if (inline && next !== field && !panel.contains(next)) close();
   });
   panel.addEventListener('cancel', (event) => {
     event.preventDefault();
@@ -301,10 +325,12 @@ export function createPopup(host: PopupHost) {
     isOpen: () => shown,
     isInline: () => inline,
     text: () => (shown ? query.state.text : ''),
-    /** Forgets the searched text, ready for the next one. */
-    empty(): void {
-      input().value = '';
-      ask('');
+    /** The records listed now. */
+    found: (): LookupRecord[] => (shown ? query.state.records : []),
+    /** Forgets the searched text, ready for the next one, or leaves another. */
+    empty(text = ''): void {
+      input().value = text;
+      ask(text);
     },
     /** Shows again what changed, such as which records are chosen. */
     redraw(): void {

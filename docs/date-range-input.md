@@ -60,6 +60,7 @@ The other options are those of the [Date Input](date-input.md), and with `withTi
 - `field` is `start` or `end` for a problem of one side, and `null` for one of the period.
 - Besides the reasons of the Date Input, there are `wrong-order`, `too-short` and `too-long`. The ends are never swapped.
 - With time, an end that is not later than its start is `wrong-order`.
+- With time, editing one side never moves the other, also in an hour that the clock shows twice.
 - A period that crosses an unavailable day is `unavailable`. With time, only `unavailableWeekdays` count between the
   ends, because `isUnavailable` speaks of times.
 

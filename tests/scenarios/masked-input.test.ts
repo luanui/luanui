@@ -1,4 +1,6 @@
 import axe from 'axe-core';
+import { createElement, useState } from 'react';
+import { createRoot } from 'react-dom/client';
 import { expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { clearButton } from '../../src/addons/index';
@@ -8,6 +10,7 @@ import {
   unmountMaskedInput,
   updateMaskedInput,
 } from '../../src/masked-input/masked-field';
+import { MaskedInput } from '../../output/react/src/index';
 import { inEveryTarget, inSource, settle } from './entry-run';
 
 const cpf = '000.000.000-00';
@@ -150,6 +153,19 @@ inSource('typing in a shape', 'MaskedInput', (open) => {
     await screen.set({ uppercase: false, mask: 'AA-00' });
     expect(screen.field.value).toBe('A1');
     expect(screen.field.validationMessage).toBe('The saved value could not be read.');
+  });
+
+  test('changes nothing when a letter of a plate would be lost', async () => {
+    const screen = await open({ mask: 'AAA-0000' });
+    await screen.press('abc12');
+    screen.select(0);
+    await screen.press('x');
+    expect(screen.field.value).toBe('abc-12');
+    await screen.set({ value: 'ABC1234' });
+    screen.select(1, 3);
+    await screen.press('X');
+    expect(screen.field.value).toBe('ABC-1234');
+    expect([screen.field.selectionStart, screen.field.selectionEnd]).toEqual([1, 3]);
   });
 
   test('shows a saved text that does not fit, without cutting it', async () => {
@@ -312,4 +328,41 @@ inSource('typing in a shape', 'MaskedInput', (open) => {
     const rules = { rules: { region: { enabled: false } } };
     expect((await axe.run(screen.form, rules)).violations).toEqual([]);
   });
+});
+
+// A controlled React value that goes through something slow, such as a server: the test holds each
+// answer and gives them back in order.
+test('values written back late do not overwrite what was typed since', async () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const answers: (() => void)[] = [];
+  function App() {
+    const [value, setValue] = useState<string | null>(null);
+    return createElement(MaskedInput as (props: object) => never, {
+      mask: phone,
+      value,
+      onValueChange: (change: { value: string | null }) =>
+        answers.push(() => setValue(change.value)),
+    });
+  }
+  root.render(createElement(App));
+  await settle();
+  const field = host.querySelector('input')!;
+  const answer = async (count = answers.length) => {
+    for (const give of answers.splice(0, count)) {
+      give();
+      await settle();
+    }
+  };
+  await userEvent.click(field);
+  await settle();
+  await userEvent.keyboard('11987654321'); // complete as a landline one digit before the end
+  await vi.waitFor(() => expect(answers).toHaveLength(11));
+  await answer(10); // the landline comes back
+  expect(field.value).toBe('(11) 98765-4321');
+  await userEvent.keyboard('{Backspace}');
+  await answer();
+  expect(field.value).toBe('(11) 9876-5432');
+  root.unmount();
+  host.remove();
 });

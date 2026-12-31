@@ -268,6 +268,32 @@ describe('messages', () => {
     expect(texts()).toEqual(['before']);
   });
 
+  test('are seen and used over a modal window that is in a shadow root', async () => {
+    mount();
+    const host = document.body.appendChild(document.createElement('div'));
+    const shadow = host.attachShadow({ mode: 'open' });
+    const dialog = shadow.appendChild(document.createElement('dialog'));
+    dialog.style.cssText = 'width:100vw;height:100vh;max-width:none;max-height:none';
+    dialog.append(document.createElement('input'));
+    dialog.showModal();
+    show({ text: 'inside', duration: 0 });
+    const region = shadow.querySelector('.lu-toaster__region')!;
+    expect(region.parentElement).toBe(dialog);
+    const close = shadow.querySelector<HTMLElement>('.lu-toaster__close')!;
+    const box = close.getBoundingClientRect();
+    // What a person would click there.
+    expect(shadow.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)).toBe(close);
+    // The focus is kept, also when the message changes.
+    close.focus();
+    show({ text: 'inside', duration: 0 });
+    expect(shadow.activeElement).toBe(shadow.querySelector('.lu-toaster__close'));
+    // Closing the window is heard inside the shadow root.
+    dialog.close();
+    await settle();
+    expect(region.parentElement).not.toBe(dialog);
+    expect(texts()).toEqual(['inside']);
+  });
+
   test('are shown again when their Toaster is moved in the page', () => {
     const { container } = mount();
     const region = find('.lu-toaster__region');

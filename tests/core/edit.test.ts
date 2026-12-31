@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { editText, type WholeText } from '../../src/core/edit';
+import { editText, isoDate, type WholeText } from '../../src/core/edit';
 import { parseDateTimeFormat } from '../../src/core/date-time';
 import { type Field, parseFormat } from '../../src/core/format';
 import { parseTimeFormat, wholeTime } from '../../src/core/time-of-day';
@@ -20,7 +20,7 @@ function apply(before: string, action: string, fields = slashes): string {
     if (start === end && action === 'Delete') to = Math.min(text.length, end + 1);
   }
   const raw = text.slice(0, from) + added + text.slice(to);
-  const edit = editText(text, raw, from + added.length, fields, action === 'Delete');
+  const edit = editText(text, raw, from + added.length, fields, action === 'Delete', isoDate);
   return edit.text.slice(0, edit.caret) + '|' + edit.text.slice(edit.caret);
 }
 
@@ -148,9 +148,12 @@ describe('pasting', () => {
       apply(
         '|',
         '2026-12-24',
-        parseFormat('dd/MM/yy', (year) => year),
+        parseFormat('dd/MM/yy', (year) => 2000 + year),
       ),
     ).toBe('24/12/26|');
+    // A year the rule never gives is left out, so the date is refused and not moved a century.
+    const recent = parseFormat('dd/MM/yy', (year) => 2000 + year);
+    expect(apply('|', '1929-06-14', recent)).toBe('14/06/|');
   });
 });
 
@@ -160,7 +163,7 @@ test('the cursor stays in the middle of a date in the international format', () 
 });
 
 test('a change that does not match the cursor replaces the whole text', () => {
-  expect(editText('01/01/2000', '24/12/2026', 3, slashes, false)).toEqual({
+  expect(editText('01/01/2000', '24/12/2026', 3, slashes, false, isoDate)).toEqual({
     text: '24/12/2026',
     caret: 10,
   });
@@ -171,7 +174,7 @@ describe('pasting a time with its half of the day', () => {
   const twelve = parseTimeFormat('hh:mm a');
   const full = parseTimeFormat('HH:mm');
   const dated = parseDateTimeFormat('dd/MM/yyyy HH:mm');
-  const paste = (pasted: string, fields: Field[], whole?: WholeText) =>
+  const paste = (pasted: string, fields: Field[], whole: WholeText = isoDate) =>
     editText('', pasted, pasted.length, fields, false, whole).text;
 
   test.each([

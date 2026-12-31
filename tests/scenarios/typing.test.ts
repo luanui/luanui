@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest';
+import { arrowKeys } from '../../src/addons/index';
+import { calendar } from '../../src/pickers/index';
 import { inReact } from './run';
 
 // The eight acceptance scenarios of User Story 1, followed by the rest of the entry behavior.
@@ -106,6 +108,27 @@ inReact('typing', (open) => {
     await screen.press('{Delete}');
     expect(screen.field.value).toBe('');
     expect(screen.changes).toEqual([{ value: null, reason: null, text: '' }]);
+  });
+
+  test('a two-digit year never turns the date chosen into another one', async () => {
+    const resolveYear = (year: number) => (year < 30 ? 2000 : 1900) + year;
+    const screen = await open({
+      format: 'dd/MM/yy',
+      resolveYear,
+      value: '1930-06-15',
+      picker: calendar(),
+      addons: [arrowKeys()],
+    });
+    screen.select(0);
+    await screen.press('{ArrowUp}');
+    expect(screen.field.value).toBe('16/06/30');
+    await screen.press('{Alt>}{ArrowDown}{/Alt}');
+    const year = document.querySelector<HTMLSelectElement>('.lu-calendar__year')!;
+    year.value = '1929';
+    year.dispatchEvent(new Event('change'));
+    document.querySelector<HTMLElement>('[data-date="1929-06-14"]')!.click();
+    await screen.settle();
+    expect(screen.last()).toMatchObject({ value: null, reason: 'incomplete' });
   });
 
   test('two-digit years follow the rule of the application', async () => {

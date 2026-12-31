@@ -117,7 +117,7 @@ Text options can be HTML attributes. Functions, lists and objects are set as pro
 | `min`, `max` | None | Limits, as `yyyy-MM-dd` |
 | `unavailableWeekdays` | None | Days of the week to refuse. `0` is Sunday |
 | `isUnavailable` | None | Function that receives `yyyy-MM-dd` and refuses the date |
-| `resolveYear` | None | Chooses the century. Required by `yy` |
+| `resolveYear` | None | Chooses the century. Required by `yy`, see below |
 | `picker` | None | `calendar()`, `wheels()`, `byDevice()` or your own |
 | `addons` | None | Extras, such as `clearButton()` |
 | `size` | `'medium'` | `'small'`, `'medium'` or `'large'` |
@@ -130,6 +130,9 @@ Text options can be HTML attributes. Functions, lists and objects are set as pro
 | `rootClass`, `rootStyle` | None | Classes and styles of the whole component |
 | `fieldClass`, `fieldStyle` | None | Classes and styles of the field |
 | `addons` | None | Extras, such as `clearButton()`. Any other part is styled with [`partStyles()`](#one-input-part-by-part) |
+
+With `yy`, a date chosen in a picker, pasted or given back by a form reset may be of a century that `resolveYear`
+does not give for its two digits. Its year is then left out, and the date is `incomplete`: it never becomes another one.
 
 ## Events
 
@@ -203,7 +206,7 @@ Only what is imported reaches the application.
 |------|--------|
 | `calendar()` | Calendar next to the field |
 | `wheels()` | Wheels, as on phones |
-| `byDevice(wheels(), calendar())` | Wheels on phones, calendar elsewhere |
+| `byDevice(wheels(), calendar())` | Wheels on phones, calendar elsewhere and on a server |
 | `clearButton()` | A button that empties the field |
 | `arrowKeys()` | Up and down change the day, month or year under the cursor |
 

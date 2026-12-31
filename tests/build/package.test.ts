@@ -333,3 +333,15 @@ export const used = [${missing}];`;
   },
   60_000,
 );
+
+// A call made when the package is loaded keeps what it refers to, so an application that imports one
+// Angular component would ship all of them.
+test('the Angular package marks as free of effects what it calls of Angular when loaded', () => {
+  const text = read('angular/dist/index.js');
+  const imported = [...text.matchAll(/import \{([^}]*)\} from ['"]@angular\//g)].flatMap(
+    ([, names]) => names.split(',').map((name) => name.trim().split(' as ').at(-1)!),
+  );
+  expect(imported).toContain('forwardRef');
+  const calls = new RegExp(`^(?:var|const|let) \\w+ = (?:${imported.join('|')})\\(.*$`, 'gm');
+  expect(text.match(calls) ?? []).toEqual([]);
+});

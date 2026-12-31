@@ -1,6 +1,7 @@
 // A time of day, with no date and no zone. Inside the component it is `HH:mm:ss`.
 import { pad } from './calendar-date';
 import type { FormatContext, TimeCodec } from './codec';
+import { to24 } from './edit';
 import { type Field, splitText, writeFields } from './format';
 import { languageOf } from './language';
 import type { Messages } from './messages';
@@ -129,9 +130,9 @@ export function deliverTime(
   return codec.writeTime(parts, { ...context!, parts });
 }
 
-/** Writes a pasted time in the pattern of the field. */
+/** Writes a pasted time in the pattern of the field. Of a date with a time, only the time is kept. */
 export function wholeTime(pasted: string, fields: Field[]): string | undefined {
-  const time = parseTime(pasted);
+  const time = parseTime(to24(pasted).replace(/^\s*\d{4}-\d\d-\d\d[T ]([\d:.]+).*/, '$1'));
   return time ? writeTime(time, fields) : undefined;
 }
 

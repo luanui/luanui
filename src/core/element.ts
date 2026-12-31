@@ -1,7 +1,12 @@
 // Used only by the generated Web Components. See build/web-component-plugin.cjs.
 
+import { valueKey } from './codec';
+
 interface Element extends HTMLElement {
+  /** What was delivered to the application and it has not written back, from the oldest. */
+  owed?: string[];
   props: Record<string, unknown>;
+  state: Record<string, unknown>;
   update(): void;
   connectedCallback(): void;
   disconnectedCallback(): void;
@@ -38,6 +43,10 @@ function keep(element: Element, options: string[]): void {
   element.connectedCallback = function () {
     if (!built.has(this)) {
       built.add(this);
+      // Enter that nothing in the element takes sends the form: what comes next is not an echo.
+      this.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.defaultPrevented) this.owed = [];
+      });
       adoptOptions(this, options);
       return build.call(this);
     }
@@ -56,6 +65,56 @@ function keep(element: Element, options: string[]): void {
   };
 }
 
+interface Listener {
+  (change: { value: unknown }): void;
+  /** The one the application gave, when this one notes what it is told. */
+  given?: Listener;
+}
+
+/** Notes each value told to the application, which may write it back. */
+function noting(element: Element, given: Listener): Listener {
+  const noted: Listener = (change) => {
+    const { onValueChange } = element.props;
+    // What `onChange` tells was already told by `onValueChange`, when there is one.
+    if (!onValueChange || onValueChange === noted) {
+      const owed = (element.owed ||= []);
+      // An application that never writes back does not need them all.
+      if (owed.push(valueKey(change.value)) > 100) owed.shift();
+    }
+    given(change);
+  };
+  noted.given = given;
+  return noted;
+}
+
+/**
+ * What the element does with a value before it is its option. A value may be written back late, as
+ * after a server, and the rule is that of `createSync`: while the person is in the element, one that
+ * it delivered and has not had back yet is such an echo. Says whether the value is to be ignored.
+ */
+function receive(element: Element, value: unknown): boolean {
+  const owed = element.owed || [];
+  const inside = element.contains((element.getRootNode() as Document).activeElement);
+  const at = inside ? owed.indexOf(valueKey(value)) : -1;
+  if (at >= 0) {
+    // The older ones will not come anymore. With newer ones on the way, this one is late.
+    owed.splice(0, at + 1);
+    return owed.length > 0;
+  }
+  element.owed = [];
+  // `value = null` must empty the element even when it was already `null`, as the person may have
+  // written since. A moment without a value makes the null that follows news to it. What delivers no
+  // value yet is kept, or writing each change back would erase what is being typed.
+  if (value === null) {
+    const { state } = element;
+    // The date fields keep what they show. A period without both ends delivers nothing.
+    if (state.known && state.known !== '|') state.received = state.known = '?';
+    element.props.value = undefined;
+    element.update();
+  }
+  return false;
+}
+
 /** Registers an element whose options are properties and, except for events, attributes. */
 export function define(name: string, type: CustomElementConstructor, options: string[]): void {
   if (!globalThis.customElements || customElements.get(name)) return;
@@ -64,9 +123,15 @@ export function define(name: string, type: CustomElementConstructor, options: st
     Object.defineProperty(type.prototype, option, {
       configurable: true,
       get(this: Element) {
-        return this.props[option];
+        const held = this.props[option] as Listener | undefined;
+        return held?.given || held;
       },
       set(this: Element, value: unknown) {
+        if (option === 'value') {
+          if (this.isConnected && receive(this, value)) return;
+        } else if (/^on(Value)?Change$/.test(option) && typeof value === 'function') {
+          value = noting(this, value as Listener);
+        }
         this.props[option] = value;
         if (this.isConnected) this.update();
       },

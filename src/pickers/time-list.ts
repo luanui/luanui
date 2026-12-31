@@ -1,4 +1,4 @@
-// The list of the Time Select, following the select-only combobox pattern of WAI-ARIA.
+﻿// The list of the Time Select, following the select-only combobox pattern of WAI-ARIA.
 // The focus stays in the field, which says which time is active.
 import type { Picker, PickerState } from '../core/picker';
 import { typeAhead } from '../core/time-list';
@@ -12,6 +12,7 @@ export function timeList(): Picker {
       let active = -1;
       const search = typeAhead();
       let drawn = '';
+      let from: unknown;
       const id = `lu-list-${Math.random().toString(36).slice(2, 8)}`;
       const box = element('div', { class: 'lu-time-list', role: 'listbox', id, popover: 'manual' });
       container.append(box);
@@ -53,9 +54,11 @@ export function timeList(): Picker {
       function draw(): void {
         const { render, empty, label } = state.list!;
         box.setAttribute('aria-label', label);
-        const key = JSON.stringify([choices(), state.value, empty, String(render)]);
-        if (key === drawn) return;
+        const key = JSON.stringify([choices(), state.value, empty]);
+        // A new function may write something else, even with the same source.
+        if (key === drawn && render === from) return;
         drawn = key;
+        from = render;
         const items = choices().map(({ value, text, disabled }, index) => {
           const item = element(
             'div',
@@ -79,11 +82,14 @@ export function timeList(): Picker {
         box.replaceChildren(...(items.length ? items : [nothing]));
       }
 
-      /** The chosen time, or the first one that can be chosen. */
-      const current = () => {
-        const chosen = choices().findIndex((choice) => choice.value === state.value);
-        return chosen < 0 ? choices().findIndex((choice) => !choice.disabled) : chosen;
-      };
+      /**
+       * The chosen time, or without a time the first one that can be chosen. A time that is not
+       * in the list leaves none active, so Enter does not replace it.
+       */
+      const current = () =>
+        choices().findIndex((choice) =>
+          state.value ? choice.value === state.value : !choice.disabled,
+        );
 
       function open(): void {
         if (isOpen() || state.disabled || state.readOnly) return;
@@ -163,6 +169,8 @@ export function timeList(): Picker {
       const onBlur = () => close();
       // The focus stays in the field while the list is pressed or scrolled.
       box.addEventListener('mousedown', (event) => event.preventDefault());
+      // Inside a `<label>`, a click on a time would also click the field, and open the list again.
+      box.addEventListener('click', (event) => event.preventDefault());
       field.addEventListener('keydown', onKey);
       field.addEventListener('click', onClick);
       field.addEventListener('blur', onBlur);

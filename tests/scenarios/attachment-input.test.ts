@@ -268,6 +268,13 @@ inSource('choosing files', 'AttachmentInput', (open) => {
     await screen.set({ disabled: false, readOnly: true });
     expect(screen.find('.lu-attachment-input__zone').hidden).toBe(true);
     expect(screen.all('[aria-label^="Remover"]')).toHaveLength(0);
+    // What was chosen still goes with the form, and no label opens the chooser.
+    expect(sentFiles(screen)).toEqual(['a']);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    expect(screen.field.dispatchEvent(click)).toBe(false);
+    // Nothing the person cannot change holds the form.
+    await screen.set({ value: null });
+    expect(screen.form.checkValidity()).toBe(true);
   });
 
   test('goes back to the saved files with a reset', async () => {
@@ -351,6 +358,18 @@ inSource('replacing and looking', 'AttachmentInput', (open) => {
     expect(problems(screen)).toEqual(['kept.pdf: There are too many files.']);
     expect(sentFiles(screen)).toEqual(['']);
     expect(new FormData(screen.form).getAll('entry-saved')).toEqual(['1']);
+  });
+
+  test('does not replace a file that cannot be removed', async () => {
+    const beforeRemove = vi.fn();
+    const screen = await open({
+      beforeRemove,
+      value: [{ id: 1, name: 'signed.pdf', removable: false }],
+    });
+    await choose(screen, file('other.pdf'));
+    expect(names(screen)).toEqual(['signed.pdf']);
+    expect(problems(screen)).toEqual(['other.pdf: There are too many files.']);
+    expect(beforeRemove).not.toHaveBeenCalled();
   });
 
   test('keeps one file and asks once, however quickly the files are chosen', async () => {
@@ -566,6 +585,18 @@ inSource('sending files', 'AttachmentInput', (open) => {
     expect(screen.sent()).toEqual(['A1', '12']);
   });
 
+  test('keeps the focus when an upload above it ends', async () => {
+    const api = server();
+    const screen = await open({ multiple: true, upload: api.upload });
+    await choose(screen, file('a'), file('b'));
+    screen.find('[aria-label="Cancel: b"]').focus();
+    api.calls[0].done('A');
+    await screen.settle();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Cancel: b');
+    expect(names(screen)).toEqual(['a', 'b']);
+    expect(screen.all('li')).toHaveLength(2);
+  });
+
   test('tells the application to stop what is being sent', async () => {
     const api = server();
     const screen = await open({
@@ -759,6 +790,22 @@ inSource('photographs', 'AttachmentInput', (open) => {
     await screen.set({ readOnly: false });
     expect([first.disabled, first.hidden]).toEqual([false, false]);
     expect(screen.all('.lu-attachment-input__existing')).toHaveLength(1);
+  });
+
+  test('keep a transparent GIF transparent', async () => {
+    // A 1x1 transparent GIF.
+    const bytes = Uint8Array.from(
+      atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'),
+      (letter) => letter.charCodeAt(0),
+    );
+    const given = new File([bytes], 'logo.gif', { type: 'image/gif' });
+    const prepared = await photo({ removeLocation: true }).prepare(given);
+    expect([prepared.file.name, prepared.file.type]).toEqual(['logo.png', 'image/png']);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(await createImageBitmap(prepared.file), 0, 0);
+    expect(context.getImageData(0, 0, 1, 1).data[3]).toBe(0);
   });
 
   test('leave alone what needs no change', async () => {

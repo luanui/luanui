@@ -53,7 +53,8 @@ reactive forms in Angular, and `<lu-time-select>` as a Web Component.
 the style options and the events are those of the [Time Input](time-input.md). `onOpen` and `onClose` tell when the list
 opens and closes.
 
-A value that is not in the list is shown as it is, with the reason `off-interval`. No nearby time is chosen for it.
+A value that is not in the list is shown as it is, with the reason `off-interval`. No nearby time is chosen for it,
+and the list opens with nothing highlighted, so Enter keeps it.
 
 Choosing a time is finishing, so `onValueChange` and `onChange` are sent together.
 
@@ -67,7 +68,7 @@ import '@luanui/react/wheels.css';
 <TimeSelect picker={byDevice(wheels(), timeList())} />;
 ```
 
-The wheel shows the text of each time. `renderTime` applies to the list.
+The wheel shows the text of each time. `renderTime` applies to the list, which is drawn again with each new function.
 
 When the times change while the list or the wheel is open, the highlighted time stays the same one. If it is no longer
 there, the list highlights nothing and the wheel closes without choosing.
@@ -78,7 +79,7 @@ there, the list highlights nothing and the wheel closes without choosing.
 |-----|--------|
 | Down, Up, Enter, Space | Opens the list |
 | Down, Up, Page Down, Page Up, Home, End | Moves through the times |
-| Digits, and `a` or `p` | Goes to the first time that starts with them |
+| Digits, and `a` or `p` | Goes to the first time that starts with them. One or two digits are the hour as written first: `10` is 10:00, not 01:00 |
 | Enter, Space, Alt + Up | Chooses |
 | Escape, Tab | Closes without choosing |
 

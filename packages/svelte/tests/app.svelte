@@ -31,6 +31,10 @@
   export function drop() {
     value = [];
   }
+  let rows = $state.raw(people);
+  export function rename() {
+    rows = [{ ...people[0], name: 'Ann' }, people[1]];
+  }
   export function say(text: string) {
     return toast({ text, duration: 0 });
   }
@@ -75,7 +79,7 @@
     {appointment}
     {resource}
   />
-  <DataTable {columns} rows={people} {cell} {title} />
+  <DataTable {columns} {rows} {cell} {title} />
   <DataTable {columns} rows={[]} empty={nobody} />
   <DataTable {columns} load={() => Promise.reject(new Error('down'))} {failure} />
   <AttachmentInput value={[{ id: 1, name: 'exam.pdf' }]} {item} />

@@ -43,6 +43,9 @@ The stylesheets are the ones of the [Date Input](date-input.md), and so are the 
 
 A `min` after the `max` crosses midnight: from `"22:00"` to `"06:00"` accepts the whole night.
 
+A pasted time may have seconds or not, and `AM` or `PM`, whatever the format. Of a pasted date with a time, only the
+time is kept, as written: an offset is not converted.
+
 The other options are those of the [Date Input](date-input.md): `valueFormat`, `outputFormat`, `displayFormat`,
 `locale`, `addons`, `messages`, `size`, the states, the style options and the events. There is no picker.
 

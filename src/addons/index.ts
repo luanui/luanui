@@ -155,7 +155,8 @@ export function arrowKeys(): Picker {
       /** The date under the cursor moved, or today in an empty field. */
       const moveDay = (caret: number, amount: number) => {
         if (!state.value) return today('local');
-        const fields = parseFormat(state.format);
+        // Only the places of the fields matter here, so any rule of the century will do.
+        const fields = parseFormat(state.format, Number);
         const parts = splitText(field.value, fields);
         let end = 0;
         const index = fields.findIndex((item, at) => {

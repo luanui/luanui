@@ -59,7 +59,7 @@ display zone.
 
 ## Clock changes
 
-A time the clock skips is `impossible`. A time the clock shows twice uses the first one, or the second with
+A time the clock skips is `impossible`, also when a picker or a paste gives it: it is shown as given. A time the clock shows twice uses the first one, or the second with
 `repeatedTime="second"`, and `ambiguous` is true.
 
 ## Options
@@ -92,7 +92,9 @@ milliseconds since 1970 or `null`, and `writeMoment(moment, zone)`. Both also re
 
 The calendar has a time field below the days, the one of the browser, and keeps the time when another day is chosen. It
 closes with its confirm button, or on choosing a day with `closeOnSelect: true` once there is a time. The wheels add
-hour and minute, and AM or PM in regions with a 12-hour clock.
+hour and minute, and AM or PM in regions with a 12-hour clock. With a `step` that does
+not divide an hour, such as 45, the minute wheel has every minute that some hour allows, and shows as unavailable those
+that the chosen hour does not.
 
 ## Times from a list
 

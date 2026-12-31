@@ -27,7 +27,8 @@ export function Price({ value, onSave }) {
 `NumberInputForms` gives `ngModel` and reactive forms in Angular, and `<lu-number-input>` is the Web Component. A form
 sends the decimal text, such as `1234.56`, even with `deliver="number"`.
 
-A `value` that is the same number as the content, such as `72` while the field shows `72,0`, does not rewrite it.
+A `value` that is the same number as the content, such as `72` while the field shows `72,0`, does not rewrite it. Zeros
+beyond the places allowed are left out: a saved `72.50` with `decimals={1}` is `72.5`.
 
 ## One example per framework
 
@@ -163,9 +164,9 @@ such as with `decimals={0}`, it stays in the field and no digit follows it, so `
 
 ## From the smallest place
 
-With `fromSmallest`, digits enter from the smallest place: `3`, `6`, `8` give `3,68`. A separator, typed or pasted among
-the digits, changes that: the text is shown as written, such as `36,8`, and counts only when it has one reading with
-every decimal place written, as `12,34`, `36.80` or `1.234,56` do. `36,8` and `1.500` are `ambiguous`. Once the
+With `fromSmallest`, digits enter from the smallest place: `3`, `6`, `8` give `3,68`. A separator typed among the digits,
+or anything pasted into a part of the number, changes that: the text is shown as written, such as `36,8`, and counts only
+when it has one reading with every decimal place written, as `12,34`, `36.80` or `1.234,56` do. `36,8` and `1.500` are `ambiguous`. Once the
 separator is erased, or the field is left with a number that counts, digits enter from the smallest place again.
 
 A minus typed changes the sign, as in a calculator, even between digits. A text that arrives whole, pasted, dropped or

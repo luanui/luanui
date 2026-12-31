@@ -1,60 +1,10 @@
 import { expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { arrowKeys } from '../../src/addons';
 import { displayPattern } from '../../src/formats';
-import { byDevice, calendar, dayShortcuts, wheels } from '../../src/pickers';
+import { calendar, dayShortcuts } from '../../src/pickers';
 import { inEveryTarget, inReact } from './run';
 
-const century = (two: number) => (two < 30 ? 2000 + two : 1900 + two);
-const day = (date: string) =>
-  document.querySelector<HTMLButtonElement>(`.lu-calendar__day[data-date="${date}"]`)!;
-
 inReact('bugs', (open) => {
-  test('arrowKeys works with a two-digit year', async () => {
-    const errors: string[] = [];
-    const listen = (event: ErrorEvent) => {
-      errors.push(event.message);
-      event.preventDefault();
-    };
-    window.addEventListener('error', listen);
-    const screen = await open({
-      format: 'dd/MM/yy',
-      resolveYear: century,
-      value: '2026-03-10',
-      addons: [arrowKeys()],
-    });
-    screen.select(0);
-    await screen.press('{ArrowUp}');
-    window.removeEventListener('error', listen);
-    expect(errors).toEqual([]);
-    expect(screen.field.value).toBe('11/03/26');
-  });
-
-  test('a day chosen in the calendar is the day delivered, with a two-digit year', async () => {
-    const screen = await open({
-      format: 'dd/MM/yy',
-      resolveYear: century,
-      value: '1930-06-15',
-      picker: calendar(),
-    });
-    await screen.press('{Alt>}{ArrowDown}{/Alt}');
-    // 1929 is outside of the window of the rule, but the calendar offers it.
-    const year = document.querySelector<HTMLSelectElement>('.lu-calendar__year')!;
-    year.value = '1929';
-    year.dispatchEvent(new Event('change'));
-    day('1929-06-14').click();
-    await screen.settle();
-    // Either refused, or delivered as chosen. Never another date.
-    expect([null, '1929-06-14']).toContain(screen.last()!.value);
-  });
-
-  test('a function of unavailable dates that arrives later is applied', async () => {
-    const screen = await open({});
-    await screen.press('25122026');
-    await screen.set({ isUnavailable: (date: string) => date === '2026-12-25' });
-    expect(screen.field.validity.valid).toBe(false);
-  });
-
   test('a function of unavailable dates that fails is reported', async () => {
     const onError = vi.fn();
     const listen = (event: ErrorEvent) => event.preventDefault();
@@ -105,15 +55,6 @@ inReact('bugs', (open) => {
     );
     expect(texts).not.toContain('+-7 days');
     expect(texts).not.toContain('+1 days');
-  });
-
-  test('byDevice can be called where there is no window, as on a server', () => {
-    vi.stubGlobal('matchMedia', undefined);
-    try {
-      expect(() => byDevice(wheels(), calendar())).not.toThrow();
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 });
 

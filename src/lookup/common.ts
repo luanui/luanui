@@ -41,7 +41,6 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
   let sub: SubSearchHandle | undefined;
   let subOwner: Config['subSearch'];
   let buttons: HTMLElement[] = [];
-  let drawn = '';
 
   type Own = () => Pick<ActionContext, 'text' | 'search' | 'close'>;
   const own: Own = () => ({
@@ -62,7 +61,7 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
         const { record } = host.context();
         node.disabled = config.disabled! || !!action.disabled?.(record);
         node.addEventListener('mousedown', (event) => event.preventDefault());
-        node.addEventListener('click', () => action.run({ ...host.context(), ...act() }));
+        node.onclick = () => action.run({ ...host.context(), ...act() });
         return node;
       });
   }
@@ -162,26 +161,22 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
         });
       }
       sub?.update();
-      // Drawn again only when something of them changed, so a pressed button is not replaced.
-      const { record } = host.context();
-      const key = JSON.stringify(
-        (config.actions || []).map((action) => [
-          action.label,
-          !!action.disabled?.(record),
-          !!action.hidden?.(record),
-          config.disabled,
-        ]),
-      );
-      if (key !== drawn) {
-        drawn = key;
-        buttons.forEach((node) => node.remove());
-        buttons = actionButtons('field');
-        container.append(...buttons);
-      } else {
+      // Nothing stays open over a field that cannot change.
+      if (config.disabled || config.readOnly) {
+        popup.close();
+        sub?.close();
+      }
+      // Drawn again only when something of them changed, so a button keeps the focus.
+      const fresh = actionButtons('field');
+      const old = buttons;
+      if (fresh.length === old.length && fresh.every((node, at) => node.isEqualNode(old[at]))) {
         // The functions may be new ones.
-        const fresh = actionButtons('field');
-        buttons.forEach((node, at) => node.replaceWith(fresh[at]));
+        old.forEach((node, at) => (node.onclick = fresh[at].onclick));
+      } else {
+        // Kept first: removing the focused one leaves the component, which comes back here.
         buttons = fresh;
+        old.forEach((node) => node.remove());
+        container.append(...buttons);
       }
       const state: PickerState = {
         value: '',

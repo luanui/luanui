@@ -42,6 +42,8 @@ interface Column {
 }
 
 interface Move {
+  /** As the application gave it, to show it on a period that `load` answers without it. */
+  given: Appointment;
   /** The data of the application when the person moved, to notice that it changed. */
   base: string;
   place: Pick<Appointment, 'start' | 'end' | 'resource'>;
@@ -252,7 +254,13 @@ export function createSchedule(container: HTMLElement) {
   }
 
   function items(): Item[] {
-    const list = (config.load ? loaded : config.appointments) || [];
+    let list = (config.load ? loaded : config.appointments) || [];
+    if (config.load) {
+      // Moved to a period whose answer does not have it yet.
+      const listed = new Set(list.map((appointment) => String(appointment.id)));
+      const absent = [...moves].filter(([id]) => !listed.has(id));
+      list = list.concat(absent.map(([, move]) => move.given));
+    }
     const known = config.resources?.length
       ? new Set(config.resources.map((resource) => String(resource.id)))
       : null;
@@ -345,7 +353,7 @@ export function createSchedule(container: HTMLElement) {
     render: () => Node | string,
     plain: string,
   ): Node | string {
-    const sign = textOf(value) + String(config.renderAppointment) + config.renderResource;
+    const sign = textOf(value);
     let kept = drawn.get(key);
     if (kept?.sign !== sign) {
       let node: Node | string = plain;
@@ -699,8 +707,6 @@ export function createSchedule(container: HTMLElement) {
       labels,
       movable(),
       isOn(config.showZone),
-      String(config.renderAppointment),
-      String(config.renderResource),
       state,
       moving?.given.id,
       today(zone),
@@ -810,6 +816,7 @@ export function createSchedule(container: HTMLElement) {
     const id = String(item.given.id);
     const valueZone = config.valueZone || 'UTC';
     const move: Move = {
+      given: item.given,
       base: signature(item.given),
       place: {
         start: writeMomentText(start, valueZone),
@@ -1057,6 +1064,14 @@ export function createSchedule(container: HTMLElement) {
 
   return {
     update(options: ScheduleConfig): void {
+      // Another function draws other content, also one with the same source.
+      if (
+        options.renderAppointment !== config.renderAppointment ||
+        options.renderResource !== config.renderResource
+      ) {
+        drawn.clear();
+        painted = '';
+      }
       config = options;
       applyStyle(container, config.rootStyle);
       zone = config.displayZone || 'local';

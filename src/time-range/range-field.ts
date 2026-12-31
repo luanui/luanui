@@ -222,7 +222,7 @@ export function createTimeRange(container: HTMLElement) {
     judge();
   }
 
-  const sync = createSync(set, () => output);
+  const sync = createSync(set, () => output, container);
 
   /** Takes a value even when it is the one there: that of a form, or of a reset. */
   function write(value: unknown): void {

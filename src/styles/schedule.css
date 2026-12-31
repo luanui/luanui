@@ -1,5 +1,11 @@
 /* The Schedule: a column for each resource or day, and the appointments placed in time. */
 @layer luanui {
+  /* The elements of the Web Component and of Angular, around the schedule. */
+  lu-schedule {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
   .lu-schedule {
     --lu-schedule-slot: var(--lu-schedule-slot-height, 2.5rem);
     --lu-schedule-accent: var(--lu-schedule-accent-color, var(--lu-color-primary, #3b3bd8));
@@ -14,6 +20,9 @@
     gap: var(--lu-space, 0.5rem);
     box-sizing: border-box;
     width: 100%;
+    min-width: 0;
+    /* The container has no width of its own, which a dialog or another shrinking place asks for. */
+    contain-intrinsic-inline-size: min(41rem, 75vw);
     font: var(--lu-schedule-font, 0.9375rem var(--lu-font, system-ui));
     color: var(--lu-schedule-text-color, var(--lu-color-text, CanvasText));
   }

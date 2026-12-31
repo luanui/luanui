@@ -32,6 +32,8 @@ export interface TemplateProps {
   /** Of a cell or a title of the Data Table. */
   column?: TableColumn;
   value?: unknown;
+  /** The cell of a record with a key of its own, whose content stays when the record changes. */
+  spot?: string;
   /** Of the failure of the Data Table. */
   retry?: () => void;
 }
@@ -63,6 +65,7 @@ export function createTemplates(changed: (drawn: Drawn[]) => void) {
   let kept: (Drawn & { state: string; taken: boolean })[] = [];
   let shown = '';
   let count = 0;
+  let revision = 0;
   let queued = false;
   // Made when first used, since a server has none.
   let observer: MutationObserver | undefined;
@@ -75,7 +78,10 @@ export function createTemplates(changed: (drawn: Drawn[]) => void) {
 
   function flush(): void {
     queued = false;
-    kept = kept.filter((place) => place.host.isConnected);
+    // Messages taken off the page with a window of the application are about to come back.
+    kept = kept.filter(
+      (place) => place.host.isConnected || place.host.closest('.lu-toaster__region'),
+    );
     for (const place of kept) {
       place.taken = false;
       // Told when what holds it is taken away, such as by closing a list.
@@ -85,7 +91,7 @@ export function createTemplates(changed: (drawn: Drawn[]) => void) {
         subtree: true,
       });
     }
-    const now = kept.map((place) => place.id).join();
+    const now = `${revision}:${kept.map((place) => place.id)}`;
     if (now === shown) return;
     shown = now;
     changed([...kept]);
@@ -97,25 +103,28 @@ export function createTemplates(changed: (drawn: Drawn[]) => void) {
       return JSON.stringify(rest);
     } catch {
       // Such as a value with a BigInt, or one that holds itself.
-      return `new ${count}`;
+      return `new ${count++}`;
     }
   }
 
   function draw(template: TemplateName, props: TemplateProps): HTMLElement {
-    const { record, ...rest } = props;
+    const { record, spot, ...rest } = props;
     const state = stateOf(rest);
     // The same place is used again, so its content is not made twice and images do not blink.
     let place = kept.find(
       (other) =>
-        !other.taken &&
         other.template === template &&
-        other.props.record === record &&
-        other.state === state,
+        other.props.spot === spot &&
+        (spot || (!other.taken && other.props.record === record && other.state === state)),
     );
     if (!place) {
       const host = element('span', { class: 'lu-template' });
       place = { id: count++, template, props, host, state, taken: false };
       kept.push(place);
+    } else if (spot && (place.props.record !== record || place.state !== state)) {
+      // The template stays, with what it holds such as the focus, and receives what is new.
+      Object.assign(place, { props, state });
+      revision++;
     }
     place.taken = true;
     later();
@@ -136,8 +145,8 @@ export function createTemplates(changed: (drawn: Drawn[]) => void) {
         draw('item', { record, status }),
       // A message that changes is a new object, so its content is made again.
       renderMessage: (message: object) => draw('message', { record: message as LookupRecord }),
-      renderCell: (row: object, { column, value }: TableCell) =>
-        draw('cell', { record: row as LookupRecord, column, value }),
+      renderCell: (row: object, { column, value, spot }: TableCell & { spot?: string }) =>
+        draw('cell', { record: row as LookupRecord, column, value, spot }),
       renderAppointment: (appointment: object) =>
         draw('appointment', { record: appointment as LookupRecord }),
       renderResource: (resource: object) => draw('resource', { record: resource as LookupRecord }),

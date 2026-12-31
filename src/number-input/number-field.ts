@@ -76,7 +76,7 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
     config.thousands === undefined ? !!config.currency : isOn(config.thousands);
   /** Decimal places allowed, or `undefined` for any. */
   const places = () =>
-    config.decimals === undefined || (config.decimals as unknown) === ''
+    config.decimals == null || (config.decimals as unknown) === ''
       ? money()?.places
       : Number(config.decimals);
   const smallest = () => isOn(config.fromSmallest);
@@ -155,6 +155,11 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
   /** Takes a number as the content. */
   function hold(number: string | null): void {
     typedText = '';
+    // Zeros beyond the places allowed do not change the number, as in a saved "72.50".
+    const allowed = places()!;
+    while (number && placesOf(number) > allowed && number.endsWith('0')) {
+      number = number.slice(0, -1).replace(/\.$/, '');
+    }
     plain = number;
     text = number === null ? '' : written(number);
     check();
@@ -173,7 +178,7 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
     reason = 'unreadable';
   }
 
-  const sync = createSync(set, delivered);
+  const sync = createSync(set, delivered, container);
 
   const entry = createEntry(container, field, {
     focus() {
@@ -321,20 +326,22 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
       if (plain !== null) typedText = '';
       return;
     }
-    // Pasted over everything, a number is read as written, and so are digits pasted among digits.
+    // Pasted over everything, or after only a minus, a number is read as written.
     const odd = /\D/.test(data ?? '');
-    const over = !!data && isAll(data);
-    if (data && ((/From/.test(inputType) && (over || !odd)) || (over && odd && data.length > 1))) {
-      return take(data);
+    const pasted = /From/.test(inputType);
+    if (data && (isAll(data) || text === '-') && (pasted || (odd && data.length > 1))) {
+      return take(value);
     }
     // The other event of a composition brings nothing new.
     if (value === text) return;
     const minus = negatives() && /[-\u2212]/.test(data ?? '');
-    // A separator, or anything else but a digit and a minus that is accepted, is not dropped: it is
-    // written after the digits as they were typed.
-    if (odd && !(minus && data!.length === 1)) {
-      const digits = over ? '' : text.replace(/[^\d-]/g, '').replace(/^(-?)0+(?=\d)/, '$1');
-      return spelled(digits + data!);
+    // A separator, or anything else but a digit and a minus that is accepted, is not dropped, and
+    // what is pasted into a part of the number stays where it was put.
+    if (data && (pasted || (odd && !(minus && data.length === 1)))) {
+      // Typed at the end, a separator follows the digits as they were typed.
+      const appended = value === text + data && /^\D/.test(data);
+      const digits = text.replace(/[^\d-]/g, '').replace(/^(-?)0+(?=\d)/, '$1');
+      return spelled(appended ? digits + data : value);
     }
     const places = shiftedPlaces();
     // Digits of another number of places would be read as another number.
@@ -441,7 +448,7 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
       field.placeholder = next.placeholder ?? '';
       field.inputMode = negatives() ? 'text' : places() === 0 ? 'numeric' : 'decimal';
       // The number stays the same in another region, and only its appearance changes.
-      if (before !== appearance() && plain !== null) text = written(plain);
+      if (before !== appearance() && plain !== null) hold(plain);
       sync.update(next.value);
       if (!unread()) check();
       paint();

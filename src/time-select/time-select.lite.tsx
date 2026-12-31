@@ -280,6 +280,7 @@ export default function TimeSelect(props: TimeSelectProps) {
     props.end,
     props.step,
     props.times,
+    props.isUnavailable,
     props.messages,
   ]);
 

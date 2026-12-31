@@ -8,6 +8,7 @@ interface Controls {
   mark(sign: string): void;
   plain(): void;
   drop(): void;
+  rename(): void;
   say(text: string): { update(next: { text: string }): void; close(): void };
 }
 
@@ -72,6 +73,11 @@ test('draws the files and the messages', async () => {
   await vi.waitFor(() => expect(all('.lu-attachment-input__item em')).toEqual(['exam.pdf ready']));
   await vi.waitFor(() => expect(all('tbody em')).toEqual(['Ana', 'Bia']));
   expect(all('thead i')).toEqual(['NAME']);
+  // The cell stays when its record changes.
+  const cell = find('tbody em');
+  app.rename();
+  await vi.waitFor(() => expect(all('tbody em')).toEqual(['Ann', 'Bia']));
+  expect(find('tbody em')).toBe(cell);
   await vi.waitFor(() => expect(all('u')).toEqual(['nobody']));
   await vi.waitFor(() => expect(all('s')).toEqual(['down']));
   await vi.waitFor(() => expect(all('.booked')).toEqual(['x']));

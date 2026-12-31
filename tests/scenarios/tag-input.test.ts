@@ -1,5 +1,7 @@
 import axe from 'axe-core';
+import { createApp, h, nextTick, reactive } from 'vue';
 import { expect, test, vi } from 'vitest';
+import { TagInput } from '../../output/vue/src/index';
 import { cities, inSource, settle, wait, type Person, type Screen } from './chooser-run';
 
 const allergies = [
@@ -15,12 +17,12 @@ const isOpen = (screen: Screen) => panel(screen).open || panel(screen).matches('
 const announced = (screen: Screen) => screen.find('.lu-tags__live').textContent;
 const focused = () => document.activeElement!.querySelector('.lu-tag__label')?.textContent;
 
-async function paste(screen: Screen, text: string) {
+async function paste(screen: Screen, text: string, field = screen.field) {
   const data = new DataTransfer();
   data.setData('text', text);
   const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
   Object.defineProperty(event, 'clipboardData', { value: data });
-  if (screen.field.dispatchEvent(event)) document.execCommand('insertText', false, text);
+  if (field.dispatchEvent(event)) document.execCommand('insertText', false, text);
   await screen.settle();
 }
 
@@ -66,6 +68,28 @@ inSource('tag input', 'TagInput', (open) => {
     expect(screen.sent()).toEqual(['dust', '3', 'pollen']);
     await screen.press('{Enter}');
     expect(tags(screen)).toHaveLength(3);
+    // The name of a record written in full is the record.
+    await screen.press('{Escape}iodine{Enter}');
+    expect(screen.last()!.value).toEqual([{ new: 'dust' }, 3, { new: 'pollen' }, 4]);
+  });
+
+  test('takes words from a paste before anything was searched', async () => {
+    const screen = await open({ search: () => allergies, allow: 'both' });
+    await screen.focus();
+    await paste(screen, 'Latex, dust');
+    expect(screen.last()!.value).toEqual([{ new: 'Latex' }, { new: 'dust' }]);
+  });
+
+  test('leaves alone the Enter that ends a composition', async () => {
+    const screen = await open({ allow: 'words' });
+    await screen.focus();
+    screen.field.value = 'kana';
+    for (const composing of [{ isComposing: true }, { keyCode: 229 }]) {
+      const enter = { key: 'Enter', bubbles: true, cancelable: true, ...composing };
+      screen.field.dispatchEvent(new KeyboardEvent('keydown', enter));
+    }
+    await settle();
+    expect(tags(screen)).toEqual([]);
   });
 
   test('gives words as text when only words are allowed', async () => {
@@ -77,6 +101,11 @@ inSource('tag input', 'TagInput', (open) => {
     expect(screen.field.value).toBe('');
     await paste(screen, 'pain, nausea\nchills');
     expect(tags(screen)).toEqual(['fever', 'cough', 'pain', 'nausea', 'chills']);
+    // A paste replaces what is selected.
+    await screen.press('wrong');
+    screen.field.select();
+    await paste(screen, 'a, b');
+    expect(tags(screen).slice(5)).toEqual(['a', 'b']);
   });
 
   test('splits with other separators and keeps what it refuses', async () => {
@@ -99,12 +128,31 @@ inSource('tag input', 'TagInput', (open) => {
     expect(screen.field.value).toBe('noplain');
   });
 
+  test('adds nothing while what was refused is edited, and then each word of it', async () => {
+    const screen = await open({
+      allow: 'words',
+      max: 2,
+      accept: (text: string) => !/\d/.test(text),
+    });
+    await screen.focus();
+    await paste(screen, 'a1, cat3');
+    await screen.press('{Backspace}');
+    expect(tags(screen)).toEqual([]);
+    screen.field.select();
+    await paste(screen, 'a,b,c,d');
+    expect(screen.field.value).toBe('c, d');
+    await screen.click(screen.all('.lu-tag__remove')[0]);
+    await screen.press('{Enter}');
+    expect(tags(screen)).toEqual(['b', 'c']);
+    expect(screen.field.value).toBe('d');
+  });
+
   test('does not repeat a value, and shows the one that is there', async () => {
     const screen = await open({ options: allergies, value: [1], allow: 'both' });
     await screen.focus();
     await screen.press('penicillin{Enter}');
     expect(tags(screen)).toEqual(['Penicillin']);
-    expect(screen.events.onRefuse).toEqual([{ text: 'penicillin', reason: 'duplicate' }]);
+    expect(screen.events.onRefuse).toEqual([{ text: 'Penicillin', reason: 'duplicate' }]);
     expect(screen.find('.lu-tag').hasAttribute('data-flash')).toBe(true);
     await wait(1300);
     expect(screen.find('.lu-tag').hasAttribute('data-flash')).toBe(false);
@@ -221,6 +269,10 @@ inSource('tag input', 'TagInput', (open) => {
     ]);
     expect(screen.field.validationMessage).toBe('This record is not available.');
     expect(screen.sent()).toEqual(['1', '50', 'word', '7', '99']);
+    // Removing what was not found ends the problem.
+    await screen.click(screen.all('.lu-tag__remove')[4]);
+    expect(screen.last()).toMatchObject({ reason: null });
+    expect(screen.form.checkValidity()).toBe(true);
     await screen.set({ value: null });
     expect(tags(screen)).toEqual([]);
   });
@@ -276,6 +328,27 @@ inSource('tag input', 'TagInput', (open) => {
     expect(screen.last()).toMatchObject({ reason: 'unavailable', value: [1, 3] });
   });
 
+  test('reports records that no longer apply, however it is told', async () => {
+    // By options that arrive later.
+    const later = await open({ options: cities, value: [1, 3], dependsOn: 'a' });
+    await later.set({ options: [], dependsOn: 'b' });
+    expect(later.last()).toBeUndefined();
+    await later.set({ options: cities.slice(2) });
+    expect(later.last()).toMatchObject({ value: [1, 3], reason: 'unavailable' });
+    later.remove();
+    document.body.innerHTML = '';
+    // By `find`.
+    let found = [cities[0]];
+    const screen = await open({ find: async () => found, value: [1], dependsOn: 'a' });
+    await screen.set({ dependsOn: 'b' });
+    expect(screen.last()).toBeUndefined();
+    found = [];
+    await screen.set({ dependsOn: 'c' });
+    expect(tags(screen)).toEqual(['This record is not available.']);
+    expect(screen.last()).toMatchObject({ value: [1], reason: 'unavailable' });
+    expect(screen.events.onValueChange).toHaveLength(1);
+  });
+
   test('works as a select, where nothing is typed in the field', async () => {
     const screen = await open({ options: allergies, mode: 'select', allow: 'both' });
     await screen.click(screen.field);
@@ -295,6 +368,8 @@ inSource('tag input', 'TagInput', (open) => {
     screen.field.value = 'x';
     screen.field.dispatchEvent(new InputEvent('input', { bubbles: true }));
     expect(screen.field.value).toBe('');
+    await paste(screen, 'a,b');
+    expect(tags(screen)).toHaveLength(2);
   });
 
   test('opens with a press and the arrows, and closes with Tab', async () => {
@@ -321,6 +396,15 @@ inSource('tag input', 'TagInput', (open) => {
     await screen.set({ readOnly: false, disabled: true });
     expect(screen.field.disabled).toBe(true);
     expect(screen.sent()).toEqual([]);
+    // A disabled `fieldset` around it keeps the tags too.
+    await screen.set({ disabled: false });
+    const fieldset = document.createElement('fieldset');
+    screen.form.append(fieldset);
+    fieldset.append(screen.root);
+    fieldset.disabled = true;
+    await screen.click(screen.all('.lu-tag__label')[0]);
+    await screen.press('{Delete}');
+    expect(tags(screen)).toEqual(['Penicillin']);
   });
 
   test('has its own content, buttons of the application and a reset', async () => {
@@ -343,6 +427,11 @@ inSource('tag input', 'TagInput', (open) => {
     await wait(20);
     await settle();
     expect(tags(screen)).toEqual(['Penicillin (false)']);
+    // A record not found yet is not given to the template.
+    const renderTag = vi.fn(() => 'x');
+    await screen.set({ value: [7], find: () => new Promise(() => {}), renderTag });
+    expect(tags(screen)).toEqual(['7']);
+    expect(renderTag).not.toHaveBeenCalled();
   });
 
   test('has no accessibility violation, with tags and the list open', async () => {
@@ -373,4 +462,36 @@ inSource('tag input on a phone', 'TagInput', (open) => {
     expect(panel().open).toBe(false);
     expect(screen.all('.lu-tag__label').map((node) => node.textContent)).toEqual(['Santos']);
   });
+
+  test('splits what is typed or pasted in the search', async () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+    const screen = await open({ allow: 'words', accept: (text: string) => text !== 'no' });
+    await screen.click(screen.field);
+    await screen.press('a,no,');
+    const search = screen.find<HTMLInputElement>('.lu-lookup__search');
+    expect(tags(screen)).toEqual(['a']);
+    expect(search.value).toBe('no');
+    search.select();
+    await paste(screen, 'b\nc', search);
+    expect(tags(screen)).toEqual(['a', 'b', 'c']);
+    expect(search.value).toBe('');
+    expect(panel(screen).open).toBe(true);
+  });
+});
+
+test('Vue: a tag pushed into the list of `v-model` is shown', async () => {
+  const value = reactive(['a']);
+  const host = document.body.appendChild(document.createElement('div'));
+  const app = createApp({
+    render: () => h(TagInput as never, { allow: 'words', value } as never),
+  });
+  app.mount(host);
+  await settle();
+  value.push('b');
+  await nextTick();
+  await settle();
+  const shown = Array.from(host.querySelectorAll('.lu-tag__label'), (node) => node.textContent);
+  app.unmount();
+  host.remove();
+  expect(shown).toEqual(['a', 'b']);
 });

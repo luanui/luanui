@@ -229,6 +229,21 @@ inReact(
       expect(screen.root.textContent).toContain('America/Sao_Paulo');
     });
 
+    test('editing one side does not move the other at a clock change', async () => {
+      // In New York, 01:30 of 1 November 2026 happens twice. These are the second ones.
+      const screen = await open({
+        withTime: true,
+        format: 'dd/MM/yyyy HH:mm',
+        displayZone: 'America/New_York',
+        value: { start: '2026-11-01T06:30:00Z', end: '2026-11-01T06:50:00Z' },
+      });
+      await type(screen, 1, '011120260300');
+      expect((last(screen)?.value as { start: string }).start).toBe('2026-11-01T06:30:00Z');
+      await type(screen, 1, '011120260150');
+      await type(screen, 0, '011020261000');
+      expect(fields(screen)[1].value).toBe('01/11/2026 01:50');
+    });
+
     test('with time, shows moments, accepts pasted ones and crosses weekdays', async () => {
       const screen = await open({
         withTime: true,

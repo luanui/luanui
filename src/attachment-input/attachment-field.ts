@@ -249,7 +249,7 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
     }
     custom.replaceChildren();
     let held: HTMLElement | undefined;
-    const nodes = files.map((file) => {
+    const nodes: Element[] = files.map((file) => {
       const key = JSON.stringify([
         file.status,
         file.name,
@@ -272,13 +272,17 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
       }
       return made!.node;
     });
-    // Only what changed place is moved, so the focus stays where it is.
-    nodes.forEach((node, at) => {
-      if (list.children[at] !== node) list.insertBefore(node, list.children[at] || null);
-    });
+    // Only what changed place is moved, passing over the rows about to leave, so the focus stays
+    // where it is.
+    let next = list.firstElementChild;
+    for (const node of nodes) {
+      while (next && !nodes.includes(next)) next = next.nextElementSibling;
+      if (node === next) next = next.nextElementSibling;
+      else list.insertBefore(node, next);
+    }
     // A row drawn again keeps the focus, given before the old one leaves.
     held?.querySelector<HTMLElement>('button, a')?.focus();
-    while (list.children.length > nodes.length) list.lastElementChild!.remove();
+    for (const old of Array.from(list.children)) if (!nodes.includes(old)) old.remove();
   }
 
   function paint(): void {
@@ -287,7 +291,8 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
     zone.hidden = isOn(config.readOnly);
     const reason = reasonOf();
     const messages = { required: text.required, sending: text.busy, failed: text.unsent };
-    field.setCustomValidity(reason ? messages[reason] : '');
+    // As the native ones, a read-only input is not validated.
+    field.setCustomValidity(reason && !isOn(config.readOnly) ? messages[reason] : '');
     // A missing file is only marked when the application or the form says so.
     const wrong = isOn(config.invalid) || reason === 'failed';
     if (wrong) field.setAttribute('aria-invalid', 'true');
@@ -461,7 +466,11 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
       return turnAway(entry, 'content', given);
     }
     // One file replaces the other, as in the native input, but only once it is accepted.
-    for (const old of isOn(config.multiple) ? [] : files.filter((other) => other !== entry)) {
+    const replaced = isOn(config.multiple) ? [] : files.filter((other) => other !== entry);
+    if (replaced.some((old) => old.saved?.removable === false)) {
+      return turnAway(entry, 'count', given);
+    }
+    for (const old of replaced) {
       if (!files.includes(entry)) return;
       if (!(await allowed(old))) return turnAway(entry, 'count', given);
       // What the application let go is gone, even if the new file was given up meanwhile.
@@ -561,6 +570,8 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
     target.addEventListener(type, run, listening);
 
   on(field, 'change', () => take(Array.from(field.files!)));
+  // Its label would still open the chooser of a read-only input.
+  on(field, 'click', (event) => locked() && event.preventDefault());
   on(container, 'paste', (event) => {
     const pasted = Array.from((event as ClipboardEvent).clipboardData?.files || []);
     if (!pasted.length) return;
@@ -627,7 +638,8 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
       config = next;
       field.multiple = isOn(next.multiple);
       field.accept = next.accept || '';
-      field.disabled = locked();
+      // Not when read-only: a disabled input would not send the files already chosen.
+      field.disabled = isOn(next.disabled);
       if (next.describedBy) field.setAttribute('aria-describedby', next.describedBy);
       else field.removeAttribute('aria-describedby');
       applyStyle(container, next.rootStyle);
@@ -638,12 +650,11 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
       }
       if (!started) initial = next.value;
       started = true;
-      if (next.value !== undefined) {
-        const incoming = keyOf(next.value) ?? 'null';
-        // The application giving back what it received changes nothing.
-        if (next.value !== delivered && incoming !== received) set(next.value);
-        received = incoming;
-      }
+      const incoming = next.value === undefined ? undefined : (keyOf(next.value) ?? 'null');
+      // The application giving back what it received changes nothing.
+      if (incoming !== undefined && incoming !== received && next.value !== delivered)
+        set(next.value);
+      received = incoming;
       paint();
     },
     destroy(): void {

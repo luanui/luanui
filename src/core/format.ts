@@ -6,6 +6,8 @@ export interface Field {
   size: number;
   /** Separator between this field and the next one. */
   after: string;
+  /** Rule of a year of two digits. */
+  century?: ResolveYear;
 }
 
 export type ResolveYear = (twoDigits: number) => number;
@@ -17,7 +19,8 @@ export function parseFormat(pattern: string, resolveYear?: ResolveYear): Field[]
   const match = PATTERN.exec(pattern) || [];
   const fields = [1, 3, 5].map((index) => {
     const name = match[index] || '';
-    return { kind: name[0], size: name.length, after: match[index + 1] || '' } as Field;
+    const century = name === 'yy' ? resolveYear : undefined;
+    return { kind: name[0], size: name.length, after: match[index + 1] || '', century } as Field;
   });
   if (new Set(fields.map((field) => field.kind)).size < 3) {
     throw new Error(`luanui: invalid date format "${pattern}"`);
@@ -57,9 +60,21 @@ export function splitText(text: string, fields: Field[]): string[] {
 
 export function writeFields(values: Record<string, number | string>, fields: Field[]): string {
   return fields
-    .map((field) => pad(values[field.kind] as number, field.size).slice(-field.size) + field.after)
+    .map(({ kind, size, after }) => {
+      // A size of 0 writes nothing, as no number here is longer than 9 digits.
+      return pad(values[kind] as number, size).slice(-size || 9) + after;
+    })
     .join('');
 }
+
+/**
+ * For a date the user chose or pasted. A year that two digits cannot stand for is left out, so the
+ * date is refused instead of becoming another one.
+ */
+export const writable = (fields: Field[], year: number): Field[] =>
+  fields.map((field) =>
+    field.century && field.century(year % 100) !== year ? { ...field, size: 0 } : field,
+  );
 
 export const writeText = (date: CalendarDate, fields: Field[]): string =>
   writeFields({ d: date.day, M: date.month, y: date.year }, fields);

@@ -297,8 +297,10 @@ A cell template draws every column, so return the value for the ones you do not 
 the message and the button: call `retry` from your own button. A title that sorts is a button, so keep links and buttons
 out of it.
 
-In Web Components a row is drawn again when its record, the columns or the locale change. A cell that depends on
-something else needs one of these to change too.
+In Web Components a row is drawn again when its record, the columns or the locale change, also when the record is
+another object with the same content. A cell that depends on something else needs one of these to change too. In React,
+Vue, Svelte and Angular, the cell of a record with an identifier of its own stays when the record changes, with what it
+holds, such as the focus, and receives the new record.
 
 A template that throws is reported as an error of the page. A title, an empty message and a failure are then drawn as
 without it. A cell never is, as its template may be what hides the value: it shows ⚠, which is read as "Could not be

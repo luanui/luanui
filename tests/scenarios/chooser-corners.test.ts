@@ -232,7 +232,7 @@ inSource('corners of the Tag Input', 'TagInput', (open) => {
     screen.field.value = 'a,';
     send(screen.field, 'input', { isComposing: true });
     expect(tags(screen)).toEqual([]);
-    screen.field.dispatchEvent(new CompositionEvent('compositionend'));
+    screen.field.dispatchEvent(new CompositionEvent('compositionend', { data: 'a,' }));
     await settle();
     expect(tags(screen)).toEqual(['a']);
     send(screen.field, 'paste');

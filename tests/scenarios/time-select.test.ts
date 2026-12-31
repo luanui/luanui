@@ -101,6 +101,23 @@ inReact(
       expect(screen.field.value).toBe('10:30');
     });
 
+    test('takes one or two digits as the hour is written, in the whole day', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const screen = await start({ format: 'HH:mm' });
+      for (const [typed, expected] of [
+        ['10', '10:00'],
+        ['13', '13:00'],
+        ['23', '23:00'],
+        ['130', '01:30'],
+      ]) {
+        // Typing starts over after a pause.
+        vi.setSystemTime(Date.now() + 2000);
+        await screen.press(typed);
+        expect(active(screen)).toBe(expected);
+      }
+      vi.useRealTimers();
+    });
+
     test('finds by the half of the day, without the leading zero', async () => {
       const screen = await open({ format: 'hh:mm a', start: '00:00', end: '23:30', locale: 'en' });
       await screen.press('230p');
@@ -147,6 +164,12 @@ inReact(
       expect(screen.field.validationMessage).not.toBe('');
     });
 
+    test('flags a time that becomes unavailable', async () => {
+      const screen = await open({ value: '09:00' });
+      await screen.set({ isUnavailable: (time: string) => time === '09:00:00' });
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+    });
+
     test('names the list as the application says', async () => {
       const screen = await open({ locale: 'pt-BR' });
       await screen.press('{ArrowDown}');
@@ -167,11 +190,23 @@ inReact(
     test('takes the list and the content of the application', async () => {
       const renderTime = (time: string) => `${time.slice(0, 5)}, 2 places`;
       const screen = await open({ times: ['10:30', '22:15'], renderTime });
+      // A click on a time inside a label is not also a click on the field.
+      const label = document.createElement('label');
+      label.append('Slot', screen.root.parentElement!);
+      screen.form.append(label);
       await userEvent.click(screen.field);
       expect(texts(screen)).toEqual(['10:30, 2 places', '22:15, 2 places']);
       await userEvent.click(items(screen)[1]);
       await screen.settle();
       expect(screen.field.value).toBe('22:15');
+      expect(isOpen(screen)).toBe(false);
+      // A new function with the same source draws the list again.
+      const places = (count: number) => (time: string) => `${time.slice(0, 5)} (${count})`;
+      await screen.set({ renderTime: places(0) });
+      await screen.press('{ArrowDown}{Escape}');
+      await screen.set({ renderTime: places(3) });
+      await screen.press('{ArrowDown}');
+      expect(texts(screen)).toEqual(['10:30 (3)', '22:15 (3)']);
     });
 
     test('follows a list that changes while open', async () => {
