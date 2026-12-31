@@ -4,6 +4,8 @@ import { createTemplates, templateArgs, type Drawn } from '../../src/core/templa
 afterEach(() => document.body.replaceChildren());
 
 const ana = { name: 'Ana' };
+const column = { key: 'name', title: 'Name' };
+const retry = () => {};
 
 function open() {
   const box = document.body.appendChild(document.createElement('div'));
@@ -24,6 +26,13 @@ test('gives a place for each template, with its arguments', async () => {
     render.renderTag(ana, { isNew: true }),
     render.renderGroup('Adults'),
     render.renderEmpty({ text: 'zz' }),
+    render.renderItem(ana, { status: 'saved' }),
+    render.renderMessage(ana),
+    render.renderCell(ana, { column, value: 'Ana' }),
+    render.renderTitle(column),
+    render.renderAppointment(ana),
+    render.renderResource(ana),
+    render.renderFailure({ retry }),
   );
   await next();
   expect(latest().map(templateArgs)).toEqual([
@@ -32,6 +41,13 @@ test('gives a place for each template, with its arguments', async () => {
     [ana, { isNew: true }],
     ['Adults'],
     [{ text: 'zz' }],
+    [ana, { status: 'saved' }],
+    [ana],
+    [ana, { column, value: 'Ana' }],
+    [column],
+    [ana],
+    [ana],
+    [{ retry }],
   ]);
 });
 
@@ -66,4 +82,13 @@ test('forgets the places that left the screen', async () => {
   const unused = open();
   unused.templates.destroy();
   expect(unused.latest()).toEqual([]);
+});
+
+test('makes the content again when what it shows cannot be compared', async () => {
+  const { box, templates } = open();
+  const given = { column, value: 1n };
+  const first = templates.render.renderCell(ana, given);
+  box.append(first);
+  await next();
+  expect(templates.render.renderCell(ana, given)).not.toBe(first);
 });

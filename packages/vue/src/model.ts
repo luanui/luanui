@@ -5,20 +5,23 @@ import Date from '../../../output/vue/src/date-input/date-input.vue';
 import Range from '../../../output/vue/src/date-range-input/date-range-input.vue';
 import type { DateValue } from '../../../output/vue/src/date-input/types';
 import Chooser from '../../../output/vue/src/lookup/lookup.vue';
+import Attachments from '../../../output/vue/src/attachment-input/attachment-input.vue';
+import Masked from '../../../output/vue/src/masked-input/masked-input.vue';
+import Numeric from '../../../output/vue/src/number-input/number-input.vue';
 import Tags from '../../../output/vue/src/tag-input/tag-input.vue';
 import DateTime from '../../../output/vue/src/date-time-input/date-time-input.vue';
 import Time from '../../../output/vue/src/time-input/time-input.vue';
+import ScheduleBase from '../../../output/vue/src/schedule/schedule.vue';
+import SignatureInputBase from '../../../output/vue/src/signature-input/signature-input.vue';
+import DataTableBase from '../../../output/vue/src/data-table/data-table.vue';
+import TimeRangeBase from '../../../output/vue/src/time-range/time-range.vue';
+import ToasterBase from '../../../output/vue/src/toaster/toaster.vue';
 import Select from '../../../output/vue/src/time-select/time-select.vue';
 
-const slotOf: Record<string, Drawn['template']> = {
-  renderOption: 'option',
-  renderSelected: 'selected',
-  renderTag: 'tag',
-  renderGroup: 'group',
-  renderEmpty: 'empty',
-};
+/** The slot of a content function has its name without `render`: `renderOption` is `option`. */
+const slotOf = (prop: string) => prop.slice('render'.length).toLowerCase();
 
-const withModel = (name: string, Base: Component, templated = false) =>
+const withModel = (name: string, Base: Component, made?: typeof createTemplates) =>
   defineComponent({
     name,
     inheritAttrs: false,
@@ -30,11 +33,12 @@ const withModel = (name: string, Base: Component, templated = false) =>
         (attrs.onValueChange as ((change: { value: unknown }) => void) | undefined)?.(change);
       };
       const drawn = shallowRef<Drawn[]>([]);
-      const templates = templated ? createTemplates((next) => (drawn.value = next)) : undefined;
+      // Given by the ones with templates, so the others do not receive their code.
+      const templates = made?.((next) => (drawn.value = next));
       return () => {
         // A slot given replaces the function of the same content.
         const functions = Object.entries(templates?.render || {}).filter(
-          ([prop]) => slots[slotOf[prop]],
+          ([prop]) => slots[slotOf(prop)],
         );
         const base = h(Base, {
           ...attrs,
@@ -42,7 +46,7 @@ const withModel = (name: string, Base: Component, templated = false) =>
           ...(props.modelValue !== undefined && { value: props.modelValue }),
           onValueChange: report,
         });
-        if (!templated) return base;
+        if (!made) return base;
         return [
           base,
           ...drawn.value.map((place) =>
@@ -59,5 +63,17 @@ export const DateTimeInput = /* @__PURE__ */ withModel('DateTimeInput', DateTime
 export const TimeInput = /* @__PURE__ */ withModel('TimeInput', Time);
 export const TimeSelect = /* @__PURE__ */ withModel('TimeSelect', Select);
 export const DateRangeInput = /* @__PURE__ */ withModel('DateRangeInput', Range);
-export const Lookup = /* @__PURE__ */ withModel('Lookup', Chooser, true);
-export const TagInput = /* @__PURE__ */ withModel('TagInput', Tags, true);
+export const MaskedInput = /* @__PURE__ */ withModel('MaskedInput', Masked);
+export const NumberInput = /* @__PURE__ */ withModel('NumberInput', Numeric);
+export const AttachmentInput = /* @__PURE__ */ withModel(
+  'AttachmentInput',
+  Attachments,
+  createTemplates,
+);
+export const Lookup = /* @__PURE__ */ withModel('Lookup', Chooser, createTemplates);
+export const TagInput = /* @__PURE__ */ withModel('TagInput', Tags, createTemplates);
+export const Toaster = /* @__PURE__ */ withModel('Toaster', ToasterBase, createTemplates);
+export const TimeRange = /* @__PURE__ */ withModel('TimeRange', TimeRangeBase);
+export const DataTable = /* @__PURE__ */ withModel('DataTable', DataTableBase, createTemplates);
+export const SignatureInput = /* @__PURE__ */ withModel('SignatureInput', SignatureInputBase);
+export const Schedule = /* @__PURE__ */ withModel('Schedule', ScheduleBase, createTemplates);

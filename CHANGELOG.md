@@ -6,6 +6,11 @@ Nothing has been published to npm yet.
 
 ### Added
 
+- Masked Input, Number Input and Attachment Input, in the five frameworks: fixed shapes, exact decimals in the way of
+  each region, and files with rules, uploads, camera, removal of the place of a photo and reduction of images.
+- Toast, Schedule, Signature Input, Time Range and Data Table, in the five frameworks: messages from anywhere, day and
+  week views with booking and moving, signatures drawn or typed, a period within a day, and records in columns with
+  sorting, pages and selection.
 - Date Input for React, Vue, Svelte, Angular and Web Components, with typing, limits and validation messages.
 - Value and output formats, with time zones and formats of your own.
 - Display format used while the field is not focused.

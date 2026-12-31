@@ -1,0 +1,322 @@
+/* The Schedule: a column for each resource or day, and the appointments placed in time. */
+@layer luanui {
+  .lu-schedule {
+    --lu-schedule-slot: var(--lu-schedule-slot-height, 2.5rem);
+    --lu-schedule-accent: var(--lu-schedule-accent-color, var(--lu-color-primary, #3b3bd8));
+    --lu-schedule-line: var(
+      --lu-schedule-line-color,
+      color-mix(in srgb, var(--lu-color-border, #73738c) 35%, transparent)
+    );
+    --lu-schedule-surface: var(--lu-schedule-background, var(--lu-color-surface, Canvas));
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: var(--lu-space, 0.5rem);
+    box-sizing: border-box;
+    width: 100%;
+    font: var(--lu-schedule-font, 0.9375rem var(--lu-font, system-ui));
+    color: var(--lu-schedule-text-color, var(--lu-color-text, CanvasText));
+  }
+  .lu-schedule[data-size='small'] {
+    --lu-schedule-slot: var(--lu-schedule-slot-height, 2rem);
+    font-size: 0.8125rem;
+  }
+  .lu-schedule[data-size='large'] {
+    --lu-schedule-slot: var(--lu-schedule-slot-height, 3.25rem);
+    font-size: 1.0625rem;
+  }
+  .lu-schedule [hidden] {
+    display: none !important;
+  }
+  .lu-schedule__bar,
+  .lu-schedule__pager,
+  .lu-schedule__moving,
+  .lu-schedule__error:not(:empty) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--lu-space, 0.5rem);
+  }
+  .lu-schedule__title {
+    flex: 1;
+    font-weight: 600;
+  }
+  .lu-schedule__zone {
+    font-size: 0.875em;
+  }
+  .lu-schedule__previous,
+  .lu-schedule__today,
+  .lu-schedule__next,
+  .lu-schedule__view,
+  .lu-schedule__back,
+  .lu-schedule__forward,
+  .lu-schedule__select,
+  .lu-schedule__cancel,
+  .lu-schedule__retry {
+    min-width: 2.25em;
+    min-height: 2.25em;
+    padding: 0 0.625em;
+    border: 1px solid var(--lu-color-border, #73738c);
+    border-radius: var(--lu-schedule-radius, var(--lu-radius, 0.5rem));
+    background: var(--lu-schedule-surface);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .lu-schedule__back[aria-disabled='true'],
+  .lu-schedule__forward[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .lu-schedule__view[aria-pressed='true'] {
+    border-color: var(--lu-schedule-accent);
+    background: var(--lu-schedule-accent);
+    color: var(--lu-color-on-primary, #fff);
+  }
+  /* Only shown when one column is on screen at a time. */
+  .lu-schedule__pager {
+    display: none;
+  }
+  .lu-schedule__select {
+    flex: 1;
+  }
+  .lu-schedule__moving {
+    padding: 0.5em 0.75em;
+    border: 2px dashed var(--lu-schedule-accent);
+    border-radius: var(--lu-schedule-radius, var(--lu-radius, 0.5rem));
+  }
+  .lu-schedule__moving > span {
+    flex: 1;
+  }
+  .lu-schedule__error:not(:empty) {
+    color: var(--lu-color-danger, #b3261e);
+  }
+  .lu-schedule__live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .lu-schedule__loading:empty {
+    position: absolute;
+  }
+
+  /* The hours, then one track for each column that is shown. */
+  .lu-schedule__grid {
+    display: grid;
+    grid-template-columns: max-content;
+    grid-template-rows: auto auto;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(auto, 1fr);
+    overflow-x: auto;
+    padding-block-end: 0.75em;
+    background: var(--lu-schedule-surface);
+    user-select: none;
+  }
+  .lu-schedule__grid[aria-busy='true'] {
+    cursor: progress;
+  }
+  .lu-schedule__hours,
+  .lu-schedule__column {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+  }
+  .lu-schedule__column {
+    min-width: max(7rem, var(--lanes, 1) * var(--lu-schedule-lane-width, 6.5rem));
+    border-inline-start: 1px solid var(--lu-schedule-line);
+  }
+  .lu-schedule__heading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5em;
+    padding: 0.25em;
+    border-block-end: 1px solid var(--lu-schedule-line);
+    font-weight: 600;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .lu-schedule__heading[aria-current='date'] {
+    color: var(--lu-schedule-accent);
+    text-decoration: underline;
+  }
+  .lu-schedule__times {
+    position: relative;
+    height: calc(var(--slots) * var(--lu-schedule-slot));
+    margin-block-start: 0.5em;
+  }
+  .lu-schedule__hours .lu-schedule__times {
+    min-width: 4.5em;
+  }
+  .lu-schedule__hour,
+  .lu-schedule__slot,
+  .lu-schedule__appointment,
+  .lu-schedule__ghost {
+    position: absolute;
+    box-sizing: border-box;
+    top: calc(var(--at) * var(--lu-schedule-slot));
+    height: calc(var(--long) * var(--lu-schedule-slot));
+  }
+  .lu-schedule__hour {
+    inset-inline-end: 0.5em;
+    translate: 0 -0.6em;
+    font-size: 0.8125em;
+    white-space: nowrap;
+  }
+  .lu-schedule__slot {
+    inset-inline: 0;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-block-start: 1px solid var(--lu-schedule-line);
+    background: transparent;
+    cursor: pointer;
+  }
+  .lu-schedule__slot:hover {
+    background: color-mix(in srgb, var(--lu-schedule-accent) 10%, transparent);
+  }
+  /* Stripes, so that the difference is not only of color. */
+  .lu-schedule__slot[data-unavailable] {
+    background-image: repeating-linear-gradient(
+      45deg,
+      var(--lu-schedule-unavailable-color, rgb(128 128 128 / 0.2)) 0 4px,
+      transparent 4px 10px
+    );
+  }
+  .lu-schedule__slot[aria-disabled='true'] {
+    cursor: default;
+  }
+  /* A time that the clock skips on this day. */
+  .lu-schedule__slot[data-missing] {
+    background: var(--lu-schedule-line);
+  }
+  .lu-schedule__appointment {
+    z-index: 1;
+    inset-inline-start: calc(var(--lane) / var(--lanes) * 100%);
+    width: calc(100% / var(--lanes) - 2px);
+    overflow: hidden;
+    border: 1px solid var(--lu-schedule-surface);
+    border-inline-start: 0.25em solid var(--lu-schedule-accent);
+    border-radius: var(--lu-schedule-radius, var(--lu-radius, 0.5rem));
+    background: var(
+      --lu-schedule-appointment-background,
+      color-mix(in srgb, var(--lu-schedule-accent) 18%, var(--lu-color-surface, Canvas))
+    );
+    line-height: 1.25;
+  }
+  /* It continues beyond what is on screen. */
+  .lu-schedule__appointment[data-before] {
+    border-block-start: 2px dashed var(--lu-schedule-accent);
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+  }
+  .lu-schedule__appointment[data-after] {
+    border-block-end: 2px dashed var(--lu-schedule-accent);
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+  /* Not by fading, which would leave the text hard to read. */
+  .lu-schedule__appointment[data-pending],
+  .lu-schedule__appointment[data-dragging] {
+    border-style: dashed;
+    border-color: var(--lu-schedule-accent);
+  }
+  .lu-schedule__open {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
+  }
+  .lu-schedule__appointment[data-movable] .lu-schedule__open {
+    cursor: grab;
+  }
+  .lu-schedule__content {
+    position: relative;
+    padding: 0.125em 0.375em;
+    pointer-events: none;
+    overflow-wrap: break-word;
+  }
+  .lu-schedule__content :is(a, button, input, select) {
+    pointer-events: auto;
+  }
+  .lu-schedule__appointment[data-movable] .lu-schedule__content {
+    padding-inline-end: 1.75em;
+  }
+  .lu-schedule__name {
+    font-weight: 600;
+  }
+  .lu-schedule__time {
+    font-size: 0.875em;
+  }
+  /* The handle: a finger drags by it, and a click or a key starts moving without dragging. */
+  .lu-schedule__move {
+    position: absolute;
+    top: 0;
+    inset-inline-end: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: inherit;
+    cursor: grab;
+    touch-action: none;
+  }
+  /* While moving, the free times under the appointments can be chosen. */
+  .lu-schedule[data-moving] .lu-schedule__appointment {
+    pointer-events: none;
+    background: var(--lu-schedule-surface);
+  }
+  .lu-schedule[data-moving] .lu-schedule__appointment[data-moving] {
+    outline: 2px dashed var(--lu-schedule-accent);
+  }
+  .lu-schedule__ghost {
+    inset-inline: 0;
+    z-index: 2;
+    border: 2px dashed var(--lu-schedule-accent);
+    border-radius: var(--lu-schedule-radius, var(--lu-radius, 0.5rem));
+    background: color-mix(in srgb, var(--lu-schedule-accent) 25%, transparent);
+    font-weight: 600;
+    pointer-events: none;
+  }
+  .lu-schedule button:focus-visible,
+  .lu-schedule select:focus-visible {
+    outline: 2px solid var(--lu-schedule-accent);
+    outline-offset: -2px;
+  }
+  .lu-schedule__appointment:has(:focus-visible) {
+    outline: 2px solid var(--lu-schedule-accent);
+  }
+  /* The focus of a free time is seen also when an appointment covers it. */
+  .lu-schedule__slot:focus-visible::after {
+    content: '';
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    border: 2px solid var(--lu-schedule-accent);
+    pointer-events: none;
+  }
+
+  /* A phone, or a narrow part of a page: one column at a time. */
+  @container (max-width: 36rem) {
+    .lu-schedule__pager {
+      display: flex;
+    }
+    .lu-schedule__column:not([data-current]) {
+      display: none;
+    }
+    .lu-schedule__title {
+      order: -1;
+      flex-basis: 100%;
+    }
+  }
+}

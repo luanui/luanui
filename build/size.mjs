@@ -70,6 +70,61 @@ export const cases = {
     names: ['DateTimeInput', 'calendar', 'wheels', 'byDevice'],
     styles: ['theme', 'date-input', 'picker', 'calendar', 'wheels'],
   },
+  MaskedInput: {
+    budget: 8 * 1024,
+    names: ['MaskedInput'],
+    styles: ['theme', 'date-input'],
+  },
+  NumberInput: {
+    budget: 9 * 1024,
+    names: ['NumberInput'],
+    styles: ['theme', 'date-input', 'number-input'],
+  },
+  AttachmentInput: {
+    budget: 10 * 1024,
+    names: ['AttachmentInput'],
+    styles: ['theme', 'attachment-input'],
+  },
+  'AttachmentInput with camera options': {
+    budget: 13 * 1024,
+    names: ['AttachmentInput', 'photo'],
+    styles: ['theme', 'attachment-input'],
+  },
+  'Masked, Number and Attachment Input': {
+    budget: 19 * 1024,
+    names: ['MaskedInput', 'NumberInput', 'AttachmentInput'],
+    styles: ['theme', 'date-input', 'number-input', 'attachment-input'],
+  },
+  'TimeRange, typed': {
+    budget: 12 * 1024,
+    names: ['TimeRange'],
+    styles: ['theme', 'date-input', 'time-range'],
+  },
+  'TimeRange with time lists': {
+    budget: 17 * 1024,
+    names: ['TimeRange', 'timeList'],
+    styles: ['theme', 'date-input', 'time-range', 'time-select'],
+  },
+  SignatureInput: {
+    budget: 7 * 1024,
+    names: ['SignatureInput'],
+    styles: ['theme', 'signature-input'],
+  },
+  Schedule: {
+    budget: 16 * 1024,
+    names: ['Schedule'],
+    styles: ['theme', 'schedule'],
+  },
+  DataTable: {
+    budget: 10 * 1024,
+    names: ['DataTable'],
+    styles: ['theme', 'data-table'],
+  },
+  Toast: {
+    budget: 6 * 1024,
+    names: ['Toaster', 'toast'],
+    styles: ['theme', 'toaster'],
+  },
 };
 
 /** Stylesheets without comments and spare spaces. */

@@ -63,6 +63,8 @@ export function startOfDay(date: CalendarDate, zone: string): number {
 export function momentsOf(reading: ReturnType<typeof wallClock>, zone: string): number[] {
   const { year, month, day, hour, minute, second } = reading;
   const asUtc = utc(year, month, day, hour, minute, second);
+  // UTC has no clock changes. Asking the browser is slow when there are many readings.
+  if (zone === 'UTC') return [asUtc];
   const moments = [-1, 1]
     .map((side) => asUtc - difference(asUtc + side * 86_400_000, zone))
     .filter((moment) => {

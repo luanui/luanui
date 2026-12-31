@@ -96,6 +96,8 @@ export interface PickerState {
   range?: RangePicking;
   /** Given by an input of time alone, where values are `HH:mm:ss`. */
   move?: TimePicking['move'];
+  /** Names of the clear button, from a field whose content is not a date or a time. */
+  clearLabels?: Record<'en' | 'pt' | 'es', string>;
 }
 
 export interface PickerParts {

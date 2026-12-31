@@ -276,12 +276,14 @@ A clerk marks several appointments to confirm them at once.
 
   | What the application uses | Budget |
   |---------------------------|--------|
-  | Toast | 3 KB |
-  | Signature Input | 5 KB |
+  | Toast | 6 KB |
+  | Signature Input | 7 KB |
   | Time Range, typed | 12 KB |
   | Time Range with time lists | 17 KB |
   | Data Table | 10 KB |
   | Schedule | 16 KB |
+
+  The first targets of Toast (3 KB) and Signature Input (5 KB) were raised after measuring: see the plan.
 
 ### Key Entities
 

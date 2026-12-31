@@ -9,15 +9,17 @@ export interface Snippets {
   tag?: Snippet<unknown[]>;
   group?: Snippet<unknown[]>;
   empty?: Snippet<unknown[]>;
+  item?: Snippet<unknown[]>;
+  message?: Snippet<unknown[]>;
+  cell?: Snippet<unknown[]>;
+  title?: Snippet<unknown[]>;
+  failure?: Snippet<unknown[]>;
+  appointment?: Snippet<unknown[]>;
+  resource?: Snippet<unknown[]>;
 }
 
-const snippetOf: Record<string, keyof Snippets> = {
-  renderOption: 'option',
-  renderSelected: 'selected',
-  renderTag: 'tag',
-  renderGroup: 'group',
-  renderEmpty: 'empty',
-};
+/** The snippet of a content function has its name without `render`. */
+const snippetOf = (prop: string) => prop.slice('render'.length).toLowerCase() as keyof Snippets;
 
 export function createSnippets(context: Map<unknown, unknown>, snippets: () => Snippets) {
   const mounted = new Map<number, Record<string, unknown>>();
@@ -38,7 +40,7 @@ export function createSnippets(context: Map<unknown, unknown>, snippets: () => S
     /** The functions of the content that has a snippet. */
     functions: () =>
       Object.fromEntries(
-        Object.entries(templates.render).filter(([prop]) => snippets()[snippetOf[prop]]),
+        Object.entries(templates.render).filter(([prop]) => snippets()[snippetOf(prop)]),
       ),
     destroy: templates.destroy,
   };

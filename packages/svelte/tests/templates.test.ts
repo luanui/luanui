@@ -8,6 +8,7 @@ interface Controls {
   mark(sign: string): void;
   plain(): void;
   drop(): void;
+  say(text: string): { update(next: { text: string }): void; close(): void };
 }
 
 let destroy = () => {};
@@ -61,4 +62,24 @@ test('draws the tags', async () => {
   await vi.waitFor(() => expect(all('.lu-tag em')).toEqual(['Ana', 'pollen?']));
   app.drop();
   await vi.waitFor(() => expect(all('.lu-tag')).toEqual([]));
+});
+
+test('draws the files and the messages', async () => {
+  const target = document.body.appendChild(document.createElement('div'));
+  const app = mount(App, { target, props: { others: true } }) as unknown as Controls;
+  flushSync();
+  destroy = () => void unmount(app as never);
+  await vi.waitFor(() => expect(all('.lu-attachment-input__item em')).toEqual(['exam.pdf ready']));
+  await vi.waitFor(() => expect(all('tbody em')).toEqual(['Ana', 'Bia']));
+  expect(all('thead i')).toEqual(['NAME']);
+  await vi.waitFor(() => expect(all('u')).toEqual(['nobody']));
+  await vi.waitFor(() => expect(all('s')).toEqual(['down']));
+  await vi.waitFor(() => expect(all('.booked')).toEqual(['x']));
+  expect(all('.column')).toEqual(['ANA']);
+  const shown = app.say('Saved');
+  await vi.waitFor(() => expect(all('.lu-toaster__content em')).toEqual(['Saved']));
+  shown.update({ text: 'Sent' });
+  await vi.waitFor(() => expect(all('.lu-toaster__content em')).toEqual(['Sent']));
+  shown.close();
+  await vi.waitFor(() => expect(all('.lu-toaster__content')).toEqual([]));
 });

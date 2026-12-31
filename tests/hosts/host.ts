@@ -15,7 +15,15 @@ export type Component =
   | 'TimeSelect'
   | 'DateRangeInput'
   | 'Lookup'
-  | 'TagInput';
+  | 'TagInput'
+  | 'MaskedInput'
+  | 'NumberInput'
+  | 'AttachmentInput'
+  | 'Schedule'
+  | 'SignatureInput'
+  | 'DataTable'
+  | 'TimeRange'
+  | 'Toaster';
 
 export const tags: Record<Component, string> = {
   DateInput: 'lu-date-input',
@@ -25,6 +33,14 @@ export const tags: Record<Component, string> = {
   DateRangeInput: 'lu-date-range-input',
   Lookup: 'lu-lookup',
   TagInput: 'lu-tag-input',
+  MaskedInput: 'lu-masked-input',
+  NumberInput: 'lu-number-input',
+  AttachmentInput: 'lu-attachment-input',
+  Schedule: 'lu-schedule',
+  SignatureInput: 'lu-signature-input',
+  DataTable: 'lu-data-table',
+  TimeRange: 'lu-time-range',
+  Toaster: 'lu-toaster',
 };
 
 export type Start = (

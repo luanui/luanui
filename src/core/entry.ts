@@ -1,0 +1,195 @@
+// What the fields drawn by controllers share: state, focus, form and extras. The Lookup has its own,
+// because it opens things.
+import { valueKey } from './codec';
+import { isOn } from './field';
+import { type Addon, type AddonsLink, detachAddons, type PickerState, syncAddons } from './picker';
+import { applyStyle, type Style } from './style';
+
+/** Options every field has, besides its value. */
+export interface EntryProps {
+  name?: string;
+  inputId?: string;
+  describedBy?: string;
+  placeholder?: string;
+  locale?: string;
+  size?: 'small' | 'medium' | 'large';
+  disabled?: boolean;
+  readOnly?: boolean;
+  required?: boolean;
+  invalid?: boolean;
+  autoFocus?: boolean;
+  /** Receives the field, to focus it from the application, and `null` when it is removed. */
+  fieldRef?: (field: HTMLInputElement | null) => void;
+  rootClass?: string;
+  rootStyle?: Style;
+  fieldClass?: string;
+  fieldStyle?: Style;
+  addons?: Addon[];
+  onFocus?: (event: FocusEvent) => void;
+  onBlur?: (event: FocusEvent) => void;
+  onError?: (error: unknown) => void;
+}
+
+export interface EntryState {
+  /** What a form sends. */
+  submitted: string;
+  /** Why the content is refused, as the message of the field, or an empty text. */
+  message: string;
+  /** The content is unfinished, which is not marked while the person is in the component. */
+  unfinished?: boolean;
+  /** Ids of the elements of the component that describe the field. */
+  describedBy?: string;
+}
+
+export interface EntryHooks {
+  focus?(): void;
+  /** The person left the component. */
+  leave(): void;
+  /** The form was reset. */
+  reset(): void;
+}
+
+export function createEntry(container: HTMLElement, field: HTMLInputElement, hooks: EntryHooks) {
+  const addons: AddonsLink = {};
+  const hidden = document.createElement('input');
+  hidden.type = 'hidden';
+  container.append(hidden);
+  const added: string[] = [];
+  let config: EntryProps = {};
+  let inside = false;
+
+  const onFocusIn = (event: FocusEvent) => {
+    if (inside) return;
+    inside = true;
+    hooks.focus?.();
+    config.onFocus?.(event);
+  };
+  const onFocusOut = (event: FocusEvent) => {
+    if (!inside || container.contains(event.relatedTarget as Node)) return;
+    inside = false;
+    hooks.leave();
+    config.onBlur?.(event);
+  };
+  const root = container.getRootNode();
+  const onReset = (event: Event) => {
+    if (event.target !== field.form) return;
+    // The browser resets its own fields after this event, unless the application prevents it.
+    setTimeout(() => {
+      if (!event.defaultPrevented && container.isConnected) hooks.reset();
+    });
+  };
+  container.addEventListener('focusin', onFocusIn);
+  container.addEventListener('focusout', onFocusOut);
+  root.addEventListener('reset', onReset);
+
+  return {
+    isInside: () => inside,
+    /** Applies the options and the state to the field and to what is around it. */
+    apply(next: EntryProps, state: EntryState): void {
+      config = next;
+      const disabled = isOn(next.disabled);
+      const readOnly = isOn(next.readOnly);
+      const required = isOn(next.required);
+      field.disabled = disabled;
+      field.readOnly = readOnly;
+      field.required = required;
+      const described = [next.describedBy, state.describedBy].filter(Boolean).join(' ');
+      if (described) field.setAttribute('aria-describedby', described);
+      else field.removeAttribute('aria-describedby');
+      field.setCustomValidity(state.message);
+      const wrong = isOn(next.invalid) || (!!state.message && !(state.unfinished && inside));
+      if (wrong) field.setAttribute('aria-invalid', 'true');
+      else field.removeAttribute('aria-invalid');
+      container.toggleAttribute('data-invalid', wrong);
+      container.toggleAttribute('data-disabled', disabled);
+      container.toggleAttribute('data-readonly', readOnly);
+      hidden.name = next.name || '';
+      hidden.value = state.submitted;
+      hidden.disabled = disabled;
+      applyStyle(container, next.rootStyle);
+      applyStyle(field, next.fieldStyle);
+      // The frameworks write the classes of the field only once.
+      const classes = next.fieldClass?.split(/\s+/).filter(Boolean) || [];
+      field.classList.remove(...added.splice(0));
+      for (const name of classes) {
+        if (!field.classList.contains(name)) added.push(name);
+        field.classList.add(name);
+      }
+      const situation: PickerState = {
+        value: '',
+        filled: !!field.value,
+        format: '',
+        locale: next.locale,
+        disabled,
+        readOnly,
+        check: () => null,
+        clearLabels: { en: 'Clear', pt: 'Limpar', es: 'Borrar' },
+      };
+      syncAddons(addons, next.addons, container, field, situation);
+    },
+    destroy(): void {
+      container.removeEventListener('focusin', onFocusIn);
+      container.removeEventListener('focusout', onFocusOut);
+      root.removeEventListener('reset', onReset);
+      detachAddons(addons);
+      hidden.remove();
+    },
+  };
+}
+
+/** Takes the values of the application, without mistaking for new what the person has just given. */
+export function createSync(set: (value: unknown) => void, delivered: () => unknown) {
+  let received: string | undefined;
+  let initial: unknown;
+  let started = false;
+  // Only what the person has written can come back from the application as an echo.
+  let edited = false;
+  const take = (value: unknown) => {
+    edited = false;
+    set(value);
+  };
+  return {
+    update(value: unknown): void {
+      if (!started) initial = value;
+      started = true;
+      const incoming = value === undefined ? undefined : valueKey(value);
+      if (incoming === received) return;
+      received = incoming;
+      if (incoming === undefined) return;
+      if (!edited || incoming !== valueKey(delivered())) take(value);
+    },
+    /** A value of a form, which wins over what the person wrote. */
+    write(value: unknown): void {
+      received = valueKey(value);
+      take(value);
+    },
+    edited(): void {
+      edited = true;
+    },
+    initial: () => initial,
+  };
+}
+
+/** Reports each change, and once more when the person has finished. */
+export function createReport<Change>(
+  listeners: () => {
+    onValueChange?: (change: Change) => void;
+    onChange?: (change: Change) => void;
+  },
+) {
+  let pending: Change | undefined;
+  return {
+    change(change: Change): void {
+      pending = change;
+      listeners().onValueChange?.(change);
+    },
+    commit(): void {
+      const change = pending;
+      pending = undefined;
+      if (change) listeners().onChange?.(change);
+    },
+    forget(): void {
+      pending = undefined;
+    },
+  };
+}

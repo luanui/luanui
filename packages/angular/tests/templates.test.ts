@@ -12,9 +12,21 @@ import { createApplication } from '@angular/platform-browser';
 import { afterEach, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import {
+  AttachmentInput,
+  AttachmentItem,
+  Schedule,
+  ScheduleAppointment,
+  ScheduleResource,
+  DataTable,
+  TableCellTemplate,
+  TableFailureTemplate,
+  TableTitleTemplate,
   Lookup,
   LookupTemplates,
   TagInput,
+  toast,
+  Toaster,
+  ToastMessageTemplate,
 } from '../../../output/angular-compiled/packages/angular/src/index.js';
 
 const THEME = new InjectionToken<string>('theme');
@@ -130,4 +142,104 @@ test('draws the tags', async () => {
   await vi.waitFor(() => expect(all('.lu-tag em')).toEqual(['Ana']));
   host.value.set([]);
   await vi.waitFor(() => expect(all('.lu-tag')).toEqual([]));
+});
+
+@Component({
+  selector: 'test-others',
+  imports: [AttachmentInput, AttachmentItem, Toaster, ToastMessageTemplate],
+  template: `<lu-attachment-input [value]="files">
+      <ng-template luItem let-file let-status="status">
+        <em>{{ file.name }} {{ status }}</em>
+      </ng-template>
+    </lu-attachment-input>
+    <lu-toaster>
+      <ng-template luMessage let-message
+        ><em>{{ message.text }}</em></ng-template
+      >
+    </lu-toaster>`,
+})
+class Others {
+  readonly files = [{ id: 1, name: 'exam.pdf' }];
+}
+
+test('draws the files and the messages', async () => {
+  await open(Others);
+  await vi.waitFor(() => expect(all('.lu-attachment-input__item em')).toEqual(['exam.pdf ready']));
+  const shown = toast({ text: 'Saved', duration: 0 });
+  await vi.waitFor(() => expect(all('.lu-toaster__content em')).toEqual(['Saved']));
+  shown.update({ text: 'Sent' });
+  await vi.waitFor(() => expect(all('.lu-toaster__content em')).toEqual(['Sent']));
+  shown.close();
+});
+@Component({
+  selector: 'test-table',
+  imports: [
+    DataTable,
+    LookupTemplates,
+    TableCellTemplate,
+    TableTitleTemplate,
+    TableFailureTemplate,
+  ],
+  template: `<lu-data-table [columns]="columns" [rows]="people">
+      <ng-template luTitle let-column
+        ><i>{{ column.title }}?</i></ng-template
+      >
+      <ng-template luCell let-record let-value="value"
+        ><em>{{ record.id }} {{ value }}</em></ng-template
+      >
+    </lu-data-table>
+    <lu-data-table [columns]="columns" [rows]="[]">
+      <ng-template luEmpty><u>nobody</u></ng-template>
+    </lu-data-table>
+    <lu-data-table [columns]="columns" [load]="fail">
+      <ng-template luFailure><s>down</s></ng-template>
+    </lu-data-table>`,
+})
+class Tabled {
+  readonly people = people;
+  readonly columns = [{ key: 'name', title: 'Name' }];
+  readonly fail = () => Promise.reject(new Error('down'));
+}
+
+test('draws the cells, titles and messages of the table', async () => {
+  await open(Tabled);
+  await vi.waitFor(() => expect(all('tbody em')).toEqual(['1 Ana', '2 Bia']));
+  expect(all('thead i')).toEqual(['Name?']);
+  await vi.waitFor(() => expect(all('u')).toEqual(['nobody']));
+  await vi.waitFor(() => expect(all('s')).toEqual(['down']));
+});
+@Component({
+  selector: 'test-schedule',
+  imports: [Schedule, ScheduleAppointment, ScheduleResource],
+  template: `<lu-schedule
+    date="2026-12-24"
+    displayZone="UTC"
+    [resources]="resources"
+    [appointments]="appointments"
+  >
+    <ng-template luAppointment let-appointment
+      ><em>{{ appointment.title }}</em></ng-template
+    >
+    <ng-template luResource let-resource
+      ><i>{{ resource.name }}?</i></ng-template
+    >
+  </lu-schedule>`,
+})
+class Booked {
+  readonly resources = [{ id: 1, name: 'Ana' }];
+  readonly appointments = [
+    {
+      id: 1,
+      start: '2026-12-24T09:00:00Z',
+      end: '2026-12-24T10:00:00Z',
+      resource: 1,
+      title: 'x',
+    },
+  ];
+}
+
+test('draws the appointments and the titles of the schedule', async () => {
+  await open(Booked);
+  await vi.waitFor(() => expect(all('em')).toEqual(['x']));
+  expect(all('i')).toEqual(['Ana?']);
 });

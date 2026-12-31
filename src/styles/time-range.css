@@ -1,0 +1,21 @@
+/* The Time Range: two fields for a period of a day. The fields are those of date-input.css. */
+@layer luanui {
+  .lu-time-range {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+  }
+  .lu-time-range .lu-date-range__side {
+    display: inline-flex;
+    flex: 1 1 7em;
+    min-width: 0;
+    align-items: stretch;
+  }
+  .lu-time-range .lu-date-range__side[data-invalid] .lu-date-input__field {
+    border-color: var(--lu-date-input-invalid-color, var(--lu-color-danger, #b3261e));
+    box-shadow: inset 0 0 0 1px var(--lu-date-input-invalid-color, var(--lu-color-danger, #b3261e));
+  }
+  .lu-time-range .lu-date-range__separator {
+    opacity: 0.6;
+  }
+}

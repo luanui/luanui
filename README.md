@@ -19,7 +19,7 @@ Accessible, open source UI components for Angular, React, Vue, Svelte and Web Co
 ---
 
 > [!NOTE]
-> LuanUI is in its early days. The date and time inputs, the Lookup and the Tag Input work and can be tried [on the site](https://luanui.github.io/) or, from the source, with `npm run playground`; nothing has been published to npm.
+> LuanUI is in its early days. The components below work and can be tried [on the site](https://luanui.github.io/) or, from the source, with `npm run playground`; nothing has been published to npm.
 
 ## Why LuanUI
 
@@ -55,6 +55,14 @@ The toolset grows as real projects need it, starting with two of the hardest par
 | **[Date Range Input](docs/date-range-input.md)** | A period, as dates or as dates with time | ✅ Built, not on npm yet |
 | **[Lookup](docs/lookup.md)** | One record of a long list or of your database | ✅ Built, not on npm yet |
 | **[Tag Input](docs/tag-input.md)** | Several records or words | ✅ Built, not on npm yet |
+| **[Masked Input](docs/masked-input.md)** | Text with a fixed shape, such as a phone number | ✅ Built, not on npm yet |
+| **[Number Input](docs/number-input.md)** | An exact decimal number, such as a weight or a price | ✅ Built, not on npm yet |
+| **[Attachment Input](docs/attachment-input.md)** | Files, such as exams, with upload and camera | ✅ Built, not on npm yet |
+| **[Toast](docs/toast.md)** | Short messages over the screen | ✅ Built, not on npm yet |
+| **[Schedule](docs/schedule.md)** | Appointments by day and week | ✅ Built, not on npm yet |
+| **[Signature Input](docs/signature-input.md)** | A signature drawn on the screen | ✅ Built, not on npm yet |
+| **[Time Range](docs/time-range.md)** | A period within a day, such as working hours | ✅ Built, not on npm yet |
+| **[Data Table](docs/data-table.md)** | Records in columns, page by page | ✅ Built, not on npm yet |
 
 What the date inputs are designed to do:
 

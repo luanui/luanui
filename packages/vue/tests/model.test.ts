@@ -1,7 +1,17 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { createApp, h, nextTick, ref } from 'vue';
-import { DateInput, DateTimeInput, Lookup, TagInput, TimeInput, TimeSelect } from '../src/index';
+import {
+  AttachmentInput,
+  DateInput,
+  DateTimeInput,
+  Lookup,
+  MaskedInput,
+  NumberInput,
+  TagInput,
+  TimeInput,
+  TimeSelect,
+} from '../src/index';
 
 let unmount = () => {};
 
@@ -156,4 +166,45 @@ test.each([
   container.querySelector<HTMLButtonElement>(button)!.click();
   await nextTick();
   expect(value.value).toEqual(after);
+});
+
+test.each([
+  ['MaskedInput', MaskedInput, { mask: '000' }, '12', '123'],
+  ['NumberInput', NumberInput, { locale: 'en-US' }, '12', '123'],
+] as const)('v-model binds the %s both ways', async (_name, component, options, start, after) => {
+  const value = ref<string | null>(start);
+  const container = document.body.appendChild(document.createElement('div'));
+  const app = createApp({
+    render: () =>
+      h(component as typeof DateInput, {
+        ...(options as object),
+        modelValue: value.value,
+        'onUpdate:modelValue': (next: string | null) => (value.value = next),
+      }),
+  });
+  app.mount(container);
+  unmount = () => app.unmount();
+  await nextTick();
+  const field = container.querySelector<HTMLInputElement>('input')!;
+  expect(field.value).toBe(start);
+  field.setSelectionRange(2, 2);
+  await type(field, '3');
+  expect(value.value).toBe(after);
+});
+
+test('v-model binds the AttachmentInput both ways', async () => {
+  const value = ref<unknown>([{ id: 1, name: 'exam.pdf' }]);
+  const container = document.body.appendChild(document.createElement('div'));
+  const app = createApp({
+    render: () =>
+      h(AttachmentInput, {
+        modelValue: value.value as never,
+        'onUpdate:modelValue': (next: unknown) => (value.value = next),
+      }),
+  });
+  app.mount(container);
+  unmount = () => app.unmount();
+  await nextTick();
+  container.querySelector<HTMLButtonElement>('[aria-label="Remove: exam.pdf"]')!.click();
+  await vi.waitFor(() => expect(value.value).toEqual([]));
 });

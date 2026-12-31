@@ -1,0 +1,126 @@
+@layer luanui {
+  /* A layer of the browser, above the page and without covering what is around the messages. */
+  .lu-toaster__region {
+    position: fixed;
+    inset: auto;
+    inset-block-end: 1rem;
+    inset-inline-end: 1rem;
+    box-sizing: border-box;
+    width: min(var(--lu-toast-width, 22rem), 100vw - 2rem);
+    height: fit-content;
+    max-height: calc(100dvh - 2rem);
+    margin: 0;
+    padding: 2px;
+    border: 0;
+    overflow: auto;
+    background: transparent;
+    font: var(--lu-toast-font, 1rem var(--lu-font, system-ui));
+    color: var(--lu-toast-text-color, var(--lu-color-text, CanvasText));
+  }
+  .lu-toaster__region[data-position^='top'] {
+    inset-block: 1rem auto;
+  }
+  .lu-toaster__region[data-position$='start'] {
+    inset-inline: 1rem auto;
+  }
+  .lu-toaster__region:is([data-position='top'], [data-position='bottom']) {
+    inset-inline: 0;
+    margin-inline: auto;
+  }
+  .lu-toaster__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lu-space, 0.5rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lu-toaster__message {
+    --lu-toast-accent: var(--lu-color-primary, #3b3bd8);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--lu-space, 0.5rem);
+    padding: 0.75em;
+    border: 1px solid var(--lu-toast-accent);
+    border-inline-start-width: 0.375em;
+    border-radius: var(--lu-toast-radius, var(--lu-radius, 0.5rem));
+    background: var(--lu-toast-background, var(--lu-color-surface, Canvas));
+    box-shadow: 0 0.25em 1em rgb(0 0 0 / 0.2);
+  }
+  .lu-toaster__message[data-kind='success'] {
+    --lu-toast-accent: var(--lu-toast-success-color, light-dark(#1b6e3a, #7fd8a0));
+  }
+  .lu-toaster__message[data-kind='warning'] {
+    --lu-toast-accent: var(--lu-toast-warning-color, light-dark(#8a5a00, #f0c060));
+  }
+  .lu-toaster__message[data-kind='error'] {
+    --lu-toast-accent: var(--lu-toast-error-color, var(--lu-color-danger, #b3261e));
+  }
+  /* Each kind has its own shape of sign, so color is not the only difference. */
+  .lu-toaster__sign {
+    display: grid;
+    place-items: center;
+    width: 1.5em;
+    height: 1.5em;
+    border-radius: 50%;
+    background: var(--lu-toast-accent);
+    color: var(--lu-color-surface, Canvas);
+    font-weight: 700;
+  }
+  .lu-toaster__message[data-kind='warning'] .lu-toaster__sign {
+    border-radius: 0.2em;
+  }
+  .lu-toaster__content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 8em;
+    overflow-wrap: anywhere;
+  }
+  .lu-toaster__count {
+    font-size: 0.875em;
+    opacity: 0.75;
+  }
+  .lu-toaster__action,
+  .lu-toaster__close {
+    min-width: 2em;
+    min-height: 2em;
+    padding: 0 0.5em;
+    border: 1px solid transparent;
+    border-radius: var(--lu-toast-radius, var(--lu-radius, 0.5rem));
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .lu-toaster__action {
+    border-color: var(--lu-toast-accent);
+    font-weight: 600;
+  }
+  .lu-toaster__region button:focus-visible {
+    outline: 2px solid var(--lu-toast-accent);
+    outline-offset: 1px;
+  }
+  /* Read, not shown: the kind of each message and what was just said. */
+  .lu-toaster__kind,
+  .lu-toaster__status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lu-toaster__message {
+      animation: lu-toast 0.2s ease-out;
+    }
+  }
+  @keyframes lu-toast {
+    from {
+      opacity: 0;
+      translate: 0 0.5em;
+    }
+  }
+}

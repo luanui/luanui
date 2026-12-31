@@ -17,6 +17,13 @@
       "default": "./dist/index.js"
     },
     "./theme.css": "./dist/theme.css",
+    "./schedule.css": "./dist/schedule.css",
+    "./signature-input.css": "./dist/signature-input.css",
+    "./data-table.css": "./dist/data-table.css",
+    "./time-range.css": "./dist/time-range.css",
+    "./toaster.css": "./dist/toaster.css",
+    "./attachment-input.css": "./dist/attachment-input.css",
+    "./number-input.css": "./dist/number-input.css",
     "./date-input.css": "./dist/date-input.css",
     "./picker.css": "./dist/picker.css",
     "./calendar.css": "./dist/calendar.css",
@@ -35,6 +42,6 @@
     "*.css"
   ],
   "peerDependencies": {
-    "svelte": "^5.0.0"
+    "svelte": "^5.14.3"
   }
 }

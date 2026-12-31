@@ -1,0 +1,296 @@
+import axe from 'axe-core';
+import { expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { clearButton } from '../../src/addons/index';
+import {
+  type MaskedLink,
+  mountMaskedInput,
+  unmountMaskedInput,
+  updateMaskedInput,
+} from '../../src/masked-input/masked-field';
+import { inEveryTarget, inSource, settle } from './entry-run';
+
+const cpf = '000.000.000-00';
+const phone = ['(00) 0000-0000', '(00) 00000-0000'];
+// The last digit is the sum of the others, which is enough to stand for a rule of a document.
+const checked = (value: string) => [...value.slice(0, -1)].reduce((a, b) => a + +b, 0) % 10 === 9;
+
+inEveryTarget('a masked input', 'MaskedInput', (open) => {
+  test('shows, takes and sends a text', async () => {
+    const screen = await open({ mask: cpf, value: '52998224725' });
+    expect(screen.field.value).toBe('529.982.247-25');
+    await screen.set({ value: '11122233344' });
+    expect(screen.field.value).toBe('111.222.333-44');
+    screen.select(0, 14);
+    await screen.press('52998224725');
+    await screen.leave();
+    expect(screen.field.value).toBe('529.982.247-25');
+    expect(screen.last().value).toBe('52998224725');
+    expect(screen.sent()).toEqual(['52998224725']);
+    expect(screen.events.onChange).toHaveLength(1);
+    expect(screen.events.onFocus).toHaveLength(1);
+    expect(screen.events.onBlur).toHaveLength(1);
+  });
+});
+
+// The forms of Angular write through the controller, which may not have a shape yet.
+test('takes the value of a form, even before the shape', () => {
+  const root = document.createElement('div');
+  const field = document.createElement('input');
+  root.append(field);
+  document.body.append(root);
+  const link: MaskedLink = {};
+  mountMaskedInput(link, root, field);
+  link.controller!.write(null);
+  link.controller!.write('123');
+  expect(field.value).toBe('123');
+  updateMaskedInput(link, { mask: '00-0' });
+  expect(field.value).toBe('12-3');
+  link.controller!.write(undefined);
+  expect(field.value).toBe('');
+  unmountMaskedInput(link);
+  root.remove();
+});
+
+inSource('typing in a shape', 'MaskedInput', (open) => {
+  test('waits for the shape, which a Web Component receives later', async () => {
+    const screen = await open({ value: '123' });
+    await screen.press('1');
+    await screen.set({ mask: '00-0' });
+    expect(screen.field.value).toBe('12-3');
+  });
+
+  test('keeps the cursor, ignores what does not fit and reports what is missing', async () => {
+    const screen = await open({ mask: cpf });
+    expect(screen.field.placeholder).toBe(cpf);
+    expect(screen.field.inputMode).toBe('numeric');
+    await screen.press('5a29');
+    expect(screen.field.value).toBe('529');
+    expect(screen.field.hasAttribute('aria-invalid')).toBe(false);
+    expect(screen.last()).toEqual({ value: null, reason: 'incomplete', text: '529' });
+    expect(screen.form.checkValidity()).toBe(false);
+    await screen.leave();
+    expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.field.validationMessage).toBe('Complete the field.');
+    screen.select(1);
+    await screen.press('1');
+    expect(screen.field.value).toBe('512.9');
+    expect(screen.field.selectionStart).toBe(2);
+    await screen.press('{Backspace}');
+    expect(screen.field.value).toBe('529');
+    await screen.press('{End}{Backspace}{Backspace}{Backspace}');
+    expect(screen.field.value).toBe('');
+    expect(screen.last()).toEqual({ value: null, reason: null, text: '' });
+    expect(screen.form.checkValidity()).toBe(true);
+  });
+
+  test('takes a paste with or without separators, and finishes with Enter', async () => {
+    const screen = await open({ mask: cpf, deliver: 'masked' });
+    await screen.paste(' 529.982.247-25 ');
+    expect(screen.field.value).toBe('529.982.247-25');
+    expect(screen.last().value).toBe('529.982.247-25');
+    expect(screen.events.onChange).toHaveLength(0);
+    await screen.press('{Enter}');
+    expect(screen.events.onChange).toHaveLength(1);
+    await screen.press('1');
+    expect(screen.field.value).toBe('529.982.247-25');
+    expect(screen.events.onValueChange).toHaveLength(1);
+  });
+
+  test('changes between shapes, by length or by a rule', async () => {
+    const screen = await open({ mask: phone });
+    await screen.press('1198765432');
+    expect(screen.field.value).toBe('(11) 9876-5432');
+    await screen.press('1');
+    expect(screen.field.value).toBe('(11) 98765-4321');
+    expect(screen.field.selectionStart).toBe(15);
+    await screen.press('{Backspace}');
+    expect(screen.field.value).toBe('(11) 9876-5432');
+    expect(screen.last().value).toBe('1198765432');
+    await screen.set({ shape: () => 1 });
+    expect(screen.field.value).toBe('(11) 98765-432');
+    expect(screen.field.validationMessage).toBe('Complete the field.');
+  });
+
+  test('applies the rule of the application to a complete text', async () => {
+    const onError = vi.fn();
+    const screen = await open({
+      mask: '000',
+      onError,
+      validate: (value: string) => {
+        if (value === '000') throw new Error('broken');
+        if (value === '111') return false;
+        return checked(value) || 'Wrong check digit.';
+      },
+    });
+    await screen.press('121');
+    expect(screen.last()).toEqual({ value: null, reason: 'refused', text: '121' });
+    expect(screen.field.validationMessage).toBe('Wrong check digit.');
+    expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+    screen.select(0, 3);
+    await screen.press('452');
+    expect(screen.last().value).toBe('452');
+    screen.select(0, 3);
+    await screen.press('111');
+    expect(screen.field.validationMessage).toBe('This value is not valid.');
+    await screen.set({ messages: { refused: 'No.' } });
+    expect(screen.field.validationMessage).toBe('No.');
+    screen.select(0, 3);
+    await screen.press('000');
+    expect(screen.last().reason).toBe('failed');
+    expect(onError).toHaveBeenCalled();
+  });
+
+  test('accepts letters and writes them in uppercase when asked', async () => {
+    const screen = await open({ mask: '**-00', uppercase: true });
+    expect(screen.field.inputMode).toBe('text');
+    await screen.press('a1');
+    expect(screen.field.value).toBe('A1');
+    // A new shape that does not take what is there keeps it, and says so.
+    await screen.set({ uppercase: false, mask: 'AA-00' });
+    expect(screen.field.value).toBe('A1');
+    expect(screen.field.validationMessage).toBe('The saved value could not be read.');
+  });
+
+  test('shows a saved text that does not fit, without cutting it', async () => {
+    const screen = await open({ mask: cpf, value: '529982247251999' });
+    expect(screen.field.value).toBe('529982247251999');
+    expect(screen.field.validationMessage).toBe('The saved value could not be read.');
+    expect(screen.sent()).toEqual(['']);
+    await screen.set({ mask: '000' });
+    expect(screen.field.value).toBe('529982247251999');
+    await screen.set({ value: null, mask: cpf });
+    expect(screen.field.value).toBe('');
+    expect(screen.events.onValueChange).toHaveLength(0);
+  });
+
+  test('keeps what is there when a key, a rule or a new shape cannot change it', async () => {
+    const screen = await open({ mask: cpf, value: '529982247251999' });
+    await screen.press('{End}a');
+    expect(screen.field.value).toBe('529982247251999');
+    expect(screen.field.validationMessage).toBe('The saved value could not be read.');
+    expect(screen.events.onValueChange).toHaveLength(0);
+    await screen.press('{Backspace}');
+    expect(screen.last().value).toBe('52998224725');
+    screen.select(4, 7);
+    await screen.press('a');
+    expect(screen.field.value).toBe('529.982.247-25');
+    expect([screen.field.selectionStart, screen.field.selectionEnd]).toEqual([4, 7]);
+    // A new rule that chooses a shape too short for the content does not cut it.
+    await screen.set({ mask: phone });
+    await screen.set({ shape: () => 0 });
+    expect(screen.field.value).toBe('52998224725');
+    expect(screen.field.validationMessage).toBe('The saved value could not be read.');
+    await screen.set({ shape: () => 1 });
+    expect(screen.field.value).toBe('(52) 99822-4725');
+  });
+
+  test('still says that the user has finished after the shape changes', async () => {
+    const screen = await open({ mask: '000' });
+    await screen.press('12');
+    await screen.set({ mask: '00' });
+    await screen.leave();
+    expect(screen.events.onChange).toEqual([{ value: '12', reason: null, text: '12' }]);
+    screen.form.reset();
+    await screen.settle();
+    expect(screen.field.value).toBe('');
+  });
+
+  test('does not write over what a keyboard of a phone is composing', async () => {
+    const screen = await open({ mask: 'AAA', uppercase: true });
+    screen.select(0);
+    await screen.press('a');
+    // As such a keyboard does: the letters stay in the field until it lets them go.
+    screen.field.dispatchEvent(new CompositionEvent('compositionstart'));
+    screen.field.value = 'Abc';
+    screen.field.dispatchEvent(new InputEvent('input', { isComposing: true }));
+    await screen.set({ describedBy: 'help' });
+    expect(screen.field.value).toBe('Abc');
+    screen.field.dispatchEvent(new CompositionEvent('compositionend'));
+    expect(screen.field.value).toBe('ABC');
+    expect(screen.last().value).toBe('ABC');
+  });
+
+  test('tells once of a function that fails, so an application that draws again does not loop', async () => {
+    const onError = vi.fn();
+    const broken = () => {
+      throw new Error('broken');
+    };
+    const screen = await open({ mask: '000', value: '123', onError, validate: broken });
+    await screen.set({ describedBy: 'one' });
+    expect(onError).toHaveBeenCalledTimes(1);
+    await screen.set({ validate: undefined, displayFormat: broken });
+    await screen.set({ describedBy: 'two' });
+    expect(onError).toHaveBeenCalledTimes(2);
+  });
+
+  test('hides part of the text while it is not focused', async () => {
+    const onError = vi.fn();
+    const screen = await open({
+      mask: cpf,
+      value: '52998224725',
+      onError,
+      displayFormat: (text: string) => `***.${text.slice(4, 11)}-**`,
+    });
+    expect(screen.field.value).toBe('***.982.247-**');
+    expect(screen.sent()).toEqual(['52998224725']);
+    screen.field.focus();
+    await settle();
+    expect(screen.field.value).toBe('529.982.247-25');
+    await screen.leave();
+    expect(screen.field.value).toBe('***.982.247-**');
+    await screen.set({
+      displayFormat: () => {
+        throw new Error('no');
+      },
+    });
+    expect(screen.field.value).toBe('529.982.247-25');
+    expect(onError).toHaveBeenCalled();
+  });
+
+  test('works with a form, the clear button and the states of the field', async () => {
+    const screen = await open({
+      mask: '000',
+      value: '123',
+      addons: [clearButton()],
+      fieldClass: 'mine other',
+      fieldStyle: 'color: red',
+      describedBy: 'help',
+      locale: 'pt-BR',
+    });
+    expect(screen.field.classList.contains('mine')).toBe(true);
+    expect(screen.field.getAttribute('aria-describedby')).toBe('help');
+    const clear = screen.find<HTMLButtonElement>('button');
+    expect(clear.getAttribute('aria-label')).toBe('Limpar');
+    await screen.click(clear);
+    expect(screen.field.value).toBe('');
+    expect(screen.last().value).toBeNull();
+    screen.form.reset();
+    await new Promise((resolve) => setTimeout(resolve));
+    await settle();
+    expect(screen.field.value).toBe('123');
+    expect(screen.last().value).toBe('123');
+    screen.form.addEventListener('reset', (event) => event.preventDefault());
+    await screen.set({ fieldClass: undefined, readOnly: true, required: true });
+    expect(screen.field.classList.contains('mine')).toBe(false);
+    expect(screen.field.readOnly).toBe(true);
+    expect(clear.hidden).toBe(true);
+    screen.form.reset();
+    await settle();
+    await screen.set({ disabled: true });
+    expect(screen.sent()).toEqual([]);
+  });
+
+  test('has no accessibility violation', async () => {
+    const screen = await open({ mask: cpf, inputId: 'cpf', required: true });
+    const label = document.createElement('label');
+    label.htmlFor = 'cpf';
+    label.textContent = 'CPF';
+    screen.form.prepend(label);
+    screen.field.focus();
+    await userEvent.keyboard('5');
+    await screen.leave();
+    const rules = { rules: { region: { enabled: false } } };
+    expect((await axe.run(screen.form, rules)).violations).toEqual([]);
+  });
+});

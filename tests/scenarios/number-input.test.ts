@@ -1,0 +1,422 @@
+import axe from 'axe-core';
+import { expect, test } from 'vitest';
+import { clearButton } from '../../src/addons/index';
+import { createNumberInput } from '../../src/number-input/number-field';
+import { inEveryTarget, inSource, settle } from './entry-run';
+import '../../src/styles/date-input.css';
+import '../../src/styles/number-input.css';
+
+const weight = { locale: 'pt-BR', unit: 'kg', decimals: 1 };
+const price = { locale: 'pt-BR', currency: 'BRL' };
+const nbsp = (text: string) => text.replaceAll('\u00a0', ' ');
+
+inEveryTarget('a number input', 'NumberInput', (open) => {
+  test('shows, takes and sends a number', async () => {
+    const screen = await open({ ...price, value: '1234.56' });
+    expect(screen.field.value).toBe('1.234,56');
+    await screen.set({ value: '2000' });
+    expect(screen.field.value).toBe('2.000');
+    screen.field.focus();
+    screen.field.select();
+    await screen.press('99,9');
+    await screen.leave();
+    expect(screen.last().value).toBe('99.9');
+    expect(screen.sent()).toEqual(['99.9']);
+    expect(screen.events.onChange).toHaveLength(1);
+    expect(nbsp(screen.find('.lu-number-input__unit').textContent!)).toBe('R$');
+  });
+});
+
+inSource('typing a number', 'NumberInput', (open) => {
+  test('takes either separator once, and never rounds', async () => {
+    const screen = await open(weight);
+    expect(screen.field.inputMode).toBe('decimal');
+    await screen.press('72.5');
+    expect(screen.field.value).toBe('72,5');
+    expect(screen.last()).toEqual({ value: '72.5', reason: null, text: '72,5' });
+    await screen.press('9,x-');
+    expect(screen.field.value).toBe('72,5');
+    expect(screen.field.selectionStart).toBe(4);
+    const unit = screen.find('.lu-number-input__unit');
+    expect(unit.textContent).toBe('kg');
+    expect(screen.field.getAttribute('aria-describedby')).toBe(unit.id);
+    screen.select(0, 4);
+    await screen.press('x');
+    expect(screen.field.value).toBe('72,5');
+  });
+
+  test('keeps the text while it is not a number, and sends nothing for an empty one', async () => {
+    const screen = await open({ locale: 'en-US', negative: true });
+    expect(screen.field.inputMode).toBe('text');
+    expect(screen.sent()).toEqual(['']);
+    await screen.press('-');
+    expect(screen.last()).toEqual({ value: null, reason: 'incomplete', text: '-' });
+    expect(screen.field.hasAttribute('aria-invalid')).toBe(false);
+    await screen.press('0');
+    expect(screen.last().reason).toBe('incomplete');
+    await screen.press('.5');
+    expect(screen.last().value).toBe('-0.5');
+    await screen.press('{Backspace}{Backspace}{Backspace}{Backspace}');
+    expect(screen.field.value).toBe('');
+    expect(screen.last()).toEqual({ value: null, reason: null, text: '' });
+    await screen.press('007');
+    await screen.leave();
+    expect(screen.field.value).toBe('7');
+    expect(screen.sent()).toEqual(['7']);
+  });
+
+  test('keeps the cursor between the same digits when the separators leave', async () => {
+    const screen = await open({ ...price, value: '1234567.5' });
+    expect(screen.field.value).toBe('1.234.567,5');
+    screen.field.setSelectionRange(5, 5);
+    screen.field.focus();
+    await settle();
+    expect(screen.field.value).toBe('1234567,5');
+    expect(screen.field.selectionStart).toBe(4);
+    await screen.press('{Delete}');
+    expect(screen.field.value).toBe('123467,5');
+    await screen.leave();
+    expect(screen.field.value).toBe('123.467,5');
+    // Coming by Tab, everything stays selected.
+    screen.field.select();
+    await settle();
+    expect(screen.field.value).toBe('123467,5');
+    expect([screen.field.selectionStart, screen.field.selectionEnd]).toEqual([0, 8]);
+  });
+
+  test('reports a pasted number that has two readings, or none', async () => {
+    const screen = await open(weight);
+    await screen.paste('1.234');
+    expect(screen.last()).toEqual({ value: null, reason: 'ambiguous', text: '1.234' });
+    expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+    await screen.leave();
+    expect(screen.field.value).toBe('1.234');
+    screen.field.focus();
+    await screen.press('{End}5');
+    expect(screen.field.value).toBe('5');
+    screen.field.select();
+    await screen.paste('1e5');
+    expect(screen.last().reason).toBe('unreadable');
+    await screen.press('{End}{Backspace}');
+    expect(screen.field.value).toBe('');
+    await screen.paste('12,55');
+    expect(screen.field.value).toBe('12,55');
+    expect(screen.last().reason).toBe('too-precise');
+    await screen.press('{End}{Backspace}');
+    expect(screen.last().value).toBe('12.5');
+    screen.field.select();
+    await screen.paste('-3 kg');
+    expect(screen.last().reason).toBe('unreadable');
+    screen.field.select();
+    await screen.paste('80 kg');
+    expect(screen.last().value).toBe('80');
+  });
+
+  test('applies the limits, and keeps what is outside them', async () => {
+    const screen = await open({ min: 10, max: '300' });
+    await screen.press('7');
+    expect(screen.last().reason).toBe('below-min');
+    expect(screen.field.hasAttribute('aria-invalid')).toBe(false);
+    await screen.press('25');
+    expect(screen.field.value).toBe('725');
+    expect(screen.last()).toEqual({ value: null, reason: 'above-max', text: '725' });
+    expect(screen.field.validationMessage).toBe('This number is above the maximum.');
+    await screen.set({ max: 1000 });
+    expect(screen.field.validationMessage).toBe('');
+    expect(screen.sent()).toEqual(['725']);
+    await screen.set({ messages: { 'above-max': 'Too much.' }, max: 100 });
+    expect(screen.field.validationMessage).toBe('Too much.');
+  });
+
+  test('adds the step with the arrows only when there is one', async () => {
+    const screen = await open({ value: '5' });
+    await screen.press('{ArrowUp}');
+    expect(screen.field.value).toBe('5');
+    await screen.set({ step: '0.5', min: 1, max: 6 });
+    await screen.press('{ArrowUp}{ArrowUp}{ArrowUp}');
+    expect(screen.field.value).toBe('6');
+    await screen.press('{ArrowDown}');
+    expect(screen.last().value).toBe('5.5');
+    expect(screen.events.onChange).toHaveLength(0);
+    await screen.press('{Enter}');
+    expect(screen.events.onChange).toHaveLength(1);
+    await screen.set({ value: '', min: 2 });
+    await screen.press('{ArrowUp}');
+    expect(screen.field.value).toBe('2');
+    await screen.set({ value: null, min: undefined });
+    await screen.press('{ArrowDown}');
+    expect(screen.field.value).toBe('0');
+    await screen.set({ readOnly: true });
+    await screen.press('{ArrowUp}{Shift>}{ArrowUp}{/Shift}');
+    expect(screen.field.value).toBe('0');
+  });
+
+  test('takes the digits from the smallest place', async () => {
+    const screen = await open({ ...price, fromSmallest: true, negative: true });
+    await screen.press('123456');
+    expect(screen.field.value).toBe('1.234,56');
+    expect(screen.last().value).toBe('1234.56');
+    await screen.press('-');
+    expect(screen.field.value).toBe('-1.234,56');
+    await screen.press('7');
+    expect(screen.last().value).toBe('-12345.67');
+    await screen.press('-{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}');
+    expect(screen.field.value).toBe('0,01');
+    await screen.press('{Backspace}');
+    expect(screen.field.value).toBe('');
+    await screen.press('0');
+    expect(screen.field.value).toBe('0,00');
+    screen.field.select();
+    await screen.paste('R$ 1.000,5');
+    expect(screen.field.value).toBe('1.000,50');
+    await screen.leave();
+    expect(screen.field.value).toBe('1.000,50');
+  });
+
+  test('keeps every digit, and delivers a number when asked', async () => {
+    const screen = await open({ decimals: 2 });
+    await screen.press('12345678901234567.89');
+    expect(screen.last().value).toBe('12345678901234567.89');
+    await screen.set({ deliver: 'number', value: 2.5 });
+    expect(screen.field.value).toBe('2.5');
+    screen.field.select();
+    await screen.press('3');
+    expect(screen.last().value).toBe(3);
+  });
+
+  test('shows the number in the region, and a saved one as it is', async () => {
+    const screen = await open({ value: '1234.5', thousands: true });
+    expect(screen.field.value).toBe('1,234.5');
+    await screen.set({ locale: 'pt-BR' });
+    expect(screen.field.value).toBe('1.234,5');
+    await screen.set({ value: '1.234,5' });
+    expect(screen.field.value).toBe('1.234,5');
+    expect(screen.field.validationMessage).toBe('Este não é um número que se possa ler.');
+    await screen.set({ value: '1.005', decimals: 2 });
+    expect(screen.field.value).toBe('1,005');
+    expect(screen.field.validationMessage).toContain('casas decimais');
+    await screen.set({ currency: 'EUR', locale: 'de-DE', value: '5' });
+    expect(screen.field.nextElementSibling).not.toBeNull();
+    expect(screen.root.hasAttribute('data-unit-before')).toBe(false);
+    await screen.set({ currency: undefined, unit: undefined });
+    expect(screen.find('.lu-number-input__unit')).toBeNull();
+  });
+
+  test('works with the clear button and with a reset of the form', async () => {
+    const screen = await open({ value: '8', addons: [clearButton()], decimals: 0 });
+    expect(screen.field.inputMode).toBe('numeric');
+    // The separator of the region stays, and no decimal place follows it.
+    await screen.press('{End}.5');
+    expect(screen.field.value).toBe('8.');
+    await screen.click('button');
+    expect(screen.last()).toEqual({ value: null, reason: null, text: '' });
+    screen.form.reset();
+    await new Promise((resolve) => setTimeout(resolve));
+    await settle();
+    expect(screen.field.value).toBe('8');
+    expect(screen.last().value).toBe('8');
+  });
+
+  test('never reads another number into what is corrected or could not be read', async () => {
+    const screen = await open({ locale: 'pt-BR', negative: true });
+    // The application writes back a number, which has no zeros at the end.
+    await screen.press('72,05');
+    await screen.set({ value: 72.05 });
+    await screen.press('{Backspace}');
+    await screen.set({ value: 72 });
+    await screen.press('8');
+    expect(screen.field.value).toBe('72,08');
+    // Typed over what could not be read, a separator or a minus is not lost.
+    await screen.set({ value: 'abc' });
+    screen.field.select();
+    await screen.press(',5');
+    expect(screen.last().value).toBe('0.5');
+    await screen.set({ value: 'x' });
+    screen.field.select();
+    await screen.press('-5');
+    expect(screen.last().value).toBe('-5');
+    screen.field.select();
+    await screen.paste('1e5');
+    screen.field.select();
+    await screen.paste('1.500,5');
+    expect(screen.last().value).toBe('1500.5');
+    await screen.set({ value: '1.5,' });
+    screen.field.select();
+    await screen.press('1');
+    expect(screen.field.value).toBe('1');
+    // Neither the arrows nor a letter replace it.
+    await screen.set({ value: 'x1', step: 1 });
+    await screen.press('{ArrowUp}');
+    screen.field.select();
+    await screen.press('x');
+    expect(screen.field.value).toBe('x1');
+    // Without negative numbers, the arrows stop at zero.
+    await screen.set({ negative: false, value: -5 });
+    await screen.press('{ArrowUp}');
+    expect(screen.field.value).toBe('0');
+    await screen.set({ negative: true });
+    screen.field.select();
+    await screen.press('\u22123');
+    expect(screen.last().value).toBe('-3');
+  });
+
+  test('takes no decimal place in a whole number, and does not join what is around it', async () => {
+    const screen = await open({ locale: 'pt-BR', decimals: 0 });
+    await screen.press('72,5');
+    expect(screen.field.value).toBe('72,');
+    expect(screen.last().value).toBe('72');
+    screen.field.select();
+    // The separator of thousands is only ignored.
+    await screen.press('1.500');
+    expect(screen.last().value).toBe('1500');
+  });
+
+  test('reads a whole value written by an extra of the application', async () => {
+    const screen = await open({ locale: 'pt-BR', decimals: 1 });
+    await screen.press('1');
+    screen.field.value = '1,25';
+    screen.field.dispatchEvent(new Event('input'));
+    expect(screen.last()).toEqual({ value: null, reason: 'too-precise', text: '1,25' });
+    // A change that cannot be placed at the cursor is read whole.
+    screen.field.value = '30,5';
+    screen.field.setSelectionRange(0, 0);
+    screen.field.dispatchEvent(new InputEvent('input', { inputType: 'insertText' }));
+    expect(screen.last().value).toBe('30.5');
+  });
+
+  test('sends every digit when it delivers a number', async () => {
+    const screen = await open({ deliver: 'number' });
+    await screen.press('12345678901234567.89');
+    expect(screen.sent()).toEqual(['12345678901234567.89']);
+  });
+
+  test('keeps the minus and the zero typed from the smallest place', async () => {
+    const screen = await open({ ...price, fromSmallest: true, negative: true });
+    await screen.press('-');
+    expect(screen.last()).toEqual({ value: null, reason: 'incomplete', text: '-' });
+    await screen.press('05');
+    expect(screen.last().value).toBe('-0.05');
+    screen.field.select();
+    await screen.press('-');
+    expect(screen.field.value).toBe('-');
+    await screen.press('-');
+    expect(screen.field.value).toBe('');
+    await screen.press('5');
+    screen.field.select();
+    await screen.press('0');
+    expect(screen.last().value).toBe('0.00');
+    await screen.press('5');
+    screen.field.select();
+    await screen.press('x');
+    expect(screen.field.value).toBe('0,05');
+  });
+
+  test('reads a whole number pasted or written into the entry from the smallest place', async () => {
+    const screen = await open({ ...price, fromSmallest: true });
+    await screen.press('1234');
+    for (const [pasted, shown] of [
+      ['9,5', '9,50'],
+      ['100,5', '100,50'],
+    ]) {
+      screen.field.select();
+      await screen.paste(pasted);
+      expect(screen.field.value).toBe(shown);
+    }
+    // What a browser says of a paste without separators.
+    screen.field.value = '1500';
+    const pasted = { inputType: 'insertFromPaste', data: '1500' };
+    screen.field.dispatchEvent(new InputEvent('input', pasted));
+    expect(screen.field.value).toBe('1.500,00');
+    // A key may write two digits at once, which are typed ones.
+    await screen.paste('00');
+    expect(screen.field.value).toBe('150.000,00');
+    // An extra of the application.
+    screen.field.value = '12,5';
+    screen.field.dispatchEvent(new Event('input'));
+    expect(screen.field.value).toBe('12,50');
+    // A saved negative number keeps its sign, even where no minus can be typed.
+    await screen.set({ value: -5 });
+    await screen.press('{End}3');
+    expect(screen.field.value).toBe('-50,03');
+  });
+
+  test('does not shift the digits of a number with more places than it writes', async () => {
+    const screen = await open({ ...price, fromSmallest: true, value: '1.005' });
+    expect(screen.field.value).toBe('1,005');
+    await screen.press('{End}6');
+    expect(screen.field.value).toBe('0,06');
+    await screen.set({ value: 'abc' });
+    await screen.press('{End}1');
+    expect(screen.field.value).toBe('0,01');
+  });
+
+  test('keeps the digits of a composition from the smallest place', async () => {
+    const screen = await open({ ...price, fromSmallest: true });
+    await screen.press('12');
+    screen.field.value = '0,1256';
+    screen.field.dispatchEvent(new InputEvent('input', { isComposing: true }));
+    screen.field.dispatchEvent(new CompositionEvent('compositionend', { data: '56' }));
+    expect(screen.field.value).toBe('12,56');
+    // Firefox sends one more event after the composition.
+    const last = { inputType: 'insertCompositionText', data: '56' };
+    screen.field.dispatchEvent(new InputEvent('input', last));
+    expect(screen.field.value).toBe('12,56');
+    // Without a currency there are two places, and what could not be read is erased whole.
+    await screen.set({ currency: undefined, value: null });
+    screen.field.select();
+    await screen.press('1234');
+    expect(screen.field.value).toBe('12,34');
+    // Nothing was given at first, so a reset empties the field.
+    screen.form.reset();
+    await screen.settle();
+    expect(screen.field.value).toBe('');
+    await screen.set({ value: 'abc' });
+    expect(screen.field.value).toBe('abc');
+    await screen.press('{End}{Backspace}');
+    expect(screen.field.value).toBe('');
+  });
+
+  test('joins the unit to the field from right to left', async () => {
+    const screen = await open(weight);
+    screen.form.dir = 'rtl';
+    const corners = (element: Element) => {
+      const style = getComputedStyle(element);
+      return [style.borderTopLeftRadius, style.borderTopRightRadius].map((size) => size !== '0px');
+    };
+    // The unit is on the left, and the corners that touch are square.
+    const unit = screen.find('.lu-number-input__unit');
+    expect([corners(unit), corners(screen.field)]).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+    await screen.set({ unit: undefined, currency: 'BRL' });
+    const sign = screen.find('.lu-number-input__unit');
+    expect([corners(sign), corners(screen.field)]).toEqual([
+      [false, true],
+      [true, false],
+    ]);
+  });
+
+  // What the forms of Angular use.
+  test('takes a value written by a form over what was typed', () => {
+    const root = document.body.appendChild(document.createElement('div'));
+    const field = root.appendChild(document.createElement('input'));
+    const controller = createNumberInput(root, field);
+    controller.update({ locale: 'pt-BR' });
+    controller.write('2.5');
+    expect(field.value).toBe('2,5');
+    controller.write(null);
+    expect(field.value).toBe('');
+    controller.destroy();
+  });
+
+  test('has no accessibility violation', async () => {
+    const screen = await open({ ...weight, inputId: 'weight' });
+    const label = document.createElement('label');
+    label.htmlFor = 'weight';
+    label.textContent = 'Weight';
+    screen.form.prepend(label);
+    const rules = { rules: { region: { enabled: false } } };
+    expect((await axe.run(screen.form, rules)).violations).toEqual([]);
+  });
+});

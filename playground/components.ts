@@ -22,8 +22,12 @@ export const categories: { name: string; components: Component[] }[] = [
         about: 'A period with a start and an end.',
         path: 'date-range-input',
       },
-      { name: 'Time Range', about: 'A period within a day, such as working hours.' },
-      { name: 'Schedule', about: 'Appointments by day and week.' },
+      {
+        name: 'Time Range',
+        about: 'A period within a day, such as working hours.',
+        path: 'time-range',
+      },
+      { name: 'Schedule', about: 'Appointments by day and week.', path: 'schedule' },
     ],
   },
   {
@@ -40,17 +44,25 @@ export const categories: { name: string; components: Component[] }[] = [
   {
     name: 'Data entry',
     components: [
-      { name: 'Masked Input', about: 'Text with a fixed shape, such as a phone number.' },
-      { name: 'Number Input', about: 'An exact decimal number.' },
-      { name: 'Attachment Input', about: 'One or more files.' },
-      { name: 'Signature Input', about: 'A signature drawn on the screen.' },
+      {
+        name: 'Masked Input',
+        about: 'Text with a fixed shape, such as a phone number.',
+        path: 'masked-input',
+      },
+      { name: 'Number Input', about: 'An exact decimal number.', path: 'number-input' },
+      { name: 'Attachment Input', about: 'One or more files.', path: 'attachment-input' },
+      {
+        name: 'Signature Input',
+        about: 'A signature drawn on the screen.',
+        path: 'signature-input',
+      },
     ],
   },
   {
     name: 'Lists and messages',
     components: [
-      { name: 'Data Table', about: 'Records in columns, page by page.' },
-      { name: 'Toast', about: 'Short messages over the screen.' },
+      { name: 'Data Table', about: 'Records in columns, page by page.', path: 'data-table' },
+      { name: 'Toast', about: 'Short messages over the screen.', path: 'toast' },
     ],
   },
 ];

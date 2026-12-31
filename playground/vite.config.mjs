@@ -9,6 +9,14 @@ const pages = [
   'date-range-input',
   'lookup',
   'tag-input',
+  'masked-input',
+  'number-input',
+  'attachment-input',
+  'toast',
+  'time-range',
+  'schedule',
+  'signature-input',
+  'data-table',
 ];
 
 export default defineConfig({

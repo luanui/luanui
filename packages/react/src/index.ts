@@ -13,20 +13,19 @@ import {
   templateArgs,
   type Drawn,
 } from '../../../output/react/src/core/templates';
+import Attachments from '../../../output/react/src/attachment-input/attachment-input';
+import Table from '../../../output/react/src/data-table/data-table';
+import Agenda from '../../../output/react/src/schedule/schedule';
 import Chooser from '../../../output/react/src/lookup/lookup';
 import Tags from '../../../output/react/src/tag-input/tag-input';
+import Toasts from '../../../output/react/src/toaster/toaster';
 
 export * from '../../../output/react/src/index';
 
 type Given = Record<string, ((...args: unknown[]) => ReactNode) | undefined>;
 
-const propOf = {
-  option: 'renderOption',
-  selected: 'renderSelected',
-  tag: 'renderTag',
-  group: 'renderGroup',
-  empty: 'renderEmpty',
-} as const;
+/** The content function of a template has its name after `render`: `option` is `renderOption`. */
+const propOf = (template: string) => `render${template[0].toUpperCase()}${template.slice(1)}`;
 
 function createStore() {
   let drawn: Drawn[] = [];
@@ -53,7 +52,7 @@ function Templates({ store, given }: { store: ReturnType<typeof createStore>; gi
     null,
     drawn.map((place) =>
       createPortal(
-        given[propOf[place.template]]?.(...templateArgs(place)),
+        given[propOf(place.template)]?.(...templateArgs(place)),
         place.host,
         String(place.id),
       ),
@@ -81,3 +80,7 @@ function withTemplates(Base: FunctionComponent<never>) {
 // Marked, so an application that imports one input does not receive the others.
 export const Lookup = /* @__PURE__ */ withTemplates(Chooser);
 export const TagInput = /* @__PURE__ */ withTemplates(Tags);
+export const AttachmentInput = /* @__PURE__ */ withTemplates(Attachments);
+export const Toaster = /* @__PURE__ */ withTemplates(Toasts);
+export const DataTable = /* @__PURE__ */ withTemplates(Table);
+export const Schedule = /* @__PURE__ */ withTemplates(Agenda);

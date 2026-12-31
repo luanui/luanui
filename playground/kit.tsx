@@ -281,17 +281,20 @@ export interface Usage {
   /** Stylesheets besides the theme. */
   styles: string[];
   /** An extra of the library given to the component, such as `picker={calendar()}`. */
-  extra: { option: string; code: string; uses: string };
+  extra: { option: string; code: string; uses?: string };
   /** Type of the value in TypeScript. */
   type?: string;
+  /** The examples, for a component that these do not describe. */
+  code?: Record<string, string>;
 }
 
 /** The same component in each framework. */
 function examples({ component, tag, example, styles: sheets, extra, type = 'string' }: Usage) {
   const { option, code, uses } = extra;
+  const named = [component, uses].filter(Boolean).join(', ');
   const imports = ['theme', ...sheets].map((sheet) => `import '@luanui/react/${sheet}.css';`);
   return {
-    React: `import { ${component}, ${uses} } from '@luanui/react';
+    React: `import { ${named} } from '@luanui/react';
 ${imports.join('\n')}
 
 export function ${example}() {
@@ -304,7 +307,7 @@ export function ${example}() {
 }`,
     Vue: `<script setup>
 import { ref } from 'vue';
-import { ${component}, ${uses} } from '@luanui/vue';
+import { ${named} } from '@luanui/vue';
 
 const value = ref(null);
 const ${option} = ${code};
@@ -314,7 +317,7 @@ const ${option} = ${code};
   <${component} v-model="value" :${option}="${option}" />
 </template>`,
     Svelte: `<script>
-  import { ${component}, ${uses} } from '@luanui/svelte';
+  import { ${named} } from '@luanui/svelte';
 
   const ${option} = ${code};
   const save = ({ value }) => console.log(value);
@@ -323,7 +326,7 @@ const ${option} = ${code};
 <${component} {${option}} onChange={save} />`,
     Angular: `import { Component } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { ${component}, ${component}Forms, ${uses} } from '@luanui/angular';
+import { ${[component, `${component}Forms`, uses].filter(Boolean).join(', ')} } from '@luanui/angular';
 
 @Component({
   selector: 'app-${tag.slice(3)}',
@@ -337,7 +340,7 @@ export class ${example} {
     'Web Components': `<${tag}></${tag}>
 
 <script type="module">
-  import { ${uses} } from '@luanui/webcomponent';
+  ${uses ? `import { ${uses} } from '@luanui/webcomponent';` : `import '@luanui/webcomponent';`}
 
   const input = document.querySelector('${tag}');
   input.${option} = ${code};
@@ -348,7 +351,7 @@ export class ${example} {
 
 function Frameworks({ usage }: { usage: Usage }) {
   const [framework, setFramework] = useState('React');
-  const all: Record<string, string> = examples(usage);
+  const all: Record<string, string> = usage.code || examples(usage);
   return (
     <section id="frameworks">
       <h2>Your framework</h2>

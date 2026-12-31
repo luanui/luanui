@@ -1,13 +1,22 @@
 <script lang="ts">
   import { setContext } from 'svelte';
-  import { Lookup, TagInput } from '../src/index';
+  import {
+    AttachmentInput,
+    DataTable,
+    Lookup,
+    Schedule,
+    TagInput,
+    toast,
+    Toaster,
+  } from '../src/index';
   import Theme from './theme.svelte';
 
-  const { tagged, used }: { tagged: boolean; used: string[] } = $props();
+  const { tagged, used, others }: { tagged?: boolean; used?: string[]; others?: boolean } = $props();
   const people = [
     { id: 1, name: 'Ana', group: 'Adults' },
     { id: 2, name: 'Bia', group: 'Adults' },
   ];
+  const columns = [{ key: 'name', title: 'Name' }];
   setContext('theme', 'dark');
   let sign = $state('*');
   let templates = $state(true);
@@ -22,6 +31,9 @@
   export function drop() {
     value = [];
   }
+  export function say(text: string) {
+    return toast({ text, duration: 0 });
+  }
 </script>
 
 {#snippet option(record: { name: string })}
@@ -29,7 +41,7 @@
     {record.name}
     <Theme />
     {sign}
-    <button type="button" onclick={() => used.push(record.name)}>i</button>
+    <button type="button" onclick={() => used!.push(record.name)}>i</button>
   </div>
 {/snippet}
 {#snippet selected(record: { name: string })}<b>{record.name}{sign}</b>{/snippet}
@@ -39,7 +51,36 @@
   <em>{typeof record === 'string' ? record : record.name}{isNew ? '?' : ''}</em>
 {/snippet}
 
-{#if tagged}
+{#snippet item(file: { name: string }, { status }: { status: string })}
+  <em>{file.name} {status}</em>
+{/snippet}
+{#snippet message(shown: { text: string })}<em>{shown.text}</em>{/snippet}
+
+{#snippet cell(record: object, { value }: { value: unknown })}<em>{value}</em>{/snippet}
+{#snippet title(column: { title: string })}<i>{column.title.toUpperCase()}</i>{/snippet}
+{#snippet nobody()}<u>nobody</u>{/snippet}
+{#snippet failure()}<s>down</s>{/snippet}
+
+{#snippet appointment(item: { title: string })}<b class="booked">{item.title}</b>{/snippet}
+{#snippet resource(item: { name: string })}<b class="column">{item.name.toUpperCase()}</b>{/snippet}
+
+{#if others}
+  <Schedule
+    date="2026-12-24"
+    displayZone="UTC"
+    resources={[{ id: 1, name: 'Ana' }]}
+    appointments={[
+      { id: 1, start: '2026-12-24T09:00:00Z', end: '2026-12-24T10:00:00Z', resource: 1, title: 'x' },
+    ]}
+    {appointment}
+    {resource}
+  />
+  <DataTable {columns} rows={people} {cell} {title} />
+  <DataTable {columns} rows={[]} empty={nobody} />
+  <DataTable {columns} load={() => Promise.reject(new Error('down'))} {failure} />
+  <AttachmentInput value={[{ id: 1, name: 'exam.pdf' }]} {item} />
+  <Toaster {message} />
+{:else if tagged}
   <TagInput options={people} allow="both" {value} {tag} />
 {:else}
   <Lookup

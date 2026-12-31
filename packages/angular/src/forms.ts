@@ -7,10 +7,15 @@ import {
   type ValidationErrors,
   type Validator,
 } from '@angular/forms';
+import AttachmentInput from '../../../output/angular/src/attachment-input/attachment-input';
+import TimeRange from '../../../output/angular/src/time-range/time-range';
+import SignatureInput from '../../../output/angular/src/signature-input/signature-input';
 import DateInput from '../../../output/angular/src/date-input/date-input';
 import DateRangeInput from '../../../output/angular/src/date-range-input/date-range-input';
 import DateTimeInput from '../../../output/angular/src/date-time-input/date-time-input';
 import Lookup from '../../../output/angular/src/lookup/lookup';
+import MaskedInput from '../../../output/angular/src/masked-input/masked-input';
+import NumberInput from '../../../output/angular/src/number-input/number-input';
 import TagInput from '../../../output/angular/src/tag-input/tag-input';
 import TimeInput from '../../../output/angular/src/time-input/time-input';
 import TimeSelect from '../../../output/angular/src/time-select/time-select';
@@ -28,6 +33,12 @@ const itselfForRange = forwardRef(() => DateRangeInputForms);
 const itselfForLookup = forwardRef(() => LookupForms);
 
 const itselfForTags = forwardRef(() => TagInputForms);
+
+const itselfForMask = forwardRef(() => MaskedInputForms);
+const itselfForNumber = forwardRef(() => NumberInputForms);
+const itselfForFiles = forwardRef(() => AttachmentInputForms);
+const itselfForSignatureInput = forwardRef(() => SignatureInputForms);
+const itselfForTimeRange = forwardRef(() => TimeRangeForms);
 
 // A text the input never holds, so the next value is always taken as new.
 const FORGOTTEN = '\u0000';
@@ -157,8 +168,15 @@ const write = (input: Chooser, value: unknown) => {
   ],
 })
 export class LookupForms implements ControlValueAccessor, Validator {
+  /** Name of the error of the control. */
+  protected readonly error: string = 'lookup';
   protected readonly input = (inject(Lookup, { self: true, optional: true }) ??
-    inject(TagInput, { self: true })) as unknown as Chooser;
+    inject(TagInput, { self: true, optional: true }) ??
+    inject(MaskedInput, { self: true, optional: true }) ??
+    inject(NumberInput, { self: true, optional: true }) ??
+    inject(AttachmentInput, { self: true, optional: true }) ??
+    inject(TimeRange, { self: true, optional: true }) ??
+    inject(SignatureInput, { self: true })) as unknown as Chooser;
   private readonly view = inject(ChangeDetectorRef);
 
   writeValue(value: unknown): void {
@@ -195,7 +213,7 @@ export class LookupForms implements ControlValueAccessor, Validator {
   }
 
   validate(): ValidationErrors | null {
-    return this.input.reason ? { lookup: this.input.reason } : null;
+    return this.input.reason ? { [this.error]: this.input.reason } : null;
   }
 }
 
@@ -209,3 +227,69 @@ export class LookupForms implements ControlValueAccessor, Validator {
   ],
 })
 export class TagInputForms extends LookupForms {}
+
+/** The same for the Masked Input. */
+@Directive({
+  selector:
+    'lu-masked-input[ngModel], lu-masked-input[formControl], lu-masked-input[formControlName]',
+  standalone: true,
+  providers: [
+    { provide: NG_VALUE_ACCESSOR, useExisting: itselfForMask, multi: true },
+    { provide: NG_VALIDATORS, useExisting: itselfForMask, multi: true },
+  ],
+})
+export class MaskedInputForms extends LookupForms {
+  protected override readonly error = 'mask';
+}
+/** The same for the Number Input. */
+@Directive({
+  selector:
+    'lu-number-input[ngModel], lu-number-input[formControl], lu-number-input[formControlName]',
+  standalone: true,
+  providers: [
+    { provide: NG_VALUE_ACCESSOR, useExisting: itselfForNumber, multi: true },
+    { provide: NG_VALIDATORS, useExisting: itselfForNumber, multi: true },
+  ],
+})
+export class NumberInputForms extends LookupForms {
+  protected override readonly error = 'number';
+}
+/** The same for the Attachment Input. */
+@Directive({
+  selector:
+    'lu-attachment-input[ngModel], lu-attachment-input[formControl], lu-attachment-input[formControlName]',
+  standalone: true,
+  providers: [
+    { provide: NG_VALUE_ACCESSOR, useExisting: itselfForFiles, multi: true },
+    { provide: NG_VALIDATORS, useExisting: itselfForFiles, multi: true },
+  ],
+})
+export class AttachmentInputForms extends LookupForms {
+  protected override readonly error = 'attachment';
+}
+/** The same for the Time Range. */
+@Directive({
+  selector: 'lu-time-range[ngModel], lu-time-range[formControl], lu-time-range[formControlName]',
+  standalone: true,
+  providers: [
+    { provide: NG_VALUE_ACCESSOR, useExisting: itselfForTimeRange, multi: true },
+    { provide: NG_VALIDATORS, useExisting: itselfForTimeRange, multi: true },
+  ],
+})
+export class TimeRangeForms extends LookupForms {
+  protected override readonly error = 'time';
+}
+
+/** The same for the Signature Input. */
+@Directive({
+  selector:
+    'lu-signature-input[ngModel], lu-signature-input[formControl], lu-signature-input[formControlName]',
+  standalone: true,
+  providers: [
+    { provide: NG_VALUE_ACCESSOR, useExisting: itselfForSignatureInput, multi: true },
+    { provide: NG_VALIDATORS, useExisting: itselfForSignatureInput, multi: true },
+  ],
+})
+export class SignatureInputForms extends LookupForms {
+  protected override readonly error = 'signature';
+}

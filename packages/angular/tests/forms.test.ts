@@ -6,6 +6,8 @@ import { createApplication } from '@angular/platform-browser';
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import {
+  AttachmentInput,
+  AttachmentInputForms,
   DateInput,
   DateInputForms,
   DateRangeInput,
@@ -14,6 +16,14 @@ import {
   DateTimeInputForms,
   Lookup,
   LookupForms,
+  MaskedInput,
+  MaskedInputForms,
+  NumberInput,
+  NumberInputForms,
+  SignatureInput,
+  SignatureInputForms,
+  TimeRange,
+  TimeRangeForms,
   TagInput,
   TagInputForms,
   TimeInput,
@@ -287,4 +297,75 @@ test('a form control works with the Tag Input', async () => {
   host.records.reset();
   await settle();
   expect(tags()).toBe(0);
+});
+
+@Component({
+  selector: 'test-entry',
+  imports: [
+    MaskedInput,
+    MaskedInputForms,
+    NumberInput,
+    NumberInputForms,
+    SignatureInput,
+    SignatureInputForms,
+    TimeRange,
+    TimeRangeForms,
+    AttachmentInput,
+    AttachmentInputForms,
+    ReactiveFormsModule,
+  ],
+  template: `<lu-masked-input [formControl]="plate" mask="AAA-0000" />
+    <lu-number-input [formControl]="weight" locale="en-US" />
+    <lu-attachment-input [formControl]="files" [required]="true" />`,
+})
+class Entered {
+  plate = new FormControl<string | null>('ABC1234');
+  weight = new FormControl<string | null>('72.5');
+  files = new FormControl<unknown[] | null>([{ id: 1, name: 'exam.pdf' }]);
+}
+
+test('a form control works with the Masked, Number and Attachment Inputs', async () => {
+  const { host, settle } = await open(Entered);
+  const [plate, weight] = Array.from(
+    document.querySelectorAll<HTMLInputElement>('.lu-date-input__field'),
+  );
+  expect(plate.value).toBe('ABC-1234');
+  expect(weight.value).toBe('72.5');
+  host.plate.setValue('XY');
+  host.weight.setValue('x');
+  await settle();
+  expect(host.plate.errors).toEqual({ mask: 'incomplete' });
+  expect(host.weight.errors).toEqual({ number: 'unreadable' });
+  expect(host.files.errors).toBeNull();
+  document.querySelector<HTMLButtonElement>('[aria-label="Remove: exam.pdf"]')!.click();
+  await settle();
+  await settle();
+  // Beside the error of Angular's own `required`.
+  expect(host.files.errors).toMatchObject({ attachment: 'required' });
+});
+@Component({
+  selector: 'test-screen',
+  imports: [TimeRange, TimeRangeForms, SignatureInput, SignatureInputForms, ReactiveFormsModule],
+  template: `<lu-time-range [formControl]="hours" format="HH:mm" />
+    <lu-signature-input [formControl]="signed" [required]="true" />`,
+})
+class Screened {
+  hours = new FormControl<unknown>({ start: '08:00', end: '12:00' });
+  signed = new FormControl<unknown>('/saved.png');
+}
+
+test('a form control works with the Time Range and the Signature Input', async () => {
+  const { host, settle } = await open(Screened);
+  const [start] = Array.from(document.querySelectorAll<HTMLInputElement>('.lu-date-input__field'));
+  expect(start.value).toBe('08:00');
+  expect(host.signed.errors).toBeNull();
+  host.hours.setValue({ start: '13:00', end: '12:00' });
+  await settle();
+  expect(host.hours.errors).toEqual({ time: 'wrong-order' });
+  document.querySelector<HTMLButtonElement>('.lu-signature-input__clear')!.click();
+  await settle();
+  await settle();
+  expect(host.signed.value).toBeNull();
+  // Beside the error of Angular's own `required`.
+  expect(host.signed.errors).toMatchObject({ signature: 'required' });
 });

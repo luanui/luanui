@@ -61,7 +61,8 @@ export default defineConfig(({ mode }) => ({
       // The React output stands in for the .lite.tsx source, which never runs. See research R5.
       include: [
         'build/**/*.{cjs,mjs}',
-        'src/{core,pickers,formats,addons,lookup,tag-input}/**/*.ts',
+        'src/{core,pickers,formats,addons,lookup,tag-input,toaster,time-range,data-table,schedule}/**/*.ts',
+        'src/*-input/*.ts',
         'output/react/src/**/*.tsx',
         'packages/*/src/**/*.{ts,svelte}',
         'output/angular-compiled/packages/**/*.js',

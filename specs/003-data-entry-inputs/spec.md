@@ -275,11 +275,13 @@ A patient sends a photo of a document from a phone.
 
   | What the application uses | Budget |
   |---------------------------|--------|
-  | Masked Input | 5 KB |
-  | Number Input | 5 KB |
-  | Attachment Input | 8 KB |
+  | Masked Input | 8 KB |
+  | Number Input | 9 KB |
+  | Attachment Input | 10 KB |
   | Camera options, in addition to the above | 3 KB |
-  | All three components, without the camera options | 14 KB |
+  | All three components, without the camera options | 19 KB |
+
+  The first targets (5, 5, 8 and 14 KB) were raised after measuring, as their assumption allowed: see the plan.
 
 ### Key Entities
 

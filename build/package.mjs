@@ -6,9 +6,48 @@ import { bundle, entries, root } from './bundle.mjs';
 
 const dist = (target) => `${root}packages/${target}/dist/`;
 
+/** Folder of each component. Its name, tag and types follow from it. */
+const folders = [
+  'date-input',
+  'date-time-input',
+  'time-input',
+  'time-select',
+  'date-range-input',
+  'lookup',
+  'tag-input',
+  'masked-input',
+  'number-input',
+  'attachment-input',
+  'toaster',
+  'time-range',
+  'data-table',
+  'signature-input',
+  'schedule',
+];
+const components = folders.map((folder) => ({
+  folder,
+  name: folder.replace(/(^|-)(\w)/g, (...[, , letter]) => letter.toUpperCase()),
+}));
+/** The ones whose content an application may draw in its own way. */
+const templated = {
+  Schedule: 'ScheduleTemplates',
+  DataTable: 'DataTableTemplates',
+  Toaster: 'ToasterTemplates',
+  Lookup: 'LookupTemplates',
+  TagInput: 'TagInputTemplates',
+  AttachmentInput: 'AttachmentTemplates',
+};
+const each = (write) => components.map(write).join('');
+/** The ones without a value, so without v-model. */
+const valueless = ['Toaster', 'DataTable', 'Schedule'];
+
 const declarations = {
   react: `import type { JSX, ReactNode } from 'react';
 import type { LookupRecord } from './types/core/lookup';
+import type { Attachment, AttachmentStatus } from './types/attachment-input/types';
+import type { ToastMessage } from './types/toaster/types';
+import type { TableCell, TableColumn, TableRow } from './types/data-table/types';
+import type { Appointment, Resource } from './types/schedule/types';
 /** Content of the choosers, as React content. */
 export interface LookupTemplates {
   renderOption?: (record: LookupRecord, state: { text: string }) => ReactNode;
@@ -19,71 +58,46 @@ export interface LookupTemplates {
 export interface TagInputTemplates extends Omit<LookupTemplates, 'renderSelected'> {
   renderTag?: (record: LookupRecord, state: { isNew: boolean }) => ReactNode;
 }
-export declare function DateInput(props: DateInputProps): JSX.Element;
-export declare function DateTimeInput(props: DateTimeInputProps): JSX.Element;
-export declare function TimeInput(props: TimeInputProps): JSX.Element;
-export declare function TimeSelect(props: TimeSelectProps): JSX.Element;
-export declare function DateRangeInput(props: DateRangeInputProps): JSX.Element;
-export declare function Lookup(
-  props: Omit<LookupProps, keyof LookupTemplates> & LookupTemplates,
-): JSX.Element;
-export declare function TagInput(
-  props: Omit<TagInputProps, keyof TagInputTemplates> & TagInputTemplates,
-): JSX.Element;
-`,
+export interface DataTableTemplates {
+  renderCell?: (row: TableRow, cell: TableCell) => ReactNode;
+  renderTitle?: (column: TableColumn) => ReactNode;
+  renderEmpty?: (state: { text: string }) => ReactNode;
+  renderFailure?: (state: { retry(): void }) => ReactNode;
+}
+export interface ScheduleTemplates {
+  renderAppointment?: (appointment: Appointment) => ReactNode;
+  renderResource?: (resource: Resource) => ReactNode;
+}
+export interface ToasterTemplates {
+  renderMessage?: (message: ToastMessage) => ReactNode;
+}
+export interface AttachmentTemplates {
+  renderItem?: (file: Attachment, state: { status: AttachmentStatus }) => ReactNode;
+}
+${each(({ name }) => {
+  const content = templated[name];
+  const props = content ? `Omit<${name}Props, keyof ${content}> & ${content}` : `${name}Props`;
+  return `export declare function ${name}(props: ${props}): JSX.Element;\n`;
+})}`,
   vue: `import type { DefineComponent } from 'vue';
-export declare const DateInput: DefineComponent<
-  DateInputProps & {
+${each(({ name }) =>
+  valueless.includes(name)
+    ? `export declare const ${name}: DefineComponent<${name}Props>;\n`
+    : `export declare const ${name}: DefineComponent<
+  ${name}Props & {
     /** Bound with v-model. */
-    modelValue?: DateInputProps['value'];
-    'onUpdate:modelValue'?: (value: DateInputProps['value']) => void;
-  }
->;
-export declare const DateTimeInput: DefineComponent<
-  DateTimeInputProps & {
-    /** Bound with v-model. */
-    modelValue?: DateTimeInputProps['value'];
-    'onUpdate:modelValue'?: (value: DateTimeInputProps['value']) => void;
-  }
->;
-export declare const TimeInput: DefineComponent<
-  TimeInputProps & {
-    /** Bound with v-model. */
-    modelValue?: TimeInputProps['value'];
-    'onUpdate:modelValue'?: (value: TimeInputProps['value']) => void;
-  }
->;
-export declare const TimeSelect: DefineComponent<
-  TimeSelectProps & {
-    /** Bound with v-model. */
-    modelValue?: TimeSelectProps['value'];
-    'onUpdate:modelValue'?: (value: TimeSelectProps['value']) => void;
-  }
->;
-export declare const DateRangeInput: DefineComponent<
-  DateRangeInputProps & {
-    /** Bound with v-model. */
-    modelValue?: DateRangeInputProps['value'];
-    'onUpdate:modelValue'?: (value: DateRangeInputProps['value']) => void;
-  }
->;
-export declare const Lookup: DefineComponent<
-  LookupProps & {
-    /** Bound with v-model. */
-    modelValue?: LookupProps['value'];
-    'onUpdate:modelValue'?: (value: LookupProps['value']) => void;
-  }
->;
-export declare const TagInput: DefineComponent<
-  TagInputProps & {
-    /** Bound with v-model. */
-    modelValue?: TagInputProps['value'];
-    'onUpdate:modelValue'?: (value: TagInputProps['value']) => void;
+    modelValue?: ${name}Props['value'];
+    'onUpdate:modelValue'?: (value: ${name}Props['value']) => void;
   }
 >;
 `,
+)}`,
   svelte: `import type { Component, Snippet } from 'svelte';
 import type { LookupRecord } from './types/core/lookup';
+import type { Attachment, AttachmentStatus } from './types/attachment-input/types';
+import type { ToastMessage } from './types/toaster/types';
+import type { TableCell, TableColumn, TableRow } from './types/data-table/types';
+import type { Appointment, Resource } from './types/schedule/types';
 /** Content of the choosers, as snippets. */
 export interface LookupSnippets {
   option?: Snippet<[LookupRecord, { text: string }]>;
@@ -94,70 +108,63 @@ export interface LookupSnippets {
 export interface TagInputSnippets extends Omit<LookupSnippets, 'selected'> {
   tag?: Snippet<[LookupRecord, { isNew: boolean }]>;
 }
-export declare const DateInput: Component<DateInputProps>;
-export declare const DateTimeInput: Component<DateTimeInputProps>;
-export declare const TimeInput: Component<TimeInputProps>;
-export declare const TimeSelect: Component<TimeSelectProps>;
-export declare const DateRangeInput: Component<DateRangeInputProps>;
-export declare const Lookup: Component<LookupProps & LookupSnippets>;
-export declare const TagInput: Component<TagInputProps & TagInputSnippets>;
+export interface DataTableSnippets {
+  cell?: Snippet<[TableRow, TableCell]>;
+  title?: Snippet<[TableColumn]>;
+  empty?: Snippet<[{ text: string }]>;
+  failure?: Snippet<[{ retry(): void }]>;
+}
+export interface ScheduleSnippets {
+  appointment?: Snippet<[Appointment]>;
+  resource?: Snippet<[Resource]>;
+}
+export interface ToasterSnippets {
+  message?: Snippet<[ToastMessage]>;
+}
+export interface AttachmentInputSnippets {
+  item?: Snippet<[Attachment, { status: AttachmentStatus }]>;
+}
+${each(({ name }) => {
+  const snippets = templated[name] ? ` & ${name}Snippets` : '';
+  return `export declare const ${name}: Component<${name}Props${snippets}>;\n`;
+})}`,
+  webcomponent: `${each(
+    ({ name }) => `export declare class ${name} extends HTMLElement {}
+export interface ${name} extends ${name}Props {}
 `,
-  webcomponent: `export declare class DateInput extends HTMLElement {}
-export interface DateInput extends DateInputProps {}
-export declare class DateTimeInput extends HTMLElement {}
-export interface DateTimeInput extends DateTimeInputProps {}
-export declare class TimeInput extends HTMLElement {}
-export interface TimeInput extends TimeInputProps {}
-export declare class TimeSelect extends HTMLElement {}
-export interface TimeSelect extends TimeSelectProps {}
-export declare class DateRangeInput extends HTMLElement {}
-export interface DateRangeInput extends DateRangeInputProps {}
-export declare class Lookup extends HTMLElement {}
-export interface Lookup extends LookupProps {}
-export declare class TagInput extends HTMLElement {}
-export interface TagInput extends TagInputProps {}
-declare global {
+  )}declare global {
   interface HTMLElementTagNameMap {
-    'lu-date-input': DateInput;
-    'lu-date-time-input': DateTimeInput;
-    'lu-time-input': TimeInput;
-    'lu-time-select': TimeSelect;
-    'lu-date-range-input': DateRangeInput;
-    'lu-lookup': Lookup;
-    'lu-tag-input': TagInput;
-  }
+${each(({ folder, name }) => `    'lu-${folder}': ${name};\n`)}  }
 }
 `,
 };
-
 for (const target of Object.keys(entries)) {
   rmSync(dist(target), { recursive: true, force: true });
   mkdirSync(dist(target), { recursive: true });
   cpSync(`src/styles`, dist(target), { recursive: true });
 }
 
+const sources = [
+  ...folders.map((folder) => `src/${folder}/types.ts`),
+  'src/lookup/sub-search.ts',
+  'src/attachment-input/photo.ts',
+  'src/toaster/toast.ts',
+  'src/formats/index.ts',
+  'src/pickers/index.ts',
+  'src/addons/index.ts',
+  'src/core/picker.ts',
+].join(' ');
+
 for (const [target, declaration] of Object.entries(declarations)) {
   execSync(
-    `npx tsc src/date-input/types.ts src/date-time-input/types.ts src/time-input/types.ts src/time-select/types.ts src/date-range-input/types.ts src/lookup/types.ts src/tag-input/types.ts src/lookup/sub-search.ts src/formats/index.ts src/pickers/index.ts src/addons/index.ts src/core/picker.ts --declaration --emitDeclarationOnly --target es2022 --lib es2022,dom,dom.iterable --module esnext --moduleResolution bundler --rootDir src --outDir "${dist(target)}types"`,
+    `npx tsc ${sources} --declaration --emitDeclarationOnly --target es2022 --lib es2022,dom,dom.iterable --module esnext --moduleResolution bundler --rootDir src --outDir "${dist(target)}types"`,
     { cwd: root },
   );
   writeFileSync(
     dist(target) + 'index.d.ts',
-    `import type { DateInputProps } from './types/date-input/types';
-import type { DateTimeInputProps } from './types/date-time-input/types';
-import type { TimeInputProps } from './types/time-input/types';
-import type { TimeSelectProps } from './types/time-select/types';
-import type { DateRangeInputProps } from './types/date-range-input/types';
-import type { LookupProps } from './types/lookup/types';
-import type { TagInputProps } from './types/tag-input/types';
-export type * from './types/date-input/types';
-export type * from './types/date-time-input/types';
-export type * from './types/time-input/types';
-export type * from './types/time-select/types';
-export type * from './types/date-range-input/types';
-export type * from './types/lookup/types';
-export type * from './types/tag-input/types';
-export * from './types/lookup/sub-search';
+    `${each(({ folder, name }) => `import type { ${name}Props } from './types/${folder}/types';\n`)}${each(({ folder }) => `export type * from './types/${folder}/types';\n`)}export * from './types/lookup/sub-search';
+export * from './types/attachment-input/photo';
+export * from './types/toaster/toast';
 export * from './types/formats/index';
 export * from './types/pickers/index';
 export * from './types/addons/index';
@@ -165,7 +172,6 @@ export type * from './types/core/picker';
 ${declaration}`,
   );
 }
-
 // Next.js needs the mark to accept components with state.
 writeFileSync(dist('react') + 'index.js', await bundle(entries.react, { banner: "'use client';" }));
 writeFileSync(dist('vue') + 'index.js', await bundle(entries.vue));

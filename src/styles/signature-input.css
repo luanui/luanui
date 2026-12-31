@@ -1,0 +1,85 @@
+@layer luanui {
+  .lu-signature-input {
+    --lu-signature-line: var(--lu-signature-border-color, var(--lu-color-border, #73738c));
+    display: flex;
+    flex-direction: column;
+    gap: var(--lu-space, 0.5rem);
+    max-width: var(--lu-signature-width, 37.5rem);
+    font: var(--lu-signature-font, 1rem var(--lu-font, system-ui));
+    color: var(--lu-signature-text-color, var(--lu-color-text, CanvasText));
+  }
+  .lu-signature-input[data-size='small'] {
+    font-size: 0.875rem;
+  }
+  .lu-signature-input[data-size='large'] {
+    font-size: 1.25rem;
+  }
+  /* Paper, in both themes: the ink goes with the image to documents. */
+  .lu-signature-input__pad {
+    position: relative;
+    aspect-ratio: 5 / 2;
+    min-height: 0;
+    border: 1px solid var(--lu-signature-line);
+    border-radius: var(--lu-signature-radius, var(--lu-radius, 0.5rem));
+    background: var(--lu-signature-background, #fff);
+    color: var(--lu-signature-ink, #1b1b2b);
+    /* High contrast would turn the ink white, also in the image. */
+    forced-color-adjust: none;
+  }
+  .lu-signature-input__pad > * {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  /* In the flow, to give the area a width: in a dialog it would be as narrow as the buttons. */
+  .lu-signature-input__canvas {
+    position: static;
+    display: block;
+    color: inherit;
+    font-family: var(--lu-signature-typed-font, 'Segoe Script', cursive);
+    cursor: crosshair;
+  }
+  .lu-signature-input__pad::after {
+    content: attr(data-hint);
+    position: absolute;
+    inset: auto 0 6%;
+    text-align: center;
+    pointer-events: none;
+  }
+  .lu-signature-input [hidden] {
+    display: none;
+  }
+  .lu-signature-input__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lu-space, 0.5rem);
+  }
+  .lu-signature-input :is(button, .lu-signature-input__name) {
+    min-height: 2.25em;
+    padding: 0 0.75em;
+    border: 1px solid var(--lu-signature-line);
+    border-radius: var(--lu-signature-radius, var(--lu-radius, 0.5rem));
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+  .lu-signature-input__pad:has(:focus-visible),
+  .lu-signature-input :focus-visible {
+    outline: 2px solid var(--lu-signature-focus-color, var(--lu-color-primary, #3b3bd8));
+    outline-offset: 2px;
+  }
+  .lu-signature-input[data-invalid] :is(.lu-signature-input__pad, input) {
+    border-color: var(--lu-signature-invalid-color, var(--lu-color-danger, #b3261e));
+  }
+  .lu-signature-input[data-disabled],
+  .lu-signature-input button:disabled {
+    opacity: 0.55;
+  }
+  /* Announced, not shown. */
+  .lu-signature-input__status {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}

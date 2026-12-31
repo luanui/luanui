@@ -14,6 +14,13 @@ import '../src/styles/time-slots.css';
 import '../src/styles/lookup.css';
 import '../src/styles/tag-input.css';
 import '../src/styles/sub-search.css';
+import '../src/styles/number-input.css';
+import '../src/styles/attachment-input.css';
+import '../src/styles/toaster.css';
+import '../src/styles/time-range.css';
+import '../src/styles/schedule.css';
+import '../src/styles/signature-input.css';
+import '../src/styles/data-table.css';
 import './site.css';
 import { categories } from './components';
 import { DateInputPage, dateInputSections } from './date-input';
@@ -25,6 +32,14 @@ import { TimeSelectPage, timeSelectSections } from './time-select';
 import { pathOf } from './paths';
 import { LookupPage, lookupSections } from './lookup';
 import { TagInputPage, tagInputSections } from './tag-input';
+import { AttachmentInputPage, attachmentInputSections } from './attachment-input';
+import { MaskedInputPage, maskedInputSections } from './masked-input';
+import { NumberInputPage, numberInputSections } from './number-input';
+import { ToastPage, toastSections } from './toast';
+import { DataTablePage, dataTableSections } from './data-table';
+import { SchedulePage, scheduleSections } from './schedule';
+import { SignatureInputPage, signatureInputSections } from './signature-input';
+import { TimeRangePage, timeRangeSections } from './time-range';
 
 const pages = {
   'date-input': { title: 'Date Input', sections: dateInputSections, Page: DateInputPage },
@@ -42,6 +57,22 @@ const pages = {
   },
   lookup: { title: 'Lookup', sections: lookupSections, Page: LookupPage },
   'tag-input': { title: 'Tag Input', sections: tagInputSections, Page: TagInputPage },
+  'masked-input': { title: 'Masked Input', sections: maskedInputSections, Page: MaskedInputPage },
+  'number-input': { title: 'Number Input', sections: numberInputSections, Page: NumberInputPage },
+  'attachment-input': {
+    title: 'Attachment Input',
+    sections: attachmentInputSections,
+    Page: AttachmentInputPage,
+  },
+  toast: { title: 'Toast', sections: toastSections, Page: ToastPage },
+  'time-range': { title: 'Time Range', sections: timeRangeSections, Page: TimeRangePage },
+  schedule: { title: 'Schedule', sections: scheduleSections, Page: SchedulePage },
+  'signature-input': {
+    title: 'Signature Input',
+    sections: signatureInputSections,
+    Page: SignatureInputPage,
+  },
+  'data-table': { title: 'Data Table', sections: dataTableSections, Page: DataTablePage },
 };
 
 const themes = ['system', 'light', 'dark'];

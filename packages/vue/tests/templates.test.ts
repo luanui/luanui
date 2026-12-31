@@ -2,7 +2,15 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { createApp, defineComponent, h, inject, provide, ref } from 'vue';
-import { Lookup, TagInput } from '../src/index';
+import {
+  AttachmentInput,
+  DataTable,
+  Lookup,
+  Schedule,
+  TagInput,
+  toast,
+  Toaster,
+} from '../src/index';
 
 interface Person {
   id: number;
@@ -102,4 +110,89 @@ test('draws the tags and binds them', async () => {
   await vi.waitFor(() => expect(all('.lu-tag em')).toEqual(['Ana', 'pollen?']));
   value.value = [];
   await vi.waitFor(() => expect(all('.lu-tag')).toEqual([]));
+});
+
+test('draws the files and the messages', async () => {
+  open(
+    defineComponent({
+      setup: () => () => [
+        h(
+          AttachmentInput,
+          { value: [{ id: 1, name: 'exam.pdf' }] },
+          {
+            item: ({ record, status }: { record: { name: string }; status: string }) =>
+              h('em', `${record.name} ${status}`),
+          },
+        ),
+        h(Toaster, null, {
+          message: ({ record }: { record: { text: string } }) => h('em', record.text),
+        }),
+      ],
+    }),
+  );
+  await vi.waitFor(() => expect(all('.lu-attachment-input__item em')).toEqual(['exam.pdf ready']));
+  const shown = toast({ text: 'Saved', duration: 0 });
+  await vi.waitFor(() => expect(all('.lu-toaster__content em')).toEqual(['Saved']));
+  shown.update({ text: 'Sent' });
+  await vi.waitFor(() => expect(all('.lu-toaster__content em')).toEqual(['Sent']));
+  shown.close();
+});
+test('draws the cells, titles and messages of the table', async () => {
+  const columns = [{ key: 'name', title: 'Name' }];
+  open(
+    defineComponent({
+      setup: () => () => [
+        h(
+          DataTable,
+          { columns, rows: people },
+          {
+            title: ({ column }: { column: { title: string } }) =>
+              h('i', column.title.toUpperCase()),
+            cell: ({ value }: { value: unknown }) => h('em', String(value)),
+          },
+        ),
+        h(DataTable, { columns, rows: [] }, { empty: () => h('u', 'nobody') }),
+        h(
+          DataTable,
+          { columns, load: () => Promise.reject(new Error('down')) },
+          { failure: () => h('s', 'down') },
+        ),
+      ],
+    }),
+  );
+  await vi.waitFor(() => expect(all('tbody em')).toEqual(['Ana', 'Bia']));
+  expect(all('thead i')).toEqual(['NAME']);
+  await vi.waitFor(() => expect(all('u')).toEqual(['nobody']));
+  await vi.waitFor(() => expect(all('s')).toEqual(['down']));
+});
+test('draws the appointments and the titles of the schedule', async () => {
+  open(
+    defineComponent({
+      setup: () => () =>
+        h(
+          Schedule,
+          {
+            date: '2026-12-24',
+            displayZone: 'UTC',
+            resources: [{ id: 1, name: 'Ana' }],
+            appointments: [
+              {
+                id: 1,
+                start: '2026-12-24T09:00:00Z',
+                end: '2026-12-24T10:00:00Z',
+                resource: 1,
+                title: 'x',
+              },
+            ],
+          },
+          {
+            appointment: ({ record }: { record: { title: string } }) => h('em', record.title),
+            resource: ({ record }: { record: { name: string } }) =>
+              h('i', record.name.toUpperCase()),
+          },
+        ),
+    }),
+  );
+  await vi.waitFor(() => expect(all('em')).toEqual(['x']));
+  expect(all('i')).toEqual(['ANA']);
 });

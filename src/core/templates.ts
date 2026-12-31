@@ -1,9 +1,23 @@
 // Places for content a framework draws with its own templates, inside elements the controllers
 // create, such as an option of a list. Used by the adapters of the packages.
+import type { AttachmentStatus } from '../attachment-input/types';
+import type { TableCell, TableColumn } from '../data-table/types';
 import { element } from '../pickers/dom';
 import type { LookupRecord } from './lookup';
 
-export type TemplateName = 'option' | 'selected' | 'tag' | 'group' | 'empty';
+export type TemplateName =
+  | 'option'
+  | 'selected'
+  | 'tag'
+  | 'group'
+  | 'empty'
+  | 'item'
+  | 'message'
+  | 'cell'
+  | 'title'
+  | 'failure'
+  | 'appointment'
+  | 'resource';
 
 export interface TemplateProps {
   record?: LookupRecord;
@@ -13,6 +27,13 @@ export interface TemplateProps {
   text?: string;
   /** Whether a tag is a new word. */
   isNew?: boolean;
+  /** Of a file of the Attachment Input. */
+  status?: AttachmentStatus;
+  /** Of a cell or a title of the Data Table. */
+  column?: TableColumn;
+  value?: unknown;
+  /** Of the failure of the Data Table. */
+  retry?: () => void;
 }
 
 /** One place to draw in. */
@@ -25,7 +46,13 @@ export interface Drawn {
 
 /** The arguments of a template, for the frameworks whose templates are functions. */
 export function templateArgs({ template, props }: Drawn): unknown[] {
-  const { record, name, text, isNew } = props;
+  const { record, name, text, isNew, status } = props;
+  if (template === 'item') return [record, { status }];
+  if (template === 'message') return [record];
+  const { column, value, retry } = props;
+  if (template === 'cell') return [record, { column, value }];
+  if (template === 'title') return [column];
+  if (template === 'failure') return [{ retry }];
   if (template === 'option') return [record, { text }];
   if (template === 'tag') return [record, { isNew }];
   if (template === 'group') return [name];
@@ -53,7 +80,10 @@ export function createTemplates(changed: (drawn: Drawn[]) => void) {
       place.taken = false;
       // Told when what holds it is taken away, such as by closing a list.
       observer ||= new MutationObserver(later);
-      observer.observe(place.host.closest('.lu-lookup')!, { childList: true, subtree: true });
+      observer.observe(place.host.closest('.lu-lookup, [data-lu-root]')!, {
+        childList: true,
+        subtree: true,
+      });
     }
     const now = kept.map((place) => place.id).join();
     if (now === shown) return;
@@ -61,9 +91,19 @@ export function createTemplates(changed: (drawn: Drawn[]) => void) {
     changed([...kept]);
   }
 
+  /** What, besides the record, tells that the content must be made again. */
+  function stateOf(rest: object): string {
+    try {
+      return JSON.stringify(rest);
+    } catch {
+      // Such as a value with a BigInt, or one that holds itself.
+      return `new ${count}`;
+    }
+  }
+
   function draw(template: TemplateName, props: TemplateProps): HTMLElement {
     const { record, ...rest } = props;
-    const state = JSON.stringify(rest);
+    const state = stateOf(rest);
     // The same place is used again, so its content is not made twice and images do not blink.
     let place = kept.find(
       (other) =>
@@ -92,6 +132,20 @@ export function createTemplates(changed: (drawn: Drawn[]) => void) {
         draw('tag', { record, isNew }),
       renderGroup: (name: string) => draw('group', { name }),
       renderEmpty: ({ text }: { text: string }) => draw('empty', { text }),
+      renderItem: (record: LookupRecord, { status }: { status: AttachmentStatus }) =>
+        draw('item', { record, status }),
+      // A message that changes is a new object, so its content is made again.
+      renderMessage: (message: object) => draw('message', { record: message as LookupRecord }),
+      renderCell: (row: object, { column, value }: TableCell) =>
+        draw('cell', { record: row as LookupRecord, column, value }),
+      renderAppointment: (appointment: object) =>
+        draw('appointment', { record: appointment as LookupRecord }),
+      renderResource: (resource: object) => draw('resource', { record: resource as LookupRecord }),
+      // By its key, since an application may give its columns anew each time.
+      renderTitle: (column: TableColumn) => draw('title', { name: column.key, column }),
+      // By the function, which is in the record's place so that another one is another place.
+      renderFailure: ({ retry }: { retry: () => void }) =>
+        draw('failure', { record: retry as unknown as LookupRecord, retry }),
     },
     destroy(): void {
       observer?.disconnect();

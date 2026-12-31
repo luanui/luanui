@@ -10,20 +10,25 @@ module.exports = () => ({
       };
       const options = /this\.componentProps = (\[[^\]]*\]);/.exec(code)[1];
 
+      // A component that draws no field itself, such as the Toaster, has no input state to restore.
+      const typed = code.includes('<input') || code.includes('getStateful');
+
       // An option without a value must not become the text "undefined".
-      fix(/el\.setAttribute\(/g, 'setAttr(el, ');
+      if (code.includes('el.setAttribute(')) fix(/el\.setAttribute\(/g, 'setAttr(el, ');
       // Attribute names were compared partially, so "value" also matched "onValueChange".
       fix(
         /this\.getAttributeNames\(\)\.forEach[\s\S]*?\n {4}\}\);\n/,
         'adoptOptions(this, this.componentProps);\n',
       );
       // Restoring the previous text would undo a new value from the application.
-      fix(
-        / *\/\/ grab previous input state\s+const preStateful[^;]*;\s+const preValues[^;]*;\n/,
-        '',
-      );
-      fix(/ *\/\/ hydrate input state\s+if \(preValues\.length\) \{[\s\S]*?\n {4}\}\n/, '');
-      fix(/\n {2}getStateful\(el\) \{[\s\S]*?(?=\n {2}updateBindings\(\))/, '');
+      if (typed) {
+        fix(
+          / *\/\/ grab previous input state\s+const preStateful[^;]*;\s+const preValues[^;]*;\n/,
+          '',
+        );
+        fix(/ *\/\/ hydrate input state\s+if \(preValues\.length\) \{[\s\S]*?\n {4}\}\n/, '');
+        fix(/\n {2}getStateful\(el\) \{[\s\S]*?(?=\n {2}updateBindings\(\))/, '');
+      }
       // A change from an undefined value was not noticed.
       fix(/__prev\.find\(/g, '__prev.some(');
       fix(/__hasChange !== undefined/g, '__hasChange');

@@ -106,6 +106,13 @@ describe('Web Components plugin', () => {
     expect(fixed).toContain('export default class DateInput extends HTMLElement');
   });
 
+  test('a component that draws no field keeps its input state', () => {
+    const drawn = run(
+      generated.replace(/el\.setAttribute\(/g, 'el.toggle(').replace(/getStateful/g, 'x'),
+    );
+    expect(drawn).toContain('const preValues');
+  });
+
   test('a missing pattern stops the build', () => {
     expect(() => run(generated.replace('__prev.find(', '__prev.other('))).toThrow(
       /pattern not found/,

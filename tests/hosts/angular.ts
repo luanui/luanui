@@ -34,6 +34,14 @@ export const start: Start = async (container, initial, component = 'DateInput') 
     'onSearchOpen',
     'onSearchClose',
     'onFilterChange',
+    'onSelectionChange',
+    'onRowActivate',
+    'onSortChange',
+    'onPageChange',
+    'onSlot',
+    'onMove',
+    'onDateChange',
+    'onViewChange',
   ]) {
     outputs[name]?.subscribe((event) => (listeners[name] as (event: unknown) => void)?.(event));
   }

@@ -33,7 +33,8 @@ export function clearButton(options: ClearButtonOptions = {}): Picker {
         update(state, config) {
           const { label } = config as ClearButtonOptions;
           // Only a field with a date has a year in its format.
-          const built = state.format.includes('y') ? clearLabels : clearTimeLabels;
+          const built =
+            state.clearLabels || (state.format.includes('y') ? clearLabels : clearTimeLabels);
           clear.setAttribute('aria-label', label || built[languageOf(state.locale)]);
           clear.hidden = !state.filled || state.disabled || state.readOnly;
         },

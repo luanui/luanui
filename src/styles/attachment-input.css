@@ -1,0 +1,141 @@
+@layer luanui {
+  .lu-attachment-input {
+    --lu-attachment-line: var(--lu-attachment-border-color, var(--lu-color-border, #73738c));
+    --lu-attachment-accent: var(--lu-attachment-focus-color, var(--lu-color-primary, #3b3bd8));
+    display: flex;
+    flex-direction: column;
+    gap: var(--lu-space, 0.5rem);
+    min-width: 0;
+    font: var(--lu-attachment-font, 1rem var(--lu-font, system-ui));
+    color: var(--lu-attachment-text-color, var(--lu-color-text, CanvasText));
+  }
+  .lu-attachment-input[data-size='small'] {
+    font-size: 0.875rem;
+  }
+  .lu-attachment-input[data-size='large'] {
+    font-size: 1.25rem;
+  }
+  .lu-attachment-input__zone {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 5em;
+    padding: 1em;
+    border: 1px dashed var(--lu-attachment-line);
+    border-radius: var(--lu-attachment-radius, var(--lu-radius, 0.5rem));
+    background: var(--lu-attachment-background, transparent);
+    text-align: center;
+  }
+  .lu-attachment-input__zone[hidden] {
+    display: none;
+  }
+  /* The native input covers the area, so the click, the keyboard and the form are its own. */
+  .lu-attachment-input__field {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .lu-attachment-input__zone:hover,
+  .lu-attachment-input[data-dragging] .lu-attachment-input__zone {
+    border-color: var(--lu-attachment-accent);
+  }
+  .lu-attachment-input__zone:focus-within {
+    outline: 2px solid var(--lu-attachment-accent);
+    outline-offset: 2px;
+  }
+  .lu-attachment-input[data-invalid] .lu-attachment-input__zone {
+    border-color: var(--lu-attachment-invalid-color, var(--lu-color-danger, #b3261e));
+  }
+  .lu-attachment-input[data-disabled] {
+    opacity: 0.55;
+  }
+  .lu-attachment-input[data-disabled] .lu-attachment-input__field {
+    cursor: not-allowed;
+  }
+  .lu-attachment-input__list,
+  .lu-attachment-input__refused {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25em;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lu-attachment-input__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--lu-space, 0.5rem);
+    padding: var(--lu-space, 0.5rem);
+    border: 1px solid color-mix(in srgb, var(--lu-attachment-line) 45%, transparent);
+    border-radius: var(--lu-attachment-radius, var(--lu-radius, 0.5rem));
+  }
+  .lu-attachment-input__content {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--lu-space, 0.5rem);
+    min-width: 10em;
+    overflow-wrap: anywhere;
+  }
+  .lu-attachment-input__preview,
+  .lu-attachment-input__kind {
+    width: 2.5em;
+    height: 2.5em;
+    border-radius: 0.25em;
+    object-fit: cover;
+  }
+  .lu-attachment-input__kind {
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, currentcolor 10%, transparent);
+    font-size: 0.75em;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .lu-attachment-input__name {
+    flex: 1;
+  }
+  .lu-attachment-input__details {
+    font-size: 0.875em;
+    opacity: 0.75;
+  }
+  .lu-attachment-input__item progress {
+    order: 1;
+    width: 100%;
+    accent-color: var(--lu-attachment-accent);
+  }
+  .lu-attachment-input__item :is(button, a),
+  .lu-attachment-input__existing {
+    min-height: 2em;
+    padding: 0 0.75em;
+    border: 1px solid var(--lu-attachment-line);
+    border-radius: var(--lu-attachment-radius, var(--lu-radius, 0.5rem));
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.875em;
+    cursor: pointer;
+  }
+  .lu-attachment-input__item a {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+  }
+  .lu-attachment-input__item[data-status='failed'],
+  .lu-attachment-input__refused {
+    color: var(--lu-attachment-invalid-color, var(--lu-color-danger, #b3261e));
+  }
+  /* Announced, not shown: what happened is in the list. */
+  .lu-attachment-input__status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

@@ -8,11 +8,27 @@ import {
   TemplateRef,
   ViewContainerRef,
 } from '@angular/core';
+import AttachmentInput from '../../../output/angular/src/attachment-input/attachment-input';
 import { createTemplates, type Drawn } from '../../../output/angular/src/core/templates';
+import DataTable from '../../../output/angular/src/data-table/data-table';
+import Schedule from '../../../output/angular/src/schedule/schedule';
 import Lookup from '../../../output/angular/src/lookup/lookup';
 import TagInput from '../../../output/angular/src/tag-input/tag-input';
+import Toaster from '../../../output/angular/src/toaster/toaster';
 
-type Prop = 'renderOption' | 'renderSelected' | 'renderTag' | 'renderGroup' | 'renderEmpty';
+type Prop =
+  | 'renderOption'
+  | 'renderSelected'
+  | 'renderTag'
+  | 'renderGroup'
+  | 'renderEmpty'
+  | 'renderItem'
+  | 'renderMessage'
+  | 'renderCell'
+  | 'renderTitle'
+  | 'renderFailure'
+  | 'renderAppointment'
+  | 'renderResource';
 /** The component that holds the template. */
 type Holder = Partial<Record<Prop, unknown>> & { refresh(): void };
 
@@ -22,7 +38,11 @@ abstract class TemplateDirective implements OnInit, OnDestroy {
   private readonly template = inject(TemplateRef);
   private readonly anchor = inject(ViewContainerRef);
   private readonly holder = (inject(Lookup, { optional: true }) ??
-    inject(TagInput)) as unknown as Holder;
+    inject(TagInput, { optional: true }) ??
+    inject(AttachmentInput, { optional: true }) ??
+    inject(Toaster, { optional: true }) ??
+    inject(DataTable, { optional: true }) ??
+    inject(Schedule)) as unknown as Holder;
   private readonly views = new Map<number, EmbeddedViewRef<unknown>>();
   private readonly templates = createTemplates((drawn) => this.sync(drawn));
 
@@ -47,10 +67,10 @@ abstract class TemplateDirective implements OnInit, OnDestroy {
     }
     for (const place of drawn) {
       if (this.views.has(place.id)) continue;
-      const { record, name, text } = place.props;
+      const { record, column, name, text } = place.props;
       const view = this.anchor.createEmbeddedView(this.template, {
         ...place.props,
-        $implicit: record ?? name ?? text,
+        $implicit: record ?? column ?? name ?? text,
       });
       view.detectChanges();
       place.host.append(...view.rootNodes);
@@ -87,6 +107,48 @@ export class LookupGroup extends TemplateDirective {
 @Directive({ selector: 'ng-template[luEmpty]', standalone: true })
 export class LookupEmpty extends TemplateDirective {
   protected readonly prop = 'renderEmpty';
+}
+
+/** A file of the Attachment Input: `<ng-template luItem let-file let-status="status">`. */
+@Directive({ selector: 'ng-template[luItem]', standalone: true })
+export class AttachmentItem extends TemplateDirective {
+  protected readonly prop = 'renderItem';
+}
+
+/** A message of the Toaster: `<ng-template luMessage let-message>`. */
+@Directive({ selector: 'ng-template[luMessage]', standalone: true })
+export class ToastMessageTemplate extends TemplateDirective {
+  protected readonly prop = 'renderMessage';
+}
+
+/** A cell of the Data Table: `<ng-template luCell let-record let-column="column" let-value="value">`. */
+@Directive({ selector: 'ng-template[luCell]', standalone: true })
+export class TableCellTemplate extends TemplateDirective {
+  protected readonly prop = 'renderCell';
+}
+
+/** The title of a column: `<ng-template luTitle let-column>`. */
+@Directive({ selector: 'ng-template[luTitle]', standalone: true })
+export class TableTitleTemplate extends TemplateDirective {
+  protected readonly prop = 'renderTitle';
+}
+
+/** The failure of the Data Table: `<ng-template luFailure let-retry="retry">`. */
+@Directive({ selector: 'ng-template[luFailure]', standalone: true })
+export class TableFailureTemplate extends TemplateDirective {
+  protected readonly prop = 'renderFailure';
+}
+
+/** An appointment of the Schedule: `<ng-template luAppointment let-appointment>`. */
+@Directive({ selector: 'ng-template[luAppointment]', standalone: true })
+export class ScheduleAppointment extends TemplateDirective {
+  protected readonly prop = 'renderAppointment';
+}
+
+/** The title of a column of the Schedule: `<ng-template luResource let-resource>`. */
+@Directive({ selector: 'ng-template[luResource]', standalone: true })
+export class ScheduleResource extends TemplateDirective {
+  protected readonly prop = 'renderResource';
 }
 
 /** All of them, for the `imports` of a component. */

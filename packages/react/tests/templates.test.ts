@@ -4,7 +4,15 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { Lookup, TagInput } from '../src/index';
+import {
+  AttachmentInput,
+  DataTable,
+  Lookup,
+  Schedule,
+  TagInput,
+  toast,
+  Toaster,
+} from '../src/index';
 
 interface Person {
   id: number;
@@ -106,4 +114,79 @@ test('draws the tags', async () => {
   await vi.waitFor(() => expect(all('.lu-tag em')).toEqual(['Ana', 'new one?']));
   drop();
   await vi.waitFor(() => expect(all('.lu-tag')).toEqual([]));
+});
+
+test('draws the files and the messages with the context of the application', async () => {
+  function File({ name, status }: { name: string; status: string }) {
+    return h('em', null, `${name} ${status} ${useContext(Theme)}`);
+  }
+  open(function App() {
+    return h(
+      Theme.Provider,
+      { value: 'dark' },
+      h(AttachmentInput, {
+        value: [{ id: 1, name: 'exam.pdf' }],
+        renderItem: (file: { name: string }, { status }: { status: string }) =>
+          h(File, { name: file.name, status }),
+      }),
+      h(Toaster, {
+        renderMessage: (message: { text: string }) => h(File, { name: message.text, status: '!' }),
+      }),
+    );
+  });
+  await vi.waitFor(() =>
+    expect(all('.lu-attachment-input__item em')).toEqual(['exam.pdf ready dark']),
+  );
+  const shown = toast({ text: 'Saved', duration: 0 });
+  await vi.waitFor(() => expect(all('.lu-toaster__content em')).toEqual(['Saved ! dark']));
+  shown.update({ text: 'Sent' });
+  await vi.waitFor(() => expect(all('.lu-toaster__content em')).toEqual(['Sent ! dark']));
+  shown.close();
+});
+test('draws the cells, titles and messages of the table', async () => {
+  const columns = [{ key: 'name', title: 'Name' }];
+  open(function App() {
+    return h(
+      Theme.Provider,
+      { value: 'dark' },
+      h(DataTable, {
+        columns,
+        rows: people,
+        renderTitle: (column: { title: string }) => h('i', null, column.title.toUpperCase()),
+        renderCell: (row: object, { value }: { value: unknown }) => h('em', null, String(value)),
+      }),
+      h(DataTable, { columns, rows: [], renderEmpty: () => h('u', null, 'nobody') }),
+      h(DataTable, {
+        columns,
+        load: () => Promise.reject(new Error('down')),
+        renderFailure: () => h('s', null, 'down'),
+      }),
+    );
+  });
+  await vi.waitFor(() => expect(all('tbody em')).toEqual(['Ana', 'Bia']));
+  expect(all('thead i')).toEqual(['NAME']);
+  await vi.waitFor(() => expect(all('u')).toEqual(['nobody']));
+  await vi.waitFor(() => expect(all('s')).toEqual(['down']));
+});
+test('draws the appointments and the titles of the schedule', async () => {
+  open(function App() {
+    return h(Schedule, {
+      date: '2026-12-24',
+      displayZone: 'UTC',
+      resources: [{ id: 1, name: 'Ana' }],
+      appointments: [
+        {
+          id: 1,
+          start: '2026-12-24T09:00:00Z',
+          end: '2026-12-24T10:00:00Z',
+          resource: 1,
+          title: 'x',
+        },
+      ],
+      renderAppointment: (item: { title: string }) => h('em', null, item.title),
+      renderResource: (item: { name: string }) => h('i', null, item.name.toUpperCase()),
+    });
+  });
+  await vi.waitFor(() => expect(all('em')).toEqual(['x']));
+  expect(all('i')).toEqual(['ANA']);
 });
