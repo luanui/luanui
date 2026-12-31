@@ -154,14 +154,16 @@ describe('messages', () => {
 
   test('stop their time while the pointer or the focus is on them', async () => {
     mount();
+    // The time is moved by hand, so a slow computer does not end a message before the pointer arrives.
+    vi.useFakeTimers();
     show({ text: 'held', duration: 600 });
     await userEvent.hover(find('.lu-toaster__content'));
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    vi.advanceTimersByTime(100_000);
     expect(texts()).toEqual(['held']);
     await rest();
-    await vi.waitFor(() => expect(texts()).toEqual([]), { timeout: 3000 });
+    vi.advanceTimersByTime(3000);
+    expect(texts()).toEqual([]);
 
-    vi.useFakeTimers();
     show({ text: 'kept', duration: 5000 });
     vi.advanceTimersByTime(2000);
     find('.lu-toaster__close').focus();
@@ -284,14 +286,19 @@ describe('messages', () => {
 
   test('stay held, and keep the focus, when they are changed', async () => {
     mount();
+    // The frames stay real: a browser tells what is under a still pointer a while after a change.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const sending = show({ text: 'Sending', duration: 600 });
     await userEvent.hover(find('.lu-toaster__content'));
     sending.update({ text: 'Still sending' });
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    for (let frame = 0; frame < 60; frame++) await new Promise(requestAnimationFrame);
+    vi.advanceTimersByTime(100_000);
     expect(texts()).toEqual(['Still sending']);
     // A finger that leaves, while the browser still says the message is hovered.
     find('.lu-toaster__message').dispatchEvent(new PointerEvent('pointerleave'));
-    await vi.waitFor(() => expect(texts()).toEqual([]), { timeout: 3000 });
+    vi.advanceTimersByTime(3000);
+    expect(texts()).toEqual([]);
+    vi.useRealTimers();
 
     await rest();
     const saving = show({ text: 'Saving', action: { label: 'Stop', run: () => {} } });
