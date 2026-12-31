@@ -1,7 +1,6 @@
 {
   "name": "@luanui/angular",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "LuanUI components for Angular.",
   "license": "MIT",
   "repository": {
@@ -55,5 +54,8 @@
     "@angular/common": ">=21",
     "@angular/core": ">=21",
     "@angular/forms": ">=21"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

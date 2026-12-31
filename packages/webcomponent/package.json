@@ -1,7 +1,6 @@
 {
   "name": "@luanui/webcomponent",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "LuanUI components for Web Components.",
   "license": "MIT",
   "repository": {
@@ -121,5 +120,8 @@
   "files": [
     "dist"
   ],
-  "sideEffects": true
+  "sideEffects": true,
+  "publishConfig": {
+    "access": "public"
+  }
 }

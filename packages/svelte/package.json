@@ -1,7 +1,6 @@
 {
   "name": "@luanui/svelte",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "LuanUI components for Svelte.",
   "license": "MIT",
   "repository": {
@@ -43,5 +42,8 @@
   ],
   "peerDependencies": {
     "svelte": "^5.14.3"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

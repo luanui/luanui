@@ -1,7 +1,6 @@
 {
   "name": "@luanui/react",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "LuanUI components for React.",
   "license": "MIT",
   "repository": {
@@ -43,5 +42,8 @@
   "peerDependencies": {
     "react": ">=18",
     "react-dom": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
