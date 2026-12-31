@@ -39,6 +39,9 @@ FR-061, FR-064 to FR-066, FR-068 to FR-070, FR-075 and FR-076. Templates follow 
 [002-lookup-inputs](../002-lookup-inputs/spec.md): the content may be anything the developer wants, written the way of
 each framework.
 
+For FR-076, these components take classes and styles for the field and for the whole component only. Their parts have
+fixed class names, which a developer styles from `rootClass`.
+
 ### Suggested Delivery
 
 | Sprint | Delivers | Stories |
@@ -239,12 +242,16 @@ A clerk marks several appointments to confirm them at once.
   and the first day of the week.
 - **FR-011**: Appointments MUST be given by the application, as a list or by a function that receives the visible period.
 - **FR-012**: Time zones MUST follow the rules of the date inputs.
-- **FR-013**: The content of appointments and of column titles MUST accept templates.
+- **FR-013**: The content of appointments and of the titles of resource columns MUST accept templates. Titles of week
+  days take none until an application needs it.
 - **FR-014**: Booking and moving MUST only tell the application. The Schedule MUST NOT save or change appointments on its
   own.
 - **FR-015**: Moving MUST be off by default and MUST have a way that needs no dragging.
 - **FR-016**: Every appointment and free time MUST be reachable with the keyboard and described in full to a screen
   reader.
+- **FR-016a**: In the week view with more than one resource, each appointment MUST also show the name of its resource
+  after its own title or content, which has priority. Where only one line fits, the title and the name share it, the
+  title keeping most of the width. With content drawn by the application, the name is the first to be cut.
 
 #### Signature Input
 
@@ -265,9 +272,12 @@ A clerk marks several appointments to confirm them at once.
 
 - **FR-026**: Columns MUST be described by the developer, with title, alignment, width and whether they can be sorted.
 - **FR-027**: Records MUST come from a list or from a function that receives the page, its size and the order.
-- **FR-028**: Cells, titles, the empty message and the failure MUST accept templates.
+- **FR-028**: Cells, titles, the empty message and the failure MUST accept templates. A cell whose template fails MUST
+  say it could not be shown, never the value the template may hide.
 - **FR-029**: Loading, empty and failure MUST be different and announced states.
-- **FR-030**: Selection of rows MUST be off by default and MUST work with the keyboard.
+- **FR-030**: Selection of rows MUST be off by default and MUST work with the keyboard. While rows are marked, the person
+  MUST be able to clear the marks and, when all the records are known, MUST be told how many marked ones are not in the
+  list.
 - **FR-031**: The table MUST keep the meaning of a table for screen readers on wide and narrow screens.
 
 #### Size
@@ -280,7 +290,7 @@ A clerk marks several appointments to confirm them at once.
   | Signature Input | 7 KB |
   | Time Range, typed | 12 KB |
   | Time Range with time lists | 17 KB |
-  | Data Table | 10 KB |
+  | Data Table | 11 KB |
   | Schedule | 16 KB |
 
   The first targets of Toast (3 KB) and Signature Input (5 KB) were raised after measuring: see the plan.

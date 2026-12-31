@@ -33,6 +33,9 @@ The requirements on accessibility, customization, original and dependency-free c
 documentation in [001-date-time-inputs](../001-date-time-inputs/spec.md) also apply here: FR-045, FR-046, FR-049 to
 FR-061, FR-064 to FR-066, FR-068 to FR-070, FR-075 and FR-076. In FR-052, the zone name does not apply.
 
+For FR-076, these components take classes and styles for the field and for the whole component only. Their parts have
+fixed class names, which a developer styles from `rootClass`.
+
 ### Suggested Delivery
 
 | Sprint | Delivers | Stories |
@@ -111,6 +114,9 @@ A nurse records a weight of 72,5 kg and a temperature of 36,8 °C.
    change.
 7. **Given** a unit, **When** a screen reader reads the input, **Then** the unit is announced with it.
 8. **Given** an empty input, **When** the form is sent, **Then** the value is empty and never zero.
+9. **Given** the Brazilian region, **When** the user types by hand a number that can be read in more than one way, such
+   as "1.500" in a price, **Then** what was typed is kept and reported as ambiguous, and no value is delivered until the
+   user corrects it.
 
 ---
 

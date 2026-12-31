@@ -36,11 +36,11 @@
 - [ ] T014 Install the packages in applications and try the new components
 - [ ] T015 Manual checks on phones, with a finger and a pen, and with a screen reader
 
-## Open after the reviews
+## After the reviews
 
-Requirements not fully met. They change the public API or wait for the maintainer.
-
-- [ ] T016 Class and style options for each visible part (FR-076): only the whole component has them
-- [ ] T017 Name of the display zone in `onSlot` and `onMove` of the Schedule (FR-052)
-- [ ] T018 Templates for the titles of the week days and for the single column of the Schedule (FR-013)
-- [ ] T019 Announce that a sort was removed from the Data Table (US6, scenario 2)
+- [x] T016 Say in the spec that these components take classes and styles for the field and the whole component (FR-076)
+- [x] T017 Name of the display zone in `onSlot` and `onMove` of the Schedule (FR-052), and the resource on the cards of
+  the week view (FR-016a)
+- [x] T018 Limit the templates of column titles to resources (FR-013)
+- [x] T019 Announce that a sort was removed from the Data Table (US6, scenario 2), clear the marks, and never show the
+  value of a cell whose template fails

@@ -86,5 +86,5 @@ No violation of the constitution.
 ## Sizes Measured
 
 The largest of the five frameworks, compressed, after the reviews: Toast 5.4 KB, Signature Input 6.1 KB, Time Range
-10.8 KB (12.7 KB with the time lists), Schedule 14.4 KB and Data Table 9.8 KB. The first targets of Toast and Signature Input did not leave room for the wrapper of each
+10.8 KB (12.7 KB with the time lists), Schedule 14.6 KB and Data Table 10.3 KB, whose budget became 11 KB with the clear button and the safer cells. The first targets of Toast and Signature Input did not leave room for the wrapper of each
 framework, and their budgets of FR-032 were raised.
