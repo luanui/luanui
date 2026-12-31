@@ -60,17 +60,98 @@ inReact(
       expect(onChange).toHaveBeenCalledTimes(1);
     });
 
-    test('follows the chosen day, keeping the time', async () => {
-      const times = (date: string) => (date === '2026-12-24' ? ['09:00', '10:00'] : ['14:00']);
+    test('follows the chosen day, keeping a time it offers', async () => {
+      const times = (date: string) => (date === '2026-12-28' ? ['14:00'] : ['09:00', '10:00']);
+      const onChange = vi.fn();
       const screen = await mount({
-        picker: calendar({ time: timeSlots({ times }) }),
+        picker: calendar({ time: timeSlots({ times }), closeOnSelect: true }),
+        value: '2026-12-24T10:00:00Z',
+        onChange,
+      });
+      await open(screen);
+      await click(screen, day(screen, '2026-12-23'));
+      expect(value(screen)).toBe('2026-12-23T10:00:00Z');
+      expect(dialog(screen).open).toBe(false);
+
+      // Another day without that time: it goes from the field, and no other one takes its place.
+      await open(screen);
+      await click(screen, day(screen, '2026-12-28'));
+      expect(dialog(screen).open).toBe(true);
+      expect(items(screen).map((element) => element.textContent)).toEqual(['14:00']);
+      expect(screen.field.value).toBe('28/12/2026');
+      expect(screen.last()).toMatchObject({ value: null, reason: 'incomplete' });
+      expect(find(screen, '.lu-slots [data-active]')).toBeNull();
+      expect(find(screen, '.lu-slots [aria-selected="true"]')).toBeNull();
+      find(screen, '.lu-slots').focus();
+      await userEvent.keyboard('{Enter}');
+      await screen.settle();
+      expect(value(screen)).toBeNull();
+      // Nor on coming back to a day that had it.
+      await click(screen, day(screen, '2026-12-23'));
+      expect(screen.field.value).toBe('23/12/2026');
+      expect(find(screen, '.lu-slots [data-active]')).toBeNull();
+      await userEvent.click(item(screen, '09:00'));
+      await screen.settle();
+      expect(value(screen)).toBe('2026-12-23T09:00:00Z');
+    });
+
+    test.each([false, true])(
+      'keeps a time refused on the chosen day in sight, hidden from the list: %s',
+      async (hideUnavailable) => {
+        const slots = timeSlots({ times: ['09:00', '10:00'], hideUnavailable });
+        const screen = await mount({
+          picker: calendar({ time: slots, closeOnSelect: true }),
+          isUnavailable: (dateTime: string) => dateTime === '2026-12-28T10:00:00',
+          value: '2026-12-24T10:00:00Z',
+        });
+        await open(screen);
+        await click(screen, day(screen, '2026-12-28'));
+        expect(dialog(screen).open).toBe(true);
+        expect(screen.field.value).toBe('28/12/2026 10:00');
+        expect(screen.last()).toMatchObject({ value: null, reason: 'unavailable' });
+        const active = find(screen, '.lu-slots [data-active]');
+        expect(active?.textContent).toBe(hideUnavailable ? undefined : '10:00');
+        find(screen, '.lu-slots').focus();
+        await userEvent.keyboard('{Enter}');
+        await screen.settle();
+        expect(value(screen)).toBeNull();
+        await click(screen, day(screen, '2026-12-23'));
+        expect(value(screen)).toBe('2026-12-23T10:00:00Z');
+      },
+    );
+
+    test('selects nothing on the wheel for a day without the time', async () => {
+      const times = (date: string) => (date.endsWith('25') ? ['14:00'] : ['09:00', '10:00']);
+      const screen = await mount({
+        picker: wheels({ time: timeSlots({ times }) }),
         value: '2026-12-24T10:00:00Z',
       });
       await open(screen);
-      expect(item(screen, '10:00').getAttribute('aria-selected')).toBe('true');
-      await click(screen, day(screen, '2026-12-28'));
-      expect(items(screen).map((element) => element.textContent)).toEqual(['14:00']);
-      expect(screen.field.value).toBe('28/12/2026 10:00');
+      const wheel = (name: string) => find(screen, `.lu-wheels__wheel--${name}`);
+      const selected = () => wheel('t').querySelector('[aria-selected="true"]')?.textContent;
+      const confirm = () => find<HTMLButtonElement>(screen, '.lu-wheels__confirm');
+      const turn = async (name: string, key: string) => {
+        wheel(name).focus();
+        await userEvent.keyboard(key);
+        await screen.settle();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      };
+      await turn('d', '{ArrowDown}');
+      expect(selected()).toBeUndefined();
+      expect(confirm().disabled).toBe(true);
+      const active = wheel('t').getAttribute('aria-activedescendant')!;
+      expect(document.getElementById(active)!.textContent).toBe('--:--');
+      expect(wheel('t').scrollTop).toBe(0);
+      expect((await axe.run(screen.form)).violations).toEqual([]);
+      // The time of before is there again on a day that offers it.
+      await turn('d', '{ArrowUp}');
+      expect(selected()).toBe('10:00');
+      await turn('d', '{ArrowDown}');
+      await turn('t', '{ArrowDown}');
+      expect(selected()).toBe('14:00');
+      expect(wheel('t').textContent).toBe('14:00');
+      await click(screen, confirm());
+      expect(value(screen)).toBe('2026-12-25T14:00:00Z');
     });
 
     test('marks the times that the rules refuse, or leaves them out', async () => {

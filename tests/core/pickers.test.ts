@@ -189,6 +189,30 @@ test('a wheel of times closes rather than take another one', async () => {
   expect(select).not.toHaveBeenCalled();
 });
 
+test('a wheel of times takes none in the place of a time it does not offer', async () => {
+  const options = { time: timeSlots({ times: ['07:00', '09:00'] }) };
+  const state = { value: moment, time: time(), format: 'HH:mm' };
+  const { confirm, selected, select } = openWheels(state, options);
+  await settled();
+  expect(selected('t')).toBeUndefined();
+  confirm().click();
+  expect(select).not.toHaveBeenCalled();
+});
+
+test('a wheel of times opened without one starts at the first, and keeps to it', async () => {
+  const times = (date: string) => (date.endsWith('24') ? ['07:00'] : ['09:00']);
+  const options = { time: timeSlots({ times }) };
+  const state = { value: '2026-12-24', time: time(), format: 'HH:mm' };
+  const { container, confirm, selected } = openWheels(state, options);
+  expect(selected('t')).toBe('07:00');
+  container
+    .querySelector('.lu-wheels__wheel--d')!
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+  await settled();
+  expect(selected('t')).toBeUndefined();
+  expect(confirm().disabled).toBe(true);
+});
+
 test('another step does not move the minute by itself', async () => {
   const { confirm, selected, select, update } = openWheels({ value: moment, time: time() });
   await settled();

@@ -206,7 +206,7 @@ and enter a date with each kind of time in Date Time Input.
 3. **Given** a Time Input with a 15-minute interval, **When** the user types 14:07, **Then** the text is kept
    and reported as outside the interval.
 4. **Given** a Date Time Input, **When** the user picks a day in the calendar, **Then** the time already
-   entered is kept.
+   entered is kept. If a list of times does not offer it on that day, no other time takes its place (FR-074).
 5. **Given** a Date Time Input with a date but no time, **When** the user leaves it, **Then** it is reported
    as incomplete and midnight is not assumed.
 6. **Given** a time that does not exist on that day because clocks move forward, **When** the user enters it,
@@ -514,7 +514,10 @@ with the wheels.
 - **FR-073**: Developers MUST be able to customize the content of each time in the list, such as "10:30, 2 places left".
 - **FR-074**: Date Time Input and Date Range Input MUST let developers choose whether the time is typed or chosen from
   a dropdown, with the same behavior as Time Input and Time Select. When the available times depend on the date, the
-  list MUST follow the chosen date.
+  list MUST follow the chosen date. When the user picks a date that does not offer the time they had, no other time
+  MUST be selected, and nothing MUST be delivered until they choose one. A time the component refuses on that date MUST
+  stay visible with the reason. A time it would accept, which only the list of that date leaves out, MUST be removed
+  from the field, leaving the date incomplete.
 
 #### Style options
 

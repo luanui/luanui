@@ -121,6 +121,11 @@ const slots = timeSlots({ start: '08:00', end: '18:00', step: 30 });
 
 - A time is unavailable when the input refuses it on that day: `min`, `max`, `isUnavailable` and clock changes.
 - The list appears once a day is chosen, and follows the day. The time is kept if it is offered there.
+- A day that does not offer the time never gets another one in its place: nothing is delivered until the person chooses.
+  - In the calendar, a time the input refuses on that day stays in the field, with the reason. A time that only the list
+    of that day leaves out is removed, and the date is `incomplete`. The calendar stays open, also with `closeOnSelect`.
+  - In the wheels, Confirm is disabled, and the wheel shows the time as unavailable, or `--:--` when the list of that
+    day does not have it. The field keeps what it had until a time is confirmed.
 - In the calendar, choosing a time closes it, unless it has `closeOnSelect: false`. In the wheels, one wheel of times takes the place of the others.
 - The list offers times and does not validate typed ones. To refuse those, use `step`, `min`, `max` or `isUnavailable`.
 - When the times come from a server, give a new function as they arrive. An open picker is drawn again. The highlighted

@@ -115,9 +115,16 @@ export function calendar(options: CalendarOptions = {}): Picker {
         }
         if (state.time) {
           // The time already there is kept. The picker stays open for it.
-          const time = timeOf();
+          let time = timeOf();
+          const list = config.time;
+          // With a list, a time the input refuses on that day stays, marked with why. One that only
+          // the list of the day leaves out would be delivered, so it goes.
+          const refused = list && time && state.check(`${date}T${time}`);
+          if (list && !refused && date !== dayOf()) {
+            if (!list.choices(date, state).some((item) => item.value === time)) time = '';
+          }
           parts.select(time ? `${date}T${time}` : date, true);
-          if (config.closeOnSelect && time) popup.close();
+          if (config.closeOnSelect && time && !refused) popup.close();
           else show(date, true);
           return;
         }

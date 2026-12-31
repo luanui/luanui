@@ -50,8 +50,10 @@ export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
         if (!times[index]) return;
         [at.H, at.m, at.s] = times[index].split(':').map(Number);
       };
-      // A time that is not offered gives way to the first one that can be chosen.
-      if (!times.includes(state.time!.write(choice))) {
+      const read = (at: Choice) => times.indexOf(state.time!.write(at));
+      // Only a wheel that opens without a time starts at the first one that can be chosen. A time
+      // that is there never gives way to another one.
+      if (choice.blank && read(choice) < 0) {
         write(
           choice,
           Math.max(
@@ -60,14 +62,18 @@ export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
           ),
         );
       }
+      choice.blank = 0;
+      // A time that is not offered has its own row, which chooses nothing.
+      const none = read(choice) < 0;
+      const values = list.map((_, index) => index);
       return {
         name: 't',
         label: texts.label,
-        values: list.length ? list.map((_, index) => index) : [0],
-        read: (at) => Math.max(0, times.indexOf(state.time!.write(at))),
+        values: none ? [-1, ...values] : values,
+        read,
         write,
-        text: (index) => list[index]?.text || texts.empty,
-        none: !list.length,
+        text: (index) => list[index]?.text || (list.length ? '--:--' : texts.empty),
+        none,
       };
     },
 
@@ -82,6 +88,7 @@ export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
       // The day and time on the field, and the time highlighted since they are there.
       let moment = '';
       let highlighted: string | undefined;
+      let timed = false;
 
       function activate(index: number): void {
         active = Math.max(-1, Math.min(list.length - 1, index));
@@ -164,8 +171,11 @@ export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
           // Another day or time starts over. Otherwise a highlighted time is kept, or none is.
           if (moment !== date + time) highlighted = undefined;
           moment = date + time;
+          // Once there was a time, no other one is highlighted in its place.
+          timed ||= !!time;
           const at = list.findIndex((item) => item.value === (highlighted || time));
-          activate(at < 0 && !highlighted ? list.findIndex((item) => !item.disabled) : at);
+          const free = at < 0 && !highlighted && !timed;
+          activate(free ? list.findIndex((item) => !item.disabled) : at);
         },
       };
     },

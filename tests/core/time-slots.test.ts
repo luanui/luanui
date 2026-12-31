@@ -132,6 +132,15 @@ describe('the list', () => {
     expect(active()).toBe('10:00');
   });
 
+  test('highlights no other time once there was one', () => {
+    const { draw, active } = open(hours, '10:00:00');
+    const some = timeSlots({ times: ['14:00'] });
+    draw(some, '2026-12-25', '');
+    expect(active()).toBeUndefined();
+    draw(hours, '2026-12-26', '');
+    expect(active()).toBeUndefined();
+  });
+
   test('says when there is no time', async () => {
     const { list, chosen, items } = open(timeSlots({ times: [] }));
     expect(items()[0].textContent).toBe('No times available.');
@@ -144,31 +153,48 @@ describe('the list', () => {
 describe('the wheel', () => {
   const slots = timeSlots({ times: ['09:00', '10:00'] });
 
-  test('starts at the time there is, or at the first available one', () => {
-    const choice: Choice = { H: 10, m: 0, s: 0 };
-    const column = slots.column(day, state(), choice);
-    expect(column.read(choice)).toBe(1);
+  const check = (value: string) => (value.endsWith('09:00:00') ? 'unavailable' : null);
+
+  test('keeps the time there is, also a refused one', () => {
+    const choice: Choice = { H: 9, m: 0, s: 0 };
+    const column = slots.column(day, state({ check }), choice);
+    expect(column.values).toEqual([0, 1]);
+    expect(column.read(choice)).toBe(0);
     expect(column.text(1)).toBe('10:00');
-    const other: Choice = { H: 3, m: 7, s: 0 };
-    const check = (value: string) => (value.endsWith('09:00:00') ? 'unavailable' : null);
-    slots.column(day, state({ check }), other);
-    expect(other).toEqual({ H: 10, m: 0, s: 0 });
-    column.write(other, 0);
-    column.write(other, 5);
-    expect(other.H).toBe(9);
+    expect(column.none).toBe(false);
   });
 
-  test('takes the first time when all are unavailable', () => {
-    const choice: Choice = { H: 0, m: 0, s: 0 };
-    slots.column(day, state({ check: () => 'unavailable' }), choice);
+  test('takes no other time in the place of one it does not offer', () => {
+    const choice: Choice = { H: 3, m: 7, s: 0 };
+    const column = slots.column(day, state(), choice);
+    expect(choice).toMatchObject({ H: 3, m: 7 });
+    expect(column.values).toEqual([-1, 0, 1]);
+    expect(column.read(choice)).toBe(-1);
+    expect(column.text(-1)).toBe('--:--');
+    expect(column.none).toBe(true);
+    // Its row chooses nothing.
+    column.write(choice, -1);
+    expect(choice.H).toBe(3);
+    column.write(choice, 0);
     expect(choice.H).toBe(9);
   });
 
+  test('opens a wheel without a time on the first available one, only once', () => {
+    const choice: Choice = { H: 3, m: 7, s: 0, blank: 1 };
+    slots.column(day, state({ check }), choice);
+    expect(choice.H).toBe(10);
+    timeSlots({ times: ['11:00'] }).column(day, state(), choice);
+    expect(choice.H).toBe(10);
+    const all: Choice = { H: 0, m: 0, s: 0, blank: 1 };
+    slots.column(day, state({ check: () => 'unavailable' }), all);
+    expect(all.H).toBe(9);
+  });
+
   test('has nothing to choose on a day without times', () => {
-    const column = timeSlots({ times: [] }).column(day, state(), { H: 0, m: 0, s: 0 });
+    const choice: Choice = { H: 0, m: 0, s: 0, blank: 1 };
+    const column = timeSlots({ times: [] }).column(day, state(), choice);
     expect(column.none).toBe(true);
-    expect(column.values).toEqual([0]);
-    expect(column.text(0)).toBe('No times available.');
-    expect(column.read({ H: 0, m: 0, s: 0 })).toBe(0);
+    expect(column.values).toEqual([-1]);
+    expect(column.text(-1)).toBe('No times available.');
   });
 });
