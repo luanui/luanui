@@ -1,4 +1,5 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import ts from 'typescript';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { bundle, entries, root } from '../../build/bundle.mjs';
@@ -37,9 +38,42 @@ const code = (target: string) =>
     .map((file) => read(`${target}/dist/${file}`))
     .join('\n');
 
+// What an earlier build of the Angular compiler left, such as the types of a file that is gone.
+const stale = root + 'output/angular-package/stale.d.ts';
+
 beforeAll(async () => {
+  mkdirSync(dirname(stale), { recursive: true });
+  writeFileSync(stale, '');
   await import('../../build/package.mjs');
 }, 120_000);
+
+/** What TypeScript says of a file of an application, which is beside the package and only here. */
+function problemsOf(target: string, text: string, resolution: 'Bundler' | 'NodeNext'): string[] {
+  const file = `${root}packages/${target}/check.ts`;
+  const options: ts.CompilerOptions = {
+    strict: true,
+    noEmit: true,
+    skipLibCheck: false,
+    types: [],
+    target: ts.ScriptTarget.ES2022,
+    module: resolution === 'Bundler' ? ts.ModuleKind.ESNext : ts.ModuleKind.NodeNext,
+    moduleResolution: ts.ModuleResolutionKind[resolution],
+  };
+  const host = ts.createCompilerHost(options);
+  const { getSourceFile, fileExists } = host;
+  const isCheck = (name: string) => name.endsWith('/check.ts');
+  host.fileExists = (name) => isCheck(name) || fileExists.call(host, name);
+  host.getSourceFile = (name, version, ...rest) =>
+    isCheck(name)
+      ? // The format of the file, which the package of the folder gives, decides how it imports.
+        ts.createSourceFile(name, text, version)
+      : getSourceFile.call(host, name, version, ...rest);
+  const program = ts.createProgram([file], options, host);
+  return ts
+    .getPreEmitDiagnostics(program)
+    .filter((problem) => !problem.file?.fileName.includes('node_modules'))
+    .map((problem) => ts.flattenDiagnosticMessageText(problem.messageText, '\n'));
+}
 
 describe.each(targets)('the %s package', (target) => {
   test('points to files that exist', () => {
@@ -80,39 +114,98 @@ describe.each(targets)('the %s package', (target) => {
     }
   });
 
-  test('has types that an application can use', () => {
-    const file = `${root}packages/${target}/check.ts`;
-    const text = `import { DateInput, DateTimeInput, type DateInputChange, type DateInputProps, type DateTimeInputProps } from './dist/index';
+  // The last two ask every import of the declarations to name a whole file.
+  test.each(['Bundler', 'NodeNext'] as const)(
+    'has types that an application can use with %s resolution',
+    (resolution) => {
+      const text = `import { calendar, DateInput, DateTimeInput, type DateInputChange, type DateInputProps, type DateTimeInputProps } from './dist/index.js';
 const moment: DateTimeInputProps = { value: '2026-12-24T17:30:00Z', step: 15 };
 const change: DateInputChange = { value: null, reason: 'incomplete', text: '24' };
-const props: DateInputProps = { value: '2026-12-24', size: 'small' };
+const props: DateInputProps = { value: '2026-12-24', size: 'small', picker: calendar() };
 // @ts-expect-error an unknown size
 const wrong: DateInputProps = { size: 'huge' };
 export { DateInput, DateTimeInput, change, moment, props, wrong };`;
-    const options: ts.CompilerOptions = {
-      strict: true,
-      noEmit: true,
-      skipLibCheck: false,
-      types: [],
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.ESNext,
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-    };
-    const host = ts.createCompilerHost(options);
-    const { getSourceFile, fileExists } = host;
-    const isCheck = (name: string) => name.endsWith('/check.ts');
-    host.fileExists = (name) => isCheck(name) || fileExists.call(host, name);
-    host.getSourceFile = (name, ...rest) =>
-      isCheck(name)
-        ? ts.createSourceFile(name, text, ts.ScriptTarget.ES2022)
-        : getSourceFile.call(host, name, ...rest);
-    const program = ts.createProgram([file], options, host);
-    const own = ts
-      .getPreEmitDiagnostics(program)
-      .filter((problem) => !problem.file?.fileName.includes('node_modules'))
-      .map((problem) => ts.flattenDiagnosticMessageText(problem.messageText, '\n'));
-    expect(own).toEqual([]);
-  }, 60_000);
+      expect(problemsOf(target, text, resolution)).toEqual([]);
+    },
+    60_000,
+  );
+
+  // A module names the whole file it imports, or Node does not find it.
+  test('names whole files in what it imports', () => {
+    const folder = `${root}packages/${target}/dist/`;
+    const missing = readdirSync(folder, { recursive: true })
+      .map(String)
+      .filter((file) => /\.(js|svelte|d\.ts)$/.test(file))
+      .flatMap((file) => {
+        // The compiler of Svelte removes what a component imports only as a type.
+        const text = read(`${target}/dist/${file}`);
+        const run = file.endsWith('.svelte') ? text.replace(/\bimport type [^;]*;/g, '') : text;
+        const imports = run.matchAll(
+          /(?:\bfrom\s+|\bimport\(\s*|^\s*import\s+)['"](\.[^'"]*)['"]/gm,
+        );
+        return [...imports]
+          .map(([, path]) => resolve(dirname(folder + file), path))
+          .filter((path) => {
+            const declared = file.endsWith('.d.ts') ? path.replace(/\.js$/, '.d.ts') : path;
+            return !/\.\w+$/.test(path) || !existsSync(declared);
+          })
+          .map((path) => `${file}: ${path}`);
+      });
+    expect(missing).toEqual([]);
+  });
+});
+
+// Each element alone is much smaller than all of them, so it needs types of its own.
+test.each(['Bundler', 'NodeNext'] as const)(
+  'one Web Component is imported with its types, with %s resolution',
+  (resolution) => {
+    const { exports } = JSON.parse(read('webcomponent/package.json'));
+    const elements = Object.keys(exports).filter((path) => !/^\.$|\.css$/.test(path));
+    const names = elements.map((path) => path.slice(2).replaceAll('-', '_'));
+    const text = `${elements
+      .map(
+        (path, at) => `import ${names[at]} from '@luanui/webcomponent${path.slice(1)}';
+const made_${names[at]}: ${names[at]} | null = document.querySelector('lu-${path.slice(2)}');
+`,
+      )
+      .join('')}
+import type { MaskedInputChange } from '@luanui/webcomponent/masked-input';
+made_masked_input!.mask = '00-00';
+made_masked_input!.onValueChange = (change: MaskedInputChange) => change.value;
+// @ts-expect-error an option of another element
+made_masked_input!.pageSize = 1;
+// Together with everything, where the same elements are declared.
+import { MaskedInput } from '@luanui/webcomponent';
+const same: MaskedInput = made_masked_input!;
+export { same, ${names.map((name) => `made_${name}`)} };`;
+    expect(problemsOf('webcomponent', text, resolution)).toEqual([]);
+  },
+  60_000,
+);
+
+// The templates of Vue assign what the event gives to what `v-model` binds.
+test('the Vue package never gives undefined to v-model', () => {
+  const names = ['MaskedInput', 'NumberInput', 'AttachmentInput', 'TimeRange', 'SignatureInput'];
+  const text = `import { ${names}, type Attachment, type SignatureValue, type TimePeriod } from './dist/index.js';
+type Update<Component> = Component extends new () => { $props: { 'onUpdate:modelValue'?: infer Listener } } ? NonNullable<Listener> : never;
+let masked: string | null = null;
+let weight: string | number | null = null;
+let files: Attachment[] | null = null;
+let hours: TimePeriod | null = null;
+let signature: SignatureValue | string | null = null;
+export const listeners: [Update<typeof MaskedInput>, Update<typeof NumberInput>, Update<typeof AttachmentInput>, Update<typeof TimeRange>, Update<typeof SignatureInput>] = [
+  (value) => (masked = value),
+  (value) => (weight = value),
+  (value) => (files = value),
+  (value) => (hours = value),
+  (value) => (signature = value),
+];
+export { masked, weight, files, hours, signature };`;
+  expect(problemsOf('vue', text, 'NodeNext')).toEqual([]);
+}, 60_000);
+
+test('the Angular package carries nothing of earlier builds', () => {
+  expect(existsSync(root + 'packages/angular/dist/types/stale.d.ts')).toBe(false);
 });
 
 test('the React package can be used in applications with server components', () => {

@@ -15,21 +15,66 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./date-input": "./dist/date-input/date-input.js",
-    "./date-time-input": "./dist/date-time-input/date-time-input.js",
-    "./time-input": "./dist/time-input/time-input.js",
-    "./time-select": "./dist/time-select/time-select.js",
-    "./date-range-input": "./dist/date-range-input/date-range-input.js",
-    "./lookup": "./dist/lookup/lookup.js",
-    "./tag-input": "./dist/tag-input/tag-input.js",
-    "./schedule": "./dist/schedule/schedule.js",
-    "./signature-input": "./dist/signature-input/signature-input.js",
-    "./data-table": "./dist/data-table/data-table.js",
-    "./time-range": "./dist/time-range/time-range.js",
-    "./toaster": "./dist/toaster/toaster.js",
-    "./masked-input": "./dist/masked-input/masked-input.js",
-    "./number-input": "./dist/number-input/number-input.js",
-    "./attachment-input": "./dist/attachment-input/attachment-input.js",
+    "./date-input": {
+      "types": "./dist/date-input/date-input.d.ts",
+      "default": "./dist/date-input/date-input.js"
+    },
+    "./date-time-input": {
+      "types": "./dist/date-time-input/date-time-input.d.ts",
+      "default": "./dist/date-time-input/date-time-input.js"
+    },
+    "./time-input": {
+      "types": "./dist/time-input/time-input.d.ts",
+      "default": "./dist/time-input/time-input.js"
+    },
+    "./time-select": {
+      "types": "./dist/time-select/time-select.d.ts",
+      "default": "./dist/time-select/time-select.js"
+    },
+    "./date-range-input": {
+      "types": "./dist/date-range-input/date-range-input.d.ts",
+      "default": "./dist/date-range-input/date-range-input.js"
+    },
+    "./lookup": {
+      "types": "./dist/lookup/lookup.d.ts",
+      "default": "./dist/lookup/lookup.js"
+    },
+    "./tag-input": {
+      "types": "./dist/tag-input/tag-input.d.ts",
+      "default": "./dist/tag-input/tag-input.js"
+    },
+    "./schedule": {
+      "types": "./dist/schedule/schedule.d.ts",
+      "default": "./dist/schedule/schedule.js"
+    },
+    "./signature-input": {
+      "types": "./dist/signature-input/signature-input.d.ts",
+      "default": "./dist/signature-input/signature-input.js"
+    },
+    "./data-table": {
+      "types": "./dist/data-table/data-table.d.ts",
+      "default": "./dist/data-table/data-table.js"
+    },
+    "./time-range": {
+      "types": "./dist/time-range/time-range.d.ts",
+      "default": "./dist/time-range/time-range.js"
+    },
+    "./toaster": {
+      "types": "./dist/toaster/toaster.d.ts",
+      "default": "./dist/toaster/toaster.js"
+    },
+    "./masked-input": {
+      "types": "./dist/masked-input/masked-input.d.ts",
+      "default": "./dist/masked-input/masked-input.js"
+    },
+    "./number-input": {
+      "types": "./dist/number-input/number-input.d.ts",
+      "default": "./dist/number-input/number-input.js"
+    },
+    "./attachment-input": {
+      "types": "./dist/attachment-input/attachment-input.d.ts",
+      "default": "./dist/attachment-input/attachment-input.js"
+    },
     "./theme.css": "./dist/theme.css",
     "./schedule.css": "./dist/schedule.css",
     "./signature-input.css": "./dist/signature-input.css",

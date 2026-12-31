@@ -29,5 +29,6 @@
 - [x] T014 Size budgets in `build/size.mjs`
 - [x] T015 Pages of the site, documents in `docs/`, README, roadmap and changelog
 - [x] T016 `npm run check`
-- [ ] T017 Install the packages in applications and try the new components
+- [x] T017 Install the packages in applications and try the new components. Not tried: phones, devices, a real upload
+  server and the camera
 - [ ] T018 Manual checks on phones, with a camera and with a screen reader (SC-002, SC-003, SC-004)

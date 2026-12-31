@@ -1,6 +1,15 @@
 // Writes packages/<framework>/dist from the generated code. Run after the generation.
 import { execSync } from 'node:child_process';
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import ts from 'typescript';
 import { bundle, entries, root } from './bundle.mjs';
 
@@ -40,6 +49,11 @@ const templated = {
 const each = (write) => components.map(write).join('');
 /** The ones without a value, so without v-model. */
 const valueless = ['Toaster', 'DataTable', 'Schedule'];
+/** What v-model receives, which is never `undefined`. The files delivered are not the ones taken. */
+const delivered = (name) =>
+  name === 'AttachmentInput'
+    ? `AttachmentChange['value']`
+    : `Exclude<${name}Props['value'], undefined>`;
 
 const declarations = {
   react: `import type { JSX, ReactNode } from 'react';
@@ -80,6 +94,7 @@ ${each(({ name }) => {
   return `export declare function ${name}(props: ${props}): JSX.Element;\n`;
 })}`,
   vue: `import type { DefineComponent } from 'vue';
+import type { AttachmentChange } from './types/attachment-input/types';
 ${each(({ name }) =>
   valueless.includes(name)
     ? `export declare const ${name}: DefineComponent<${name}Props>;\n`
@@ -87,7 +102,7 @@ ${each(({ name }) =>
   ${name}Props & {
     /** Bound with v-model. */
     modelValue?: ${name}Props['value'];
-    'onUpdate:modelValue'?: (value: ${name}Props['value']) => void;
+    'onUpdate:modelValue'?: (value: ${delivered(name)}) => void;
   }
 >;
 `,
@@ -128,15 +143,10 @@ ${each(({ name }) => {
   const snippets = templated[name] ? ` & ${name}Snippets` : '';
   return `export declare const ${name}: Component<${name}Props${snippets}>;\n`;
 })}`,
-  webcomponent: `${each(
-    ({ name }) => `export declare class ${name} extends HTMLElement {}
-export interface ${name} extends ${name}Props {}
-`,
-  )}declare global {
-  interface HTMLElementTagNameMap {
-${each(({ folder, name }) => `    'lu-${folder}': ${name};\n`)}  }
-}
-`,
+  // Declared beside each element, so that importing only one of them has its types.
+  webcomponent: each(
+    ({ folder, name }) => `export { default as ${name} } from './${folder}/${folder}';\n`,
+  ),
 };
 for (const target of Object.keys(entries)) {
   rmSync(dist(target), { recursive: true, force: true });
@@ -188,6 +198,22 @@ for (const { fileName, code } of await bundle(entries.webcomponent, {
   mkdirSync(file.replace(/[^\\/]+$/, ''), { recursive: true });
   writeFileSync(file, code);
 }
+for (const { folder, name } of components) {
+  writeFileSync(
+    `${dist('webcomponent')}${folder}/${folder}.d.ts`,
+    `import type { ${name}Props } from '../types/${folder}/types';
+export type * from '../types/${folder}/types';
+declare class ${name} extends HTMLElement {}
+interface ${name} extends ${name}Props {}
+declare global {
+  interface HTMLElementTagNameMap {
+    'lu-${folder}': ${name};
+  }
+}
+export default ${name};
+`,
+  );
+}
 
 // Svelte components are compiled by the application, with its own version of Svelte.
 const source = `${root}output/svelte/src/`;
@@ -224,6 +250,8 @@ for (const file of readdirSync(adapters).map(String)) {
 }
 
 // Angular packages are finished by the Angular version of the application.
+// The compiler leaves there what earlier builds wrote, which would be published.
+rmSync(`${root}output/angular-package`, { recursive: true, force: true });
 execSync('npm exec -w @luanui/angular -- ngc -p tsconfig.package.json', { cwd: root });
 writeFileSync(
   dist('angular') + 'index.js',
@@ -237,3 +265,23 @@ writeFileSync(
   dist('angular') + 'index.d.ts',
   "export * from './types/packages/angular/src/index';\n",
 );
+
+// An ES module names the whole file of what it imports. Node asks for it, and so do the types under
+// `moduleResolution` node16 and nodenext.
+const relative = /(\bfrom\s+|\bimport\(\s*|\bimport\s+)(['"])(\.\.?(?:\/[^'"]*)?)\2/g;
+for (const target of Object.keys(entries)) {
+  for (const name of readdirSync(dist(target), { recursive: true }).map(String)) {
+    // The code of the other packages is joined by the bundler, which already writes whole names.
+    if (!/\.(d\.ts|svelte)$/.test(name) && !(target === 'svelte' && name.endsWith('.js'))) continue;
+    const file = dist(target) + name;
+    const kind = name.endsWith('.d.ts') ? '.d.ts' : '.js';
+    const complete = (found, before, quote, path) => {
+      const whole = [path, `${path}/index`].find((to) =>
+        existsSync(resolve(dirname(file), to + kind)),
+      );
+      // Left as written: a whole name, or the types of a `.svelte` file, which its compiler removes.
+      return whole ? `${before}${quote}${whole}.js${quote}` : found;
+    };
+    writeFileSync(file, readFileSync(file, 'utf8').replace(relative, complete));
+  }
+}
