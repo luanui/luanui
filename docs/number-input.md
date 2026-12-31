@@ -156,6 +156,8 @@ While the text is refused, typing and erasing change the text where it is, and t
 reading: erasing the last zero of `1.500` gives `1,50`. As this is judged at each key, `onValueChange` delivers `1.50`
 before that zero arrives. A number with three places, such as `1.250` kg, is typed with the separator of the region.
 
+What an undo or a redo brings back is judged as typed, so `1.500` stays ambiguous.
+
 The separator of the region is never in doubt: a digit beyond the places allowed is not accepted. In a whole number,
 such as with `decimals={0}`, it stays in the field and no digit follows it, so `72,5` in `pt-BR` gives `72`, not `725`.
 
@@ -165,6 +167,9 @@ With `fromSmallest`, digits enter from the smallest place: `3`, `6`, `8` give `3
 the digits, changes that: the text is shown as written, such as `36,8`, and counts only when it has one reading with
 every decimal place written, as `12,34`, `36.80` or `1.234,56` do. `36,8` and `1.500` are `ambiguous`. Once the
 separator is erased, or the field is left with a number that counts, digits enter from the smallest place again.
+
+A minus typed changes the sign, as in a calculator, even between digits. A text that arrives whole, pasted, dropped or
+brought back by undo, is not read so: `120-80` is `unreadable`.
 
 A saved number with more decimal places than the field writes is replaced by what is typed next, or erased. Its digits
 are never moved to another place.

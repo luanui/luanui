@@ -271,8 +271,10 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
     while (start < end && start < caret && old[start] === value[start]) start++;
     let added = value.slice(start, caret);
     // A paste over everything, or a whole value written by an extra of the application. What is
-    // pasted among other characters is judged with them, as if typed.
-    if (!inputType || (data ? isAll(data) && data.length > 1 : added.length > 1)) {
+    // pasted among other characters is judged with them, as if typed, and so is what an undo or a
+    // redo brings back.
+    const undone = /^history/.test(inputType);
+    if (!inputType || (data ? isAll(data) && data.length > 1 : added.length > 1 && !undone)) {
       take(value);
       return text.length;
     }
@@ -310,8 +312,15 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
   /** The digits enter at the end, and the separator stays in its place. */
   function shiftedEntry({ inputType, data }: InputEvent): void {
     const value = field.value;
-    // An extra of the application writes a whole number.
-    if (!inputType) return take(value);
+    // An extra of the application writes a whole number. A drop, an undo or a correction of the
+    // browser may not say what it brings either: the text is judged whole, and never for its digits.
+    if (!inputType || (data === null && !/^delete/.test(inputType))) {
+      if (!/^history/.test(inputType)) return take(value);
+      // What an undo brings back is judged as written by hand, as it may have been.
+      spelled(value);
+      if (plain !== null) typedText = '';
+      return;
+    }
     // Pasted over everything, a number is read as written, and so are digits pasted among digits.
     const odd = /\D/.test(data ?? '');
     const over = !!data && isAll(data);

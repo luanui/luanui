@@ -466,6 +466,53 @@ inSource('typing a number', 'NumberInput', (open) => {
     expect([screen.field.value, screen.last().value]).toEqual(['36,8', null]);
   });
 
+  test('never takes a minus between digits for the sign, unless it is typed', async () => {
+    const screen = await open({ ...price, fromSmallest: true, negative: true });
+    const shows = () => [screen.field.value, screen.last().value, screen.last().reason];
+    const erase = async () => {
+      screen.field.select();
+      await screen.press('{Backspace}');
+    };
+    await screen.paste('120-80');
+    expect(shows()).toEqual(['120-80', null, 'unreadable']);
+    // An undo brings the text back without saying what it is.
+    await erase();
+    await screen.press('{Control>}z{/Control}');
+    expect(shows()).toEqual(['120-80', null, 'unreadable']);
+    // Nor is it said by every drop or correction of a browser.
+    await erase();
+    screen.field.value = '120-80';
+    screen.field.dispatchEvent(new InputEvent('input', { inputType: 'insertFromDrop' }));
+    expect(shows()).toEqual(['120-80', null, 'unreadable']);
+    // What an undo brings back is judged as written by hand, and a number enters as before.
+    await erase();
+    await screen.press('36,8');
+    await erase();
+    await screen.press('{Control>}z{/Control}');
+    expect(shows()).toEqual(['36,8', null, 'ambiguous']);
+    await erase();
+    await screen.paste('12,34');
+    await erase();
+    await screen.press('{Control>}z{/Control}');
+    await screen.press('{End}5');
+    expect(shows()).toEqual(['123,45', '123.45', null]);
+  });
+
+  test('judges what an undo or a redo brings back as typed', async () => {
+    const screen = await open(price);
+    const shows = () => [screen.field.value, screen.last().value, screen.last().reason];
+    await screen.press('1.500');
+    screen.field.select();
+    await screen.press('{Backspace}');
+    await screen.press('{Control>}z{/Control}');
+    expect(shows()).toEqual(['1.500', null, 'ambiguous']);
+    screen.field.select();
+    await screen.press('{Backspace}');
+    screen.field.value = '1.500';
+    screen.field.dispatchEvent(new InputEvent('input', { inputType: 'historyRedo' }));
+    expect(shows()).toEqual(['1.500', null, 'ambiguous']);
+  });
+
   test('reads a whole value written by an extra of the application', async () => {
     const screen = await open({ locale: 'pt-BR', decimals: 1 });
     await screen.press('1');
