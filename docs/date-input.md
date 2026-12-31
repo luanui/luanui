@@ -159,11 +159,11 @@ When the server stores a moment, choose its format. The moment delivered is the 
 | A date | None |
 | UTC, and the day is read back in UTC | `valueFormat` and `outputFormat` only |
 | UTC, and the day is the one of the device | Add `valueZone="local"` and `outputZone="local"` |
-| UTC, and the day is the one of a clinic | Add `valueZone="America/Sao_Paulo"` and the same `outputZone` |
+| UTC, and the day is the one of a store | Add `valueZone="America/Sao_Paulo"` and the same `outputZone` |
 
 ```jsx
 <DateInput
-  value={patient.admittedAt} // "2026-12-24T03:00:00Z"
+  value={order.createdAt} // "2026-12-24T03:00:00Z"
   valueFormat={aspNetDateTime}
   outputFormat={aspNetDateTime}
   valueZone="America/Sao_Paulo"

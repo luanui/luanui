@@ -1,6 +1,6 @@
 # Time Select
 
-A time of day chosen from a list, such as an appointment slot.
+A time of day chosen from a list, such as a booking slot.
 
 > The packages are not on npm yet. The imports below show how they will be used.
 

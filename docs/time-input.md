@@ -1,6 +1,6 @@
 # Time Input
 
-A field for a time of day, typed, such as when a medication was given. It has no date and no time zone.
+A field for a time of day, typed, such as the start of a shift. It has no date and no time zone.
 
 > The packages are not on npm yet. The imports below show how they will be used.
 

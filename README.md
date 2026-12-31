@@ -40,7 +40,7 @@ And it only builds what the browser does not. If a native element does the job, 
 | 🔒 **Private** | No tracking and no external requests, so it works offline |
 | 💙 **Free** | MIT licensed, including for commercial use |
 
-These are the goals that guide the project. The first real-world use is a medical system, where clear forms and reliable values matter most.
+These are the goals that guide the project.
 
 ## Components
 
@@ -49,17 +49,17 @@ The toolset grows as real projects need it, starting with two of the hardest par
 | Component | For | Status |
 |---|---|---|
 | **[Date Input](docs/date-input.md)** | A calendar date, such as a date of birth | ✅ Built, not on npm yet |
-| **[Date Time Input](docs/date-time-input.md)** | A date with a time, such as an appointment | ✅ Built, not on npm yet |
+| **[Date Time Input](docs/date-time-input.md)** | A date with a time, such as a meeting | ✅ Built, not on npm yet |
 | **[Time Input](docs/time-input.md)** | A time of day, typed | ✅ Built, not on npm yet |
 | **[Time Select](docs/time-select.md)** | A time of day, chosen from a dropdown | ✅ Built, not on npm yet |
 | **[Date Range Input](docs/date-range-input.md)** | A period, as dates or as dates with time | ✅ Built, not on npm yet |
 | **[Lookup](docs/lookup.md)** | One record of a long list or of your database | ✅ Built, not on npm yet |
 | **[Tag Input](docs/tag-input.md)** | Several records or words | ✅ Built, not on npm yet |
 | **[Masked Input](docs/masked-input.md)** | Text with a fixed shape, such as a phone number | ✅ Built, not on npm yet |
-| **[Number Input](docs/number-input.md)** | An exact decimal number, such as a weight or a price | ✅ Built, not on npm yet |
-| **[Attachment Input](docs/attachment-input.md)** | Files, such as exams, with upload and camera | ✅ Built, not on npm yet |
+| **[Number Input](docs/number-input.md)** | An exact decimal number, such as a price or a quantity | ✅ Built, not on npm yet |
+| **[Attachment Input](docs/attachment-input.md)** | Files, such as documents and photos, with upload and camera | ✅ Built, not on npm yet |
 | **[Toast](docs/toast.md)** | Short messages over the screen | ✅ Built, not on npm yet |
-| **[Schedule](docs/schedule.md)** | Appointments by day and week | ✅ Built, not on npm yet |
+| **[Schedule](docs/schedule.md)** | Meetings and bookings by day and week | ✅ Built, not on npm yet |
 | **[Signature Input](docs/signature-input.md)** | A signature drawn on the screen | ✅ Built, not on npm yet |
 | **[Time Range](docs/time-range.md)** | A period within a day, such as working hours | ✅ Built, not on npm yet |
 | **[Data Table](docs/data-table.md)** | Records in columns, page by page | ✅ Built, not on npm yet |

@@ -1,6 +1,6 @@
 # Schedule
 
-Appointments in time, by day and week, with a column for each professional or room. It shows what the application gives
+Appointments in time, by day and week, with a column for each person or room. It shows what the application gives
 and tells it when the person wants to book, open or move. It never saves or changes an appointment on its own.
 
 > The packages are not on npm yet. The imports below show how they will be used.
@@ -13,8 +13,8 @@ import '@luanui/react/theme.css';
 import '@luanui/react/schedule.css';
 
 const resources = [
-  { id: 'ana', name: 'Dr. Ana' },
-  { id: 'bruno', name: 'Dr. Bruno' },
+  { id: 'ana', name: 'Ana' },
+  { id: 'bruno', name: 'Bruno' },
 ];
 
 export function Agenda({ appointments, onBook, onEdit, save }) {
@@ -22,7 +22,7 @@ export function Agenda({ appointments, onBook, onEdit, save }) {
     <Schedule
       date="2027-01-05"
       resources={resources}
-      appointments={appointments} // [{ id: 1, start: '2027-01-05T12:00:00Z', end: '2027-01-05T12:30:00Z', resource: 'ana', title: 'Maria' }]
+      appointments={appointments} // [{ id: 1, start: '2027-01-05T12:00:00Z', end: '2027-01-05T12:30:00Z', resource: 'ana', title: 'Kickoff' }]
       displayZone="America/Sao_Paulo"
       workingHours={{ 2: { start: '08:00', end: '17:00', breaks: [{ start: '12:00', end: '13:00' }] } }}
       movable
@@ -58,14 +58,14 @@ import { Schedule } from '@luanui/vue';
 import { book, saveMove } from './agenda';
 
 const date = ref('2027-01-05');
-const resources = [{ id: 'ana', name: 'Dr. Ana' }];
+const resources = [{ id: 'ana', name: 'Ana' }];
 const appointments = ref([
   {
     id: 1,
     start: '2027-01-05T12:00:00Z',
     end: '2027-01-05T12:30:00Z',
     resource: 'ana',
-    title: 'Maria',
+    title: 'Kickoff',
   },
 ]);
 </script>
@@ -95,14 +95,14 @@ const appointments = ref([
   import { book, saveMove } from './agenda';
 
   let date = $state('2027-01-05');
-  const resources = [{ id: 'ana', name: 'Dr. Ana' }];
+  const resources = [{ id: 'ana', name: 'Ana' }];
   let appointments = $state.raw([
     {
       id: 1,
       start: '2027-01-05T12:00:00Z',
       end: '2027-01-05T12:30:00Z',
       resource: 'ana',
-      title: 'Maria',
+      title: 'Kickoff',
     },
   ]);
 </script>
@@ -147,14 +147,14 @@ import { book, saveMove } from './agenda';
 })
 export class Agenda {
   date = '2027-01-05';
-  resources = [{ id: 'ana', name: 'Dr. Ana' }];
+  resources = [{ id: 'ana', name: 'Ana' }];
   appointments = [
     {
       id: 1,
       start: '2027-01-05T12:00:00Z',
       end: '2027-01-05T12:30:00Z',
       resource: 'ana',
-      title: 'Maria',
+      title: 'Kickoff',
     },
   ];
   saveMove = saveMove;
@@ -172,14 +172,14 @@ export class Agenda {
   import { book, saveMove } from './agenda.js';
 
   const schedule = document.querySelector('lu-schedule');
-  schedule.resources = [{ id: 'ana', name: 'Dr. Ana' }];
+  schedule.resources = [{ id: 'ana', name: 'Ana' }];
   schedule.appointments = [
     {
       id: 1,
       start: '2027-01-05T12:00:00Z',
       end: '2027-01-05T12:30:00Z',
       resource: 'ana',
-      title: 'Maria',
+      title: 'Kickoff',
     },
   ];
   schedule.movable = true;
@@ -199,7 +199,7 @@ export class Agenda {
 |--------|---------|---------|
 | `view` | `day` | `day` or `week` |
 | `date` | Today | The day shown, as `yyyy-MM-dd` |
-| `resources` | None | `{ id, name, shortName }` of each professional or room, `shortName` being optional. The columns of the day view |
+| `resources` | None | `{ id, name, shortName }` of each person or room, `shortName` being optional. The columns of the day view |
 | `appointments` | None | `{ id, start, end, resource, title, fixed, data }`. `id` must be unique |
 | `load` | None | Asks for the appointments of the visible period, instead of `appointments` |
 | `dependsOn` | None | The appointments are loaded again when it changes, such as after saving one |
@@ -225,7 +225,8 @@ appointment without a resource is only shown when there are no `resources`.
 Without `resources`, the day view has one column. In the week view the columns are the days. With more than one
 resource, each appointment also shows the name of its resource, after its title, and the title has priority:
 
-- With room, the name is on the line below the title. A title long enough to wrap can push it out of a short appointment.
+- With room, the name is on the line below the title. A long title is cut with an ellipsis, on up to two lines, so the
+  name stays on the card.
 - With room for one line only, they share it, both cut with an ellipsis, the title keeping most of it. The time is left
   out, as the position shows it.
 - With `renderAppointment`, your content comes first and the name after it, so on a very short appointment the name is
@@ -233,12 +234,12 @@ resource, each appointment also shows the name of its resource, after its title,
 
 Screen readers and the text shown when the pointer rests on an appointment have the name whole.
 
-A resource may also have a `shortName`, such as `Ana` for `Dr. Ana Beatriz Souza`. An appointment of the week view shows
+A resource may also have a `shortName`, such as `Ana` for `Ana Beatriz Souza`. An appointment of the week view shows
 it only where the whole name does not fit its width, and goes back to the name when there is room. Column titles, the list
 of columns of a narrow screen, screen readers and the text under the pointer always use `name`.
 
 `onSlot` gives a resource in the week view only when there is exactly one. A free time there names none otherwise, so
-to book from the week view, pass one resource at a time, such as the professional chosen in a list of yours.
+to book from the week view, pass one resource at a time, such as the person chosen in a list of yours.
 
 ## Loading
 
@@ -308,7 +309,8 @@ The content of each appointment and the title of each resource in the day view c
 An appointment receives the object the application gave, with the new `start`, `end` and `resource` while a move is not
 in its data yet. A resource receives its `{ id, name }`.
 
-The height of an appointment follows its length, so content that does not fit is cut. The full description is always
+The height of an appointment follows its length, so content that does not fit is cut. On a narrow card, and in a week
+with several resources, the time is shown whole or not at all, as half of it could be misread. The full description is always
 given to screen readers and shown when the pointer rests on it. A button or a link inside a template does not open the
 appointment. A template that fails leaves the title and the time, or the name of the column, and is told to `onError`.
 

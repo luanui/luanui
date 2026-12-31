@@ -21,7 +21,7 @@ function Playground() {
               key={kind}
               type="button"
               className="button"
-              onClick={() => toast[kind](`Appointment saved (${kind})`)}
+              onClick={() => toast[kind](`Changes saved (${kind})`)}
             >
               {kind}
             </button>
@@ -31,9 +31,9 @@ function Playground() {
             className="button"
             onClick={() =>
               toast({
-                text: 'Appointment removed',
+                text: 'Item removed',
                 duration: 8000,
-                action: { label: 'Undo', run: () => toast.success('Appointment restored') },
+                action: { label: 'Undo', run: () => toast.success('Item restored') },
               })
             }
           >
@@ -75,7 +75,7 @@ const options = [
 ];
 
 const call = `toast.success('Saved');
-toast.error('Not saved', { title: 'Appointment' });`;
+toast.error('Not saved', { title: 'Project' });`;
 
 export function ToastPage() {
   return (

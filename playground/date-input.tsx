@@ -84,7 +84,7 @@ function Playground() {
     <Demo
       demo={demo}
       component="DateInput"
-      label="Appointment date"
+      label="Delivery date"
       id="date"
       code={[
         ...demo.code,

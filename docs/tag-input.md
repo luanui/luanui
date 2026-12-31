@@ -1,6 +1,6 @@
 # Tag Input
 
-Several records or words, shown as tags that can be removed, such as the allergies of a patient.
+Several records or words, shown as tags that can be removed, such as the skills of a person.
 
 > The packages are not on npm yet. The imports below show how they will be used.
 
@@ -12,7 +12,7 @@ import '@luanui/react/theme.css';
 import '@luanui/react/lookup.css';
 import '@luanui/react/tag-input.css';
 
-export function Allergies({ value, options, onSave }) {
+export function Skills({ value, options, onSave }) {
   return (
     <TagInput
       value={value} // [1, 4]

@@ -14,9 +14,9 @@ export const scheduleSections = [
 ];
 
 const resources = [
-  { id: 'ana', name: 'Dr. Ana', shortName: 'Ana' },
-  { id: 'bruno', name: 'Dr. Bruno', shortName: 'Bruno' },
-  { id: 'room', name: 'Exam room', shortName: 'Exam' },
+  { id: 'ana', name: 'Ana Beatriz', shortName: 'Ana' },
+  { id: 'bruno', name: 'Bruno Costa', shortName: 'Bruno' },
+  { id: 'room', name: 'Meeting room', shortName: 'Room' },
 ];
 
 const today = new Date().toLocaleDateString('sv-SE');
@@ -24,12 +24,12 @@ const today = new Date().toLocaleDateString('sv-SE');
 /** Appointments of today, so there is something to see whenever the page is opened. */
 function sample(): Appointment[] {
   const list: [string, string, string, string][] = [
-    ['ana', '09:00', '10:00', 'Maria Souza'],
-    ['ana', '09:30', '10:00', 'João Lima'],
-    ['ana', '14:00', '14:10', 'Return of Rita'],
-    ['bruno', '07:00', '08:30', 'Carlos Melo'],
+    ['ana', '09:00', '10:00', 'Project kickoff'],
+    ['ana', '09:30', '10:00', 'Call with Rita'],
+    ['ana', '14:00', '14:10', 'Quick sync'],
+    ['bruno', '07:00', '08:30', 'Early delivery'],
     ['bruno', '11:00', '12:00', 'Team meeting'],
-    ['room', '10:00', '11:30', 'Ultrasound, Ana Reis'],
+    ['room', '10:00', '11:30', 'Design workshop'],
   ];
   return list.map(([resource, start, end, title], id) => ({
     id,
@@ -100,7 +100,7 @@ function Playground() {
 
   return (
     <>
-      <div className="card demo">
+      <div className="card demo below">
         <div className="stage">
           <Schedule
             resources={resources}
@@ -116,7 +116,7 @@ function Playground() {
             {...(set.templates && {
               renderAppointment: (appointment: Appointment) => (
                 <>
-                  <strong>{appointment.title}</strong> <small>Health plan</small>
+                  <strong>{appointment.title}</strong> <small>Online</small>
                 </>
               ),
               renderResource: (resource: { name: string }) => <em>{resource.name}</em>,
@@ -134,7 +134,7 @@ function Playground() {
               note('onSlot', slot);
               setAppointments((list) => [
                 ...list,
-                { ...slot, id: list.length, title: 'New appointment' },
+                { ...slot, id: list.length, title: 'New booking' },
               ]);
             }}
             onOpen={(appointment) => note('onOpen', appointment.title)}
@@ -172,7 +172,7 @@ import '@luanui/react/theme.css';
 import '@luanui/react/schedule.css';
 
 <Schedule
-  resources={[{ id: 'ana', name: 'Dr. Ana' }]}
+  resources={[{ id: 'ana', name: 'Ana' }]}
   load={({ start, end }, { signal }) => findAppointments(start, end, signal)}
   displayZone="America/Sao_Paulo"
   onSlot={({ start, end, resource }) => book(start, end, resource)}
@@ -182,7 +182,7 @@ import '@luanui/react/schedule.css';
 const options = [
   ['`view`', '`day`', '`day` or `week`.'],
   ['`date`', 'today', 'The day shown, as `yyyy-MM-dd`.'],
-  ['`resources`', 'none', 'Professionals or rooms: the columns of the day view.'],
+  ['`resources`', 'none', 'People or rooms: the columns of the day view.'],
   ['`appointments`', 'none', '`id`, `start`, `end`, `resource`, `title` and `fixed`.'],
   ['`load`, `dependsOn`', 'none', 'Asks for the visible period, and again when it changes.'],
   ['`startHour`, `endHour`', '`8`, `18`', 'Visible hours.'],
@@ -221,7 +221,7 @@ export function SchedulePage() {
     <>
       <div className="hero">
         <h1>Schedule</h1>
-        <p>Appointments by day and week, with a column for each professional or room.</p>
+        <p>Meetings and bookings by day and week, with a column for each person or room.</p>
       </div>
       <section id="playground" aria-label="Playground">
         <Playground />

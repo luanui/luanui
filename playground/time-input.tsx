@@ -71,8 +71,8 @@ function Playground() {
     <Demo
       demo={demo}
       component="TimeInput"
-      label="Given at"
-      id="given"
+      label="Shift start"
+      id="shift"
       code={[
         ...demo.code,
         timeOutputCode[set.output] && `outputFormat={${timeOutputCode[set.output]}}`,
@@ -97,8 +97,8 @@ function Playground() {
       <TimeInput
         key={set.output}
         {...demo.props}
-        inputId="given"
-        name="given"
+        inputId="shift"
+        name="shift"
         value="14:30"
         outputFormat={timeOutputs[set.output as keyof typeof timeOutputs]}
         format={set.format === 'auto' ? undefined : set.format}
@@ -129,12 +129,12 @@ export function TimeInputPage() {
   return (
     <ComponentPage
       title="Time Input"
-      about="A time of day, typed, such as when a medication was given."
+      about="A time of day, typed, such as the start of a shift."
       demo={<Playground />}
       usage={{
         component: 'TimeInput',
         tag: 'lu-time-input',
-        example: 'GivenAt',
+        example: 'ShiftStart',
         styles: ['date-input'],
         extra: { option: 'addons', code: '[clearButton()]', uses: 'clearButton' },
       }}

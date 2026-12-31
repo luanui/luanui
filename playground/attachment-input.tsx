@@ -7,7 +7,7 @@ export const attachmentInputSections = sectionsOf('Camera and images', [], false
 
 const initial = { ...common, multiple: true, upload: true, fail: false, photo: true };
 
-const saved = [{ id: 1, name: 'consent.pdf', size: 48_000, type: 'application/pdf' }];
+const saved = [{ id: 1, name: 'contract.pdf', size: 48_000, type: 'application/pdf' }];
 
 /** A server that takes two seconds, and stops when asked. */
 const send = (fail: boolean) => (file: File, control: UploadControl) =>
@@ -36,7 +36,7 @@ function Playground() {
     <Demo
       demo={demo}
       component="AttachmentInput"
-      label="Exams"
+      label="Documents"
       id="attachment"
       code={[
         'accept="image/*,.pdf"',
@@ -65,7 +65,7 @@ function Playground() {
       <AttachmentInput
         key={`${set.multiple}-${set.upload}`}
         inputId="attachment"
-        name="exam"
+        name="document"
         value={saved}
         accept="image/*,.pdf"
         maxSize={5_000_000}
@@ -123,7 +123,7 @@ export function AttachmentInputPage() {
       usage={{
         component: 'AttachmentInput',
         tag: 'lu-attachment-input',
-        example: 'ExamsField',
+        example: 'DocumentsField',
         styles: ['attachment-input'],
         extra: { option: 'accept', code: "'image/*,.pdf'" },
         type: 'unknown[]',

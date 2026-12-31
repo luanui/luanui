@@ -1,7 +1,7 @@
-// A server made of memory: 100,000 invented patients, with delays and failures.
+// A server made of memory: 100,000 invented customers, with delays and failures.
 import type { LookupRecord, SearchQuery } from '../output/react/src/index';
 
-export interface Patient {
+export interface Customer {
   id: number;
   name: string;
   details: string;
@@ -15,24 +15,24 @@ export const cities = ['São Paulo', 'Recife', 'Belém', 'Curitiba', 'Fortaleza'
 
 const two = (value: number) => String(value).padStart(2, '0');
 
-function patient(at: number): Patient {
+function customer(at: number): Customer {
   // The first three are namesakes, which only the details tell apart.
   const name =
     at < 3
       ? 'Maria Silva'
       : `${first[at % first.length]} ${middle[(at * 7) % middle.length]}${last[(at * 13) % last.length]}`;
-  const born = `${two((at % 28) + 1)}/${two((at % 12) + 1)}/${1940 + ((at * 17) % 80)}`;
+  const since = `${two((at % 28) + 1)}/${two((at % 12) + 1)}/${2000 + ((at * 17) % 27)}`;
   const city = cities[(at * 5) % cities.length];
-  return { id: at + 1, name, details: `Born ${born} · ${city}`, city };
+  return { id: at + 1, name, details: `Customer since ${since} · ${city}`, city };
 }
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 // Made on the first search, so the other pages of the site do not wait for them.
-let made: { patients: Patient[]; names: string[] } | undefined;
+let made: { customers: Customer[]; names: string[] } | undefined;
 function records() {
   if (!made) {
-    const patients = Array.from({ length: 100_000 }, (_, at) => patient(at));
-    made = { patients, names: patients.map((each) => plain(each.name)) };
+    const customers = Array.from({ length: 100_000 }, (_, at) => customer(at));
+    made = { customers, names: customers.map((each) => plain(each.name)) };
   }
   return made;
 }
@@ -51,19 +51,19 @@ function wait(signal: AbortSignal): Promise<void> {
   });
 }
 
-export async function searchPatients({ text, page, size, filters, signal }: SearchQuery) {
+export async function searchCustomers({ text, page, size, filters, signal }: SearchQuery) {
   await wait(signal);
   if (failing.next) {
     failing.next = false;
     throw new Error('The server did not answer.');
   }
   const wanted = plain(text);
-  const { patients, names } = records();
-  const found = patients.filter(
-    (patient, at) =>
+  const { customers, names } = records();
+  const found = customers.filter(
+    (customer, at) =>
       names[at].includes(wanted) &&
-      (!filters.city || patient.city === filters.city) &&
-      (!filters.year || patient.details.includes(`/${filters.year} `)),
+      (!filters.city || customer.city === filters.city) &&
+      (!filters.year || customer.details.includes(`/${filters.year} `)),
   );
   return {
     records: found.slice(page * size, (page + 1) * size),
@@ -71,8 +71,8 @@ export async function searchPatients({ text, page, size, filters, signal }: Sear
   };
 }
 
-export async function findPatients(ids: (string | number)[], signal: AbortSignal) {
+export async function findCustomers(ids: (string | number)[], signal: AbortSignal) {
   await wait(signal);
-  const { patients } = records();
-  return ids.map((id) => patients[Number(id) - 1]).filter(Boolean) as LookupRecord[];
+  const { customers } = records();
+  return ids.map((id) => customers[Number(id) - 1]).filter(Boolean) as LookupRecord[];
 }

@@ -1,6 +1,6 @@
 # Data Table
 
-Records in columns, page by page, such as the list of patients. It is a native table that also sorts, pages, loads and
+Records in columns, page by page, such as a list of customers. It is a native table that also sorts, pages, loads and
 lets the person choose records.
 
 > The packages are not on npm yet. The imports below show how they will be used.
@@ -15,22 +15,22 @@ import '@luanui/react/data-table.css';
 const columns = [
   { key: 'name', title: 'Name', sortable: true },
   { key: 'phone', title: 'Phone' },
-  { key: 'age', title: 'Age', align: 'end', width: 80, sortable: true },
+  { key: 'orders', title: 'Orders', align: 'end', width: 90, sortable: true },
 ];
 
-export function Patients({ onOpen }) {
+export function Customers({ onOpen }) {
   return (
     <DataTable
-      label="Patients"
+      label="Customers"
       columns={columns}
       load={({ page, pageSize, sort }, { signal }) =>
-        fetch(`/patients?page=${page}&size=${pageSize}&sort=${sort?.key ?? ''}&order=${sort?.direction ?? ''}`, {
+        fetch(`/customers?page=${page}&size=${pageSize}&sort=${sort?.key ?? ''}&order=${sort?.direction ?? ''}`, {
           signal,
         }).then((answer) => answer.json()) // { rows, total }
       }
       pageSizes={[10, 25, 50]}
       activatable
-      onRowActivate={(patient) => onOpen(patient.id)}
+      onRowActivate={(customer) => onOpen(customer.id)}
     />
   );
 }
@@ -62,17 +62,17 @@ const columns = [
 async function load({ page, pageSize, sort }, { signal }) {
   const order = sort?.direction ?? '';
   const query = new URLSearchParams({ page, size: pageSize, sort: sort?.key ?? '', order });
-  const answer = await fetch(`/patients?${query}`, { signal });
+  const answer = await fetch(`/customers?${query}`, { signal });
   return answer.json(); // { rows, total }
 }
 
-const open = (patient) => location.assign(`/patients/${patient.id}`);
+const open = (customer) => location.assign(`/customers/${customer.id}`);
 </script>
 
 <template>
-  <DataTable label="Patients" :columns="columns" :load="load" activatable @row-activate="open">
+  <DataTable label="Customers" :columns="columns" :load="load" activatable @row-activate="open">
     <template #cell="{ record, column, value }">
-      <a v-if="column.key === 'name'" :href="`/patients/${record.id}`">{{ value }}</a>
+      <a v-if="column.key === 'name'" :href="`/customers/${record.id}`">{{ value }}</a>
       <template v-else>{{ value }}</template>
     </template>
   </DataTable>
@@ -93,22 +93,22 @@ const open = (patient) => location.assign(`/patients/${patient.id}`);
   async function load({ page, pageSize, sort }, { signal }) {
     const order = sort?.direction ?? '';
     const query = new URLSearchParams({ page, size: pageSize, sort: sort?.key ?? '', order });
-    const answer = await fetch(`/patients?${query}`, { signal });
+    const answer = await fetch(`/customers?${query}`, { signal });
     return answer.json(); // { rows, total }
   }
 
-  const open = (patient) => location.assign(`/patients/${patient.id}`);
+  const open = (customer) => location.assign(`/customers/${customer.id}`);
 </script>
 
 {#snippet cell(record, { column, value })}
   {#if column.key === 'name'}
-    <a href={`/patients/${record.id}`}>{value}</a>
+    <a href={`/customers/${record.id}`}>{value}</a>
   {:else}
     {value}
   {/if}
 {/snippet}
 
-<DataTable label="Patients" {columns} {load} {cell} activatable onRowActivate={open} />
+<DataTable label="Customers" {columns} {load} {cell} activatable onRowActivate={open} />
 ```
 
 ### Angular
@@ -118,10 +118,10 @@ import { Component } from '@angular/core';
 import { DataTable, TableCellTemplate, type TableQuery, type TableResult } from '@luanui/angular';
 
 @Component({
-  selector: 'app-patients',
+  selector: 'app-customers',
   imports: [DataTable, TableCellTemplate],
   template: `<lu-data-table
-    label="Patients"
+    label="Customers"
     [columns]="columns"
     [load]="load"
     [activatable]="true"
@@ -129,14 +129,14 @@ import { DataTable, TableCellTemplate, type TableQuery, type TableResult } from 
   >
     <ng-template luCell let-record let-column="column" let-value="value">
       @if (column.key === 'name') {
-        <a [href]="'/patients/' + record.id">{{ value }}</a>
+        <a [href]="'/customers/' + record.id">{{ value }}</a>
       } @else {
         {{ value }}
       }
     </ng-template>
   </lu-data-table>`,
 })
-export class Patients {
+export class Customers {
   columns = [
     { key: 'name', title: 'Name', sortable: true },
     { key: 'phone', title: 'Phone' },
@@ -152,12 +152,12 @@ export class Patients {
       sort: sort?.key ?? '',
       order: sort?.direction ?? '',
     });
-    const answer = await fetch(`/patients?${query}`, { signal });
+    const answer = await fetch(`/customers?${query}`, { signal });
     return answer.json();
   };
 
-  open(patient: { id: number }) {
-    location.assign(`/patients/${patient.id}`);
+  open(customer: { id: number }) {
+    location.assign(`/customers/${customer.id}`);
   }
 }
 ```
@@ -165,7 +165,7 @@ export class Patients {
 ### Web Components
 
 ```html
-<lu-data-table label="Patients"></lu-data-table>
+<lu-data-table label="Customers"></lu-data-table>
 
 <script type="module">
   import '@luanui/webcomponent';
@@ -178,18 +178,18 @@ export class Patients {
   table.load = async ({ page, pageSize, sort }, { signal }) => {
     const order = sort?.direction ?? '';
     const query = new URLSearchParams({ page, size: pageSize, sort: sort?.key ?? '', order });
-    const answer = await fetch(`/patients?${query}`, { signal });
+    const answer = await fetch(`/customers?${query}`, { signal });
     return answer.json(); // { rows, total }
   };
-  table.renderCell = (patient, { column, value }) => {
+  table.renderCell = (customer, { column, value }) => {
     if (column.key !== 'name') return String(value ?? '');
     const link = document.createElement('a');
-    link.href = `/patients/${patient.id}`;
+    link.href = `/customers/${customer.id}`;
     link.textContent = value;
     return link;
   };
   table.activatable = true;
-  table.onRowActivate = (patient) => location.assign(`/patients/${patient.id}`);
+  table.onRowActivate = (customer) => location.assign(`/customers/${customer.id}`);
 </script>
 ```
 
@@ -206,7 +206,7 @@ Give them in one of two ways:
 `load` is called again only when the page, its size or the order changes. Only the answer to the last question is used,
 and the previous one is canceled through `signal`. After a filter or a save, change `reloadKey` to ask for the same page
 again. Changing the function alone asks nothing, so it may be written inside the markup. **Whatever the function reads
-besides its arguments, such as a search text or the patient whose exams are listed, must be in `reloadKey`**, or the
+besides its arguments, such as a search text or the customer whose orders are listed, must be in `reloadKey`**, or the
 records of before stay on screen.
 
 While a page is on its way, the previous one stays, faded, and its records cannot be marked or activated. An empty list,
@@ -230,7 +230,7 @@ does with the keys may then reach records the person no longer sees**, so the pe
 - While something is marked, a button beside the count clears every mark, those of other pages and of records that are
   gone included. It calls `onSelectionChange` with no keys. It is not shown without `selectable`.
 
-To show another list, such as that of another patient, still give the table a new element (a `key` in React or Vue) or
+To show another list, such as that of another customer, still give the table a new element (a `key` in React or Vue) or
 clear `selected`, so that the marks of one are not carried to the other.
 
 `onSelectionChange` receives `{ keys, rows }`: the keys of every marked record, of any page, and the records the table
@@ -286,9 +286,9 @@ In React they return React content. In Web Components they return a text or an e
 ```jsx
 <DataTable
   columns={columns}
-  rows={patients}
-  renderCell={(patient, { column, value }) =>
-    column.key === 'name' ? <a href={`/patients/${patient.id}`}>{value}</a> : value
+  rows={customers}
+  renderCell={(customer, { column, value }) =>
+    column.key === 'name' ? <a href={`/customers/${customer.id}`}>{value}</a> : value
   }
 />
 ```

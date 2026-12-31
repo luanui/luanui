@@ -1,6 +1,6 @@
 # Signature Input
 
-A signature drawn with a finger, a pen or a mouse, such as on a consent form on a tablet.
+A signature drawn with a finger, a pen or a mouse, such as on a contract or a delivery receipt on a tablet.
 
 > The packages are not on npm yet. The imports below show how they will be used.
 
@@ -11,12 +11,12 @@ import { SignatureInput } from '@luanui/react';
 import '@luanui/react/theme.css';
 import '@luanui/react/signature-input.css';
 
-export function Consent({ onSign }) {
+export function Contract({ onSign }) {
   return (
     <>
-      <label htmlFor="consent">Signature of the patient</label>
+      <label htmlFor="contract">Your signature</label>
       <SignatureInput
-        inputId="consent"
+        inputId="contract"
         name="signature"
         required
         allowTyping
@@ -49,8 +49,8 @@ const signature = ref(null);
 </script>
 
 <template>
-  <label for="consent">Signature of the patient</label>
-  <SignatureInput v-model="signature" input-id="consent" required allow-typing />
+  <label for="contract">Your signature</label>
+  <SignatureInput v-model="signature" input-id="contract" required allow-typing />
 </template>
 ```
 
@@ -63,10 +63,10 @@ const signature = ref(null);
   let value = $state.raw(null);
 </script>
 
-<label for="consent">Signature of the patient</label>
+<label for="contract">Your signature</label>
 <SignatureInput
   {value}
-  inputId="consent"
+  inputId="contract"
   required
   allowTyping
   onValueChange={(change) => (value = change.value)}
@@ -83,17 +83,17 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { SignatureInput, SignatureInputForms, type SignatureValue } from '@luanui/angular';
 
 @Component({
-  selector: 'app-consent',
+  selector: 'app-contract',
   imports: [SignatureInput, SignatureInputForms, ReactiveFormsModule],
-  template: `<label for="consent">Signature of the patient</label>
+  template: `<label for="contract">Your signature</label>
     <lu-signature-input
-      inputId="consent"
+      inputId="contract"
       [required]="true"
       [allowTyping]="true"
       [formControl]="signature"
     />`,
 })
-export class Consent {
+export class Contract {
   signature = new FormControl<SignatureValue | string | null>(null);
 }
 ```
@@ -105,9 +105,9 @@ A control without a required signature is invalid, with the error `{ signature: 
 In a plain form, without script for the value:
 
 ```html
-<form method="post" action="/consent" enctype="multipart/form-data">
-  <label for="consent">Signature of the patient</label>
-  <lu-signature-input input-id="consent" name="signature"></lu-signature-input>
+<form method="post" action="/contract" enctype="multipart/form-data">
+  <label for="contract">Your signature</label>
+  <lu-signature-input input-id="contract" name="signature"></lu-signature-input>
   <button>Send</button>
 </form>
 

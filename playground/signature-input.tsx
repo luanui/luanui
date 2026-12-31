@@ -121,12 +121,12 @@ export function SignatureInputPage() {
   return (
     <ComponentPage
       title="Signature Input"
-      about="A signature drawn with a finger, a pen or a mouse, such as on a consent form."
+      about="A signature drawn with a finger, a pen or a mouse, such as on a contract."
       demo={<Playground />}
       usage={{
         component: 'SignatureInput',
         tag: 'lu-signature-input',
-        example: 'ConsentSignature',
+        example: 'ContractSignature',
         styles: ['signature-input'],
         extra: { option: 'allowTyping', code: 'true' },
         type: 'SignatureValue',

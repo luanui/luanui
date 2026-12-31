@@ -13,45 +13,45 @@ export const dataTableSections = [
   ['keyboard', 'Keyboard'],
 ];
 
-interface Patient {
+interface Customer {
   id: number;
   name: string;
   city: string;
-  age: number;
+  orders: number;
 }
 
 const names = ['Ana', 'Bruno', 'Carla', 'Davi', 'Elisa', 'Felipe', 'Gabriela', 'Heitor'];
 const surnames = ['Almeida', 'Barbosa', 'Cardoso', 'Dias', 'Esteves', 'Ferreira', 'Gomes'];
 const cities = ['Recife', 'Curitiba', 'Fortaleza', 'Salvador', 'Belém'];
-const patients: Patient[] = Array.from({ length: 537 }, (_, at) => ({
+const customers: Customer[] = Array.from({ length: 537 }, (_, at) => ({
   id: at + 1,
   name: `${names[at % names.length]} ${surnames[at % surnames.length]}`,
   city: cities[at % cities.length],
-  age: 4 + ((at * 37) % 83),
+  orders: (at * 37) % 83,
 }));
 
 const columns = [
   { key: 'name', title: 'Name', sortable: true },
   { key: 'city', title: 'City', sortable: true },
-  { key: 'age', title: 'Age', align: 'end' as const, width: 80, sortable: true },
+  { key: 'orders', title: 'Orders', align: 'end' as const, width: 90, sortable: true },
 ];
 
 /** Answers like a server: after a moment, only the page asked for. */
 function ask(
-  query: { page: number; pageSize: number; sort: { key: string; direction: string } | null },
+  query: { porders: number; pageSize: number; sort: { key: string; direction: string } | null },
   fail: boolean,
 ) {
   const { page, pageSize, sort } = query;
-  const list = [...patients];
+  const list = [...customers];
   if (sort) {
-    const key = sort.key as keyof Patient;
+    const key = sort.key as keyof Customer;
     const way = sort.direction === 'desc' ? -1 : 1;
     list.sort(
       (a, b) => way * String(a[key]).localeCompare(String(b[key]), undefined, { numeric: true }),
     );
   }
   const rows = list.slice((page - 1) * pageSize, page * pageSize);
-  return new Promise<{ rows: Patient[]; total: number }>((resolve, reject) =>
+  return new Promise<{ rows: Customer[]; total: number }>((resolve, reject) =>
     setTimeout(() => {
       if (fail) reject(new Error('The server did not answer'));
       else resolve({ rows, total: list.length });
@@ -104,9 +104,9 @@ function Playground() {
   );
 
   const code = [
-    'label="Patients"',
+    'label="Customers"',
     'columns={columns}',
-    set.source === 'load' ? 'load={load}' : 'rows={patients}',
+    set.source === 'load' ? 'load={load}' : 'rows={customers}',
     'pageSizes={[5, 10, 25]}',
     set.selectable && 'selectable',
     set.activatable && 'activatable',
@@ -122,10 +122,10 @@ function Playground() {
         <div className="stage">
           <DataTable
             key={set.source}
-            label="Patients"
+            label="Customers"
             columns={columns}
             load={set.source === 'load' ? (query) => ask(query, failing.current) : undefined}
-            rows={set.source === 'rows' ? patients : undefined}
+            rows={set.source === 'rows' ? customers : undefined}
             reloadKey={reload}
             pageSizes={[5, 10, 25]}
             selectable={set.selectable}
@@ -136,7 +136,7 @@ function Playground() {
             {...(set.templates && {
               renderCell: (row, { column, value }) =>
                 column.key === 'name' ? (
-                  <a href={`#patient-${(row as Patient).id}`}>{String(value)}</a>
+                  <a href={`#customer-${(row as Customer).id}`}>{String(value)}</a>
                 ) : (
                   String(value)
                 ),
@@ -181,9 +181,9 @@ import '@luanui/react/theme.css';
 import '@luanui/react/data-table.css';
 
 <DataTable
-  label="Patients"
+  label="Customers"
   columns={[{ key: 'name', title: 'Name', sortable: true }]}
-  load={({ page, pageSize, sort }, { signal }) => findPatients(page, pageSize, sort, signal)}
+  load={({ page, pageSize, sort }, { signal }) => findCustomers(page, pageSize, sort, signal)}
 />`;
 
 const options = [
@@ -225,7 +225,7 @@ export function DataTablePage() {
     <>
       <div className="hero">
         <h1>Data Table</h1>
-        <p>Records in columns, page by page, such as the list of patients.</p>
+        <p>Records in columns, page by page, such as a list of customers.</p>
       </div>
       <section id="playground" aria-label="Playground">
         <Playground />

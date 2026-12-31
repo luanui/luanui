@@ -305,6 +305,16 @@ h3 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 17rem;
 }
+/* The options go under a component that needs the whole width, such as the columns of the Schedule. */
+.demo.below {
+  grid-template-columns: minmax(0, 1fr);
+}
+.demo.below .controls {
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.625rem 2rem;
+  border-top: 1px solid var(--line);
+  border-left: 0;
+}
 .stage {
   display: flex;
   flex-direction: column;

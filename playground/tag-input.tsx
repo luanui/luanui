@@ -7,15 +7,15 @@ import { card, chip } from './samples';
 
 export const tagInputSections = sectionsOf('Sub-search and buttons', [], false);
 
-const allergies = [
-  { id: 1, name: 'Penicillin', details: 'Antibiotic' },
-  { id: 2, name: 'Dipyrone', details: 'Analgesic' },
-  { id: 3, name: 'Ibuprofen', details: 'Anti-inflammatory' },
-  { id: 4, name: 'Latex', details: 'Material' },
-  { id: 5, name: 'Iodine', details: 'Contrast' },
-  { id: 6, name: 'Lactose', details: 'Food' },
-  { id: 7, name: 'Peanut', details: 'Food' },
-  { id: 8, name: 'Dust mite', details: 'Environment' },
+const skills = [
+  { id: 1, name: 'TypeScript', details: 'Language' },
+  { id: 2, name: 'Python', details: 'Language' },
+  { id: 3, name: 'SQL', details: 'Language' },
+  { id: 4, name: 'Design', details: 'Practice' },
+  { id: 5, name: 'Accessibility', details: 'Practice' },
+  { id: 6, name: 'Testing', details: 'Practice' },
+  { id: 7, name: 'Sales', details: 'Business' },
+  { id: 8, name: 'Photography', details: 'Creative' },
 ];
 
 const initial = {
@@ -42,10 +42,10 @@ function Playground() {
     <Demo
       demo={demo}
       component="TagInput"
-      label="Allergies"
-      id="allergies"
+      label="Skills"
+      id="skills"
       code={[
-        'options={allergies}',
+        'options={skills}',
         set.mode !== 'lookup' && `mode="${set.mode}"`,
         set.allow !== 'records' && `allow="${set.allow}"`,
         set.templates && 'renderTag={(record) => <Chip record={record} />}',
@@ -78,9 +78,9 @@ function Playground() {
     >
       <TagInput
         key={set.allow}
-        inputId="allergies"
-        name="allergy"
-        options={allergies}
+        inputId="skills"
+        name="skill"
+        options={skills}
         mode={set.mode as 'lookup'}
         allow={set.allow as 'both'}
         max={Number(set.max) || undefined}
@@ -137,14 +137,14 @@ export function TagInputPage() {
   return (
     <ComponentPage
       title="Tag Input"
-      about="Several records or words, shown as tags, such as the allergies of a patient."
+      about="Several records or words, shown as tags, such as the skills of a person."
       demo={<Playground />}
       usage={{
         component: 'TagInput',
         tag: 'lu-tag-input',
-        example: 'AllergiesField',
+        example: 'SkillsField',
         styles: ['lookup', 'tag-input'],
-        extra: { option: 'options', code: "['Latex', 'Iodine']", uses: 'subSearch' },
+        extra: { option: 'options', code: "['Design', 'Testing']", uses: 'subSearch' },
         type: 'string[]',
       }}
       options={options}

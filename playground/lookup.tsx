@@ -3,28 +3,28 @@ import { useMemo } from 'react';
 import { Lookup, subSearch, type SearchPlace } from '../packages/react/src/index';
 import { common, ComponentPage, Demo, languages, sectionsOf, singleOptions, useDemo } from './kit';
 import { card } from './samples';
-import { cities, failing, findPatients, searchPatients } from './server';
+import { cities, failing, findCustomers, searchCustomers } from './server';
 
 export const lookupSections = sectionsOf('Sub-search and buttons', [], false);
 
-const drugs = [
-  { id: 'dip', name: 'Dipirona', details: '500 mg', group: 'Analgesics' },
-  { id: 'par', name: 'Paracetamol', details: '750 mg', group: 'Analgesics' },
-  { id: 'ibu', name: 'Ibuprofeno', details: '400 mg', group: 'Anti-inflammatories' },
-  { id: 'nim', name: 'Nimesulida', details: '100 mg', group: 'Anti-inflammatories' },
-  { id: 'amo', name: 'Amoxicilina', details: '500 mg', group: 'Antibiotics' },
+const products = [
+  { id: 'desk', name: 'Standing desk', details: '140 × 70 cm', group: 'Furniture' },
+  { id: 'chair', name: 'Office chair', details: 'Black', group: 'Furniture' },
+  { id: 'screen', name: 'Monitor', details: '27 inches', group: 'Electronics' },
+  { id: 'keys', name: 'Keyboard', details: 'Wireless', group: 'Electronics' },
+  { id: 'book', name: 'Notebook', details: 'A5, dotted', group: 'Stationery' },
   {
-    id: 'azi',
-    name: 'Azitromicina',
+    id: 'pen',
+    name: 'Gel pen',
     details: 'Out of stock',
-    group: 'Antibiotics',
+    group: 'Stationery',
     disabled: true,
   },
 ];
 
 const initial = {
   ...common,
-  data: 'server, 100,000 patients',
+  data: 'server, 100,000 customers',
   mode: 'select',
   'sub-search': 'modal',
   searchButton: true,
@@ -42,16 +42,16 @@ const citySelect = () => {
   return select;
 };
 const yearInput = () =>
-  Object.assign(document.createElement('input'), { type: 'number', placeholder: '1975' });
+  Object.assign(document.createElement('input'), { type: 'number', placeholder: '2020' });
 
-/** The sub-search of the patients, with two filters. */
-export const patientSearch = (place: SearchPlace) =>
+/** The sub-search of the customers, with two filters. */
+export const customerSearch = (place: SearchPlace) =>
   subSearch({
     place,
-    title: 'Find a patient',
+    title: 'Find a customer',
     filters: [
       { name: 'city', label: 'City', input: citySelect },
-      { name: 'year', label: 'Year of birth', input: yearInput },
+      { name: 'year', label: 'Customer since (year)', input: yearInput },
     ],
   });
 
@@ -61,7 +61,7 @@ function Playground() {
   const remote = set.data.startsWith('server');
   const place = set['sub-search'];
   const finder = useMemo(
-    () => (place === 'off' ? undefined : patientSearch(place as SearchPlace)),
+    () => (place === 'off' ? undefined : customerSearch(place as SearchPlace)),
     [place],
   );
   const actions = useMemo(
@@ -82,11 +82,11 @@ function Playground() {
     <Demo
       demo={demo}
       component="Lookup"
-      label={remote ? 'Patient' : 'Medication'}
+      label={remote ? 'Customer' : 'Product'}
       id="record"
       code={[
-        remote ? 'search={searchPatients}' : 'options={medications}',
-        remote && 'find={findPatients}',
+        remote ? 'search={searchCustomers}' : 'options={products}',
+        remote && 'find={findCustomers}',
         set.mode !== 'select' && `mode="${set.mode}"`,
         set.deliver !== 'id' && 'deliver="record"',
         set.keepDetails && 'keepDetails',
@@ -104,7 +104,7 @@ function Playground() {
       ]}
       controls={
         <>
-          {demo.select('data', ['server, 100,000 patients', 'list of medications'])}
+          {demo.select('data', ['server, 100,000 customers', 'list of products'])}
           {demo.select('mode', ['select', 'lookup'])}
           {demo.select('sub-search', ['off', 'modal', 'side', 'list', 'full'])}
           {demo.check('searchButton')}
@@ -128,9 +128,9 @@ function Playground() {
         key={`${set.data} ${set.deliver}`}
         inputId="record"
         name="record"
-        options={remote ? undefined : drugs}
-        search={remote ? searchPatients : undefined}
-        find={remote ? findPatients : undefined}
+        options={remote ? undefined : products}
+        search={remote ? searchCustomers : undefined}
+        find={remote ? findCustomers : undefined}
         mode={set.mode as 'select'}
         deliver={set.deliver as 'id'}
         keepDetails={set.keepDetails}
@@ -205,7 +205,7 @@ export const chooserEvents = [
 export const chooserExtras = [
   ['`subSearch({ place })`', '`modal`, `side`, `list` or `full`.'],
   ['`subSearch({ filters })`', 'Any input as a filter. Its value goes to your search.'],
-  ['`subSearch({ steps })`', 'One choice limits the next, such as clinic and professional.'],
+  ['`subSearch({ steps })`', 'One choice limits the next, such as country and city.'],
   ['`subSearch({ areas, content })`', 'Replaces one area, or everything.'],
   ['`actions={[{ label, run }]}`', 'A button beside the input, in the list or in the sub-search.'],
 ];
@@ -226,7 +226,7 @@ export function LookupPage() {
       usage={{
         component: 'Lookup',
         tag: 'lu-lookup',
-        example: 'PatientField',
+        example: 'CustomerField',
         styles: ['lookup'],
         extra: { option: 'options', code: "['Recife', 'Belém']", uses: 'subSearch' },
         type: 'string',

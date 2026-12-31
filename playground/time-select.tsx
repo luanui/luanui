@@ -46,7 +46,7 @@ function Playground() {
     <Demo
       demo={demo}
       component="TimeSelect"
-      label="Appointment time"
+      label="Booking time"
       id="slot"
       code={[
         ...demo.code,
@@ -123,12 +123,12 @@ export function TimeSelectPage() {
   return (
     <ComponentPage
       title="Time Select"
-      about="A time of day chosen from a list, such as an appointment slot."
+      about="A time of day chosen from a list, such as a booking slot."
       demo={<Playground />}
       usage={{
         component: 'TimeSelect',
         tag: 'lu-time-select',
-        example: 'AppointmentTime',
+        example: 'BookingTime',
         styles: ['date-input', 'time-select'],
         extra: { option: 'addons', code: '[clearButton()]', uses: 'clearButton' },
       }}

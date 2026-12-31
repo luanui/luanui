@@ -81,7 +81,7 @@ function Playground() {
     <Demo
       demo={demo}
       component="DateTimeInput"
-      label="Appointment"
+      label="Meeting"
       id="starts"
       code={[
         ...demo.code,
@@ -187,7 +187,7 @@ export function DateTimeInputPage() {
   return (
     <ComponentPage
       title="Date Time Input"
-      about="A date with a time, such as an appointment, kept in UTC and shown in local time."
+      about="A date with a time, such as a meeting, kept in UTC and shown in local time."
       demo={<Playground />}
       usage={{
         component: 'DateTimeInput',

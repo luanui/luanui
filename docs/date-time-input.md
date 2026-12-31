@@ -1,6 +1,6 @@
 # Date Time Input
 
-A field for a date with a time, such as an appointment. By default it receives and delivers UTC and shows the time of
+A field for a date with a time, such as a meeting. By default it receives and delivers UTC and shows the time of
 the device.
 
 > The packages are not on npm yet. The imports below show how they will be used.
@@ -49,7 +49,7 @@ For 24 December 2026, 14:30 in Sao Paulo:
 | UTC | None | `"2026-12-24T17:30:00Z"` |
 | Local time with its offset | `outputZone="local"` | `"2026-12-24T14:30:00-03:00"` |
 | Local time without offset | `outputFormat={aspNetDateTime}`, `outputZone="local"` | `"2026-12-24T14:30:00"` |
-| The time of a clinic | `displayZone` and `outputZone` with its name | `"2026-12-24T14:30:00-03:00"` |
+| The time of a store | `displayZone` and `outputZone` with its name | `"2026-12-24T14:30:00-03:00"` |
 
 A value with an offset, such as `Z` or `-03:00`, is read with that offset. To receive local time without offset back,
 give `valueZone="local"` too.

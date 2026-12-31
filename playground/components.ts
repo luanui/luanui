@@ -12,7 +12,7 @@ export const categories: { name: string; components: Component[] }[] = [
       { name: 'Date Input', about: 'A date, such as a date of birth.', path: 'date-input' },
       {
         name: 'Date Time Input',
-        about: 'A date with a time, such as an appointment.',
+        about: 'A date with a time, such as a meeting.',
         path: 'date-time-input',
       },
       { name: 'Time Input', about: 'A time of day, typed.', path: 'time-input' },
@@ -27,7 +27,7 @@ export const categories: { name: string; components: Component[] }[] = [
         about: 'A period within a day, such as working hours.',
         path: 'time-range',
       },
-      { name: 'Schedule', about: 'Appointments by day and week.', path: 'schedule' },
+      { name: 'Schedule', about: 'Meetings and bookings by day and week.', path: 'schedule' },
     ],
   },
   {

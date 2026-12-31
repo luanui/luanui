@@ -20,7 +20,7 @@ function Preview() {
   const addons = useMemo(() => [clearButton()], []);
   return (
     <div className="card preview">
-      <label htmlFor="preview">Next appointment</label>
+      <label htmlFor="preview">Delivery date</label>
       <DateInput
         inputId="preview"
         value={value}

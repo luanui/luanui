@@ -16,17 +16,17 @@ import { Lookup } from '@luanui/react';
 import '@luanui/react/theme.css';
 import '@luanui/react/lookup.css';
 
-export function Patient({ value, onSave }) {
+export function Customer({ value, onSave }) {
   return (
     <Lookup
       value={value} // the identifier
       search={async ({ text, page, size, signal }) => {
-        const response = await fetch(`/patients?q=${encodeURIComponent(text)}&page=${page}&size=${size}`, {
+        const response = await fetch(`/customers?q=${encodeURIComponent(text)}&page=${page}&size=${size}`, {
           signal,
         });
         return response.json(); // { records: [{ id, name, details }], more: true }
       }}
-      find={async (ids) => (await fetch(`/patients?ids=${ids.join(',')}`)).json()}
+      find={async (ids) => (await fetch(`/customers?ids=${ids.join(',')}`)).json()}
       keepDetails
       onChange={({ value, record }) => onSave(value, record)}
     />
@@ -110,10 +110,10 @@ keep the context of the application and follow its state. Without a template, th
 ```jsx
 // React
 <Lookup
-  options={patients}
-  renderOption={(patient) => (
+  options={customers}
+  renderOption={(customer) => (
     <div>
-      <img src={patient.photo} alt="" width="32" /> {patient.name}
+      <img src={customer.photo} alt="" width="32" /> {customer.name}
     </div>
   )}
 />
@@ -121,21 +121,21 @@ keep the context of the application and follow its state. Without a template, th
 
 ```vue
 <!-- Vue -->
-<Lookup :options="patients">
+<Lookup :options="customers">
   <template #option="{ record }"><img :src="record.photo" alt="" /> {{ record.name }}</template>
 </Lookup>
 ```
 
 ```html
 <!-- Angular, with `imports: [Lookup, LookupTemplates]` -->
-<lu-lookup [options]="patients">
+<lu-lookup [options]="customers">
   <ng-template luOption let-record><img [src]="record.photo" alt="" /> {{ record.name }}</ng-template>
 </lu-lookup>
 ```
 
 ```svelte
 <!-- Svelte -->
-<Lookup options={patients}>
+<Lookup options={customers}>
   {#snippet option(record)}<img src={record.photo} alt="" /> {record.name}{/snippet}
 </Lookup>
 ```
@@ -143,10 +143,10 @@ keep the context of the application and follow its state. Without a template, th
 A Web Component takes functions that return an element or a text:
 
 ```js
-lookup.renderOption = (patient) => {
-  const image = Object.assign(new Image(32, 32), { src: patient.photo, alt: '' });
+lookup.renderOption = (customer) => {
+  const image = Object.assign(new Image(32, 32), { src: customer.photo, alt: '' });
   const node = document.createElement('div');
-  node.append(image, ` ${patient.name}`);
+  node.append(image, ` ${customer.name}`);
   return node;
 };
 ```
@@ -169,7 +169,7 @@ const finder = subSearch({
   filters: [{ name: 'city', label: 'City' }],
 });
 
-<Lookup search={searchPatients} subSearch={finder} />;
+<Lookup search={searchCustomers} subSearch={finder} />;
 ```
 
 | Option | Default | Meaning |
@@ -197,7 +197,7 @@ and then confirmed.
 ```js
 actions={[
   {
-    label: 'New patient',
+    label: 'New customer',
     places: ['list'], // 'field' (default), 'list' or 'search'
     hidden: (record) => false,
     disabled: (record) => false,

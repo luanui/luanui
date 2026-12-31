@@ -8,15 +8,15 @@ export const numberInputSections = sectionsOf('Extras', [], false);
 const initial = {
   ...common,
   language: 'pt-BR',
-  kind: 'weight',
+  kind: 'price',
   negative: false,
   thousands: false,
   fromSmallest: false,
 };
 
 const kinds = {
-  weight: { unit: 'kg', decimals: 1, step: '0.5' },
   price: { currency: 'BRL' },
+  weight: { unit: 'kg', decimals: 1, step: '0.5' },
   plain: {},
 };
 
@@ -107,7 +107,7 @@ export function NumberInputPage() {
   return (
     <ComponentPage
       title="Number Input"
-      about="An exact decimal number, such as a weight or a price."
+      about="An exact decimal number, such as a price or a quantity."
       demo={<Playground />}
       usage={{
         component: 'NumberInput',

@@ -11,7 +11,7 @@ import { AttachmentInput, photo } from '@luanui/react';
 import '@luanui/react/theme.css';
 import '@luanui/react/attachment-input.css';
 
-export function Exams({ saved }) {
+export function Documents({ saved }) {
   return (
     <AttachmentInput
       value={saved} // [{ id: 7, name: 'old.pdf', url: '/files/7' }]
@@ -109,13 +109,13 @@ import {
 } from '@luanui/angular';
 
 @Component({
-  selector: 'app-exams',
+  selector: 'app-documents',
   imports: [AttachmentInput, AttachmentInputForms, AttachmentItem, ReactiveFormsModule],
   template: `<lu-attachment-input [formControl]="files" [multiple]="true" [upload]="upload">
     <ng-template luItem let-file let-status="status">{{ file.name }} ({{ status }})</ng-template>
   </lu-attachment-input>`,
 })
-export class Exams {
+export class Documents {
   files = new FormControl<(SavedFile | Attachment)[] | null>([
     { id: 7, name: 'old.pdf', url: '/files/7' },
   ]);

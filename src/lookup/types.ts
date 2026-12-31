@@ -36,7 +36,7 @@ export interface ActionContext {
   close(): void;
 }
 
-/** A button of the application, such as "New patient". */
+/** A button of the application, such as "New customer". */
 export interface LookupAction {
   label: string;
   run(context: ActionContext): void;

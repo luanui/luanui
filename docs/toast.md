@@ -1,6 +1,6 @@
 # Toast
 
-Short messages over the screen, such as "Appointment saved", shown from anywhere in the application.
+Short messages over the screen, such as "Changes saved", shown from anywhere in the application.
 
 > The packages are not on npm yet. The imports below show how they will be used.
 
@@ -11,9 +11,9 @@ import { toast } from '@luanui/react';
 import '@luanui/react/theme.css';
 import '@luanui/react/toaster.css';
 
-toast.success('Appointment saved');
-toast.error('Not saved', { title: 'Appointment' });
-toast({ text: 'Appointment removed', action: { label: 'Undo', run: restore } });
+toast.success('Changes saved');
+toast.error('Not saved', { title: 'Project' });
+toast({ text: 'Item removed', action: { label: 'Undo', run: restore } });
 
 const sending = toast({ text: 'Sending', duration: 0 });
 await send();
@@ -50,7 +50,7 @@ import { Toaster, toast } from '@luanui/vue';
 </script>
 
 <template>
-  <button type="button" @click="toast.success('Appointment saved')">Save</button>
+  <button type="button" @click="toast.success('Changes saved')">Save</button>
 
   <Toaster position="top">
     <template #message="{ record }">
@@ -71,7 +71,7 @@ import { Toaster, toast } from '@luanui/vue';
   <b>{shown.text}</b>
 {/snippet}
 
-<button type="button" onclick={() => toast.success('Appointment saved')}>Save</button>
+<button type="button" onclick={() => toast.success('Changes saved')}>Save</button>
 
 <Toaster position="top" {message} />
 ```
@@ -92,7 +92,7 @@ import { ToastMessageTemplate, Toaster, toast } from '@luanui/angular';
 })
 export class App {
   save() {
-    toast.success('Appointment saved');
+    toast.success('Changes saved');
   }
 }
 ```
@@ -111,7 +111,7 @@ export class App {
     content.textContent = message.text;
     return content;
   };
-  document.querySelector('button').onclick = () => toast.success('Appointment saved');
+  document.querySelector('button').onclick = () => toast.success('Changes saved');
 </script>
 ```
 
