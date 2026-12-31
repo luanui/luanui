@@ -3,6 +3,7 @@ import {
   browserEvent,
   erasesForward,
   followReset,
+  isFinished,
   isOn,
   type Link,
   showReason,
@@ -78,4 +79,14 @@ describe('followReset', () => {
     await wait();
     expect(onInput).not.toHaveBeenCalled();
   });
+});
+
+test('typing inside a shadow root is not finished', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const field = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('input'));
+  field.focus();
+  expect(isFinished(new Event('input'), field)).toBe(false);
+  field.blur();
+  expect(isFinished(new Event('input'), field)).toBe(true);
+  host.remove();
 });

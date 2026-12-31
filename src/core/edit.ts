@@ -1,3 +1,4 @@
+import { pad } from './calendar-date';
 import { type Field, splitText, writeText } from './format';
 
 export interface Edit {
@@ -13,6 +14,17 @@ interface Draft {
 }
 
 const ISO = /^\s*(\d{4})-(\d\d)-(\d\d)\s*$/;
+// An hour of 12 with its half of the day, such as "5:00 PM".
+const HALF =
+  /(?<![\d:])(1[0-2]|0?[1-9])(:[0-5]\d(?::[0-5]\d)?)\s*([ap])\.?(?:m\.?)?(?![\p{L}\p{N}])/giu;
+
+/** A field of 24 hours writes the hour that was meant, instead of dropping its half. */
+function in24Hours(text: string, fields: Field[]): string {
+  if (!fields.some((field) => field.kind === 'H')) return text;
+  return text.replace(HALF, (_, hour, rest, half) => {
+    return pad((+hour % 12) + (/p/i.test(half) ? 12 : 0), 2) + rest;
+  });
+}
 
 function locate(parts: string[], fields: Field[], position: number): Draft {
   let index = 0;
@@ -33,11 +45,13 @@ function insert(draft: Draft, added: string, fields: Field[]): void {
     const size = fields[draft.index].size;
     const part = parts[draft.index];
     if (/\d/.test(char)) {
-      if (draft.offset === size) {
-        if (draft.index === fields.length - 1) continue;
+      if (draft.offset === size && draft.index < fields.length - 1) {
         draft.index++;
         draft.offset = 0;
       }
+      // Digits after the half of the day are of another time, which must not mix with this one.
+      if (fields[draft.index].kind === 'a') break;
+      if (draft.offset === size) continue;
       const current = parts[draft.index];
       // A full field has no room, so the digit takes the place of the next one.
       const full = current.length === fields[draft.index].size;
@@ -100,12 +114,17 @@ export function editText(
   }
   while (start < end && start < caret && previous[start] === raw[start]) start++;
   const removed = previous.slice(start, end);
-  const added = raw.slice(start, caret);
+  let added = raw.slice(start, caret);
+  let full = raw;
+  if (added.length > 1) {
+    added = in24Hours(added, fields);
+    full = in24Hours(raw, fields);
+  }
 
   // Pasting over everything may keep the first characters, so `added` may not have the whole date.
   // What is typed one character at a time is never completed, even when it already reads as a value.
   const text =
-    added.length > 1 && ((caret === raw.length && whole(raw, fields)) || whole(added, fields));
+    added.length > 1 && ((caret === raw.length && whole(full, fields)) || whole(added, fields));
   if (text) return { text, caret: text.length };
 
   const empty = fields.map(() => '');

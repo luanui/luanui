@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { editText } from '../../src/core/edit';
-import { parseFormat } from '../../src/core/format';
+import { editText, type WholeText } from '../../src/core/edit';
+import { parseDateTimeFormat } from '../../src/core/date-time';
+import { type Field, parseFormat } from '../../src/core/format';
+import { parseTimeFormat, wholeTime } from '../../src/core/time-of-day';
 
 const slashes = parseFormat('dd/MM/yyyy');
 
@@ -161,5 +163,39 @@ test('a change that does not match the cursor replaces the whole text', () => {
   expect(editText('01/01/2000', '24/12/2026', 3, slashes, false)).toEqual({
     text: '24/12/2026',
     caret: 10,
+  });
+});
+
+// A time changed without a word is the worst a paste can do.
+describe('pasting a time with its half of the day', () => {
+  const twelve = parseTimeFormat('hh:mm a');
+  const full = parseTimeFormat('HH:mm');
+  const dated = parseDateTimeFormat('dd/MM/yyyy HH:mm');
+  const paste = (pasted: string, fields: Field[], whole?: WholeText) =>
+    editText('', pasted, pasted.length, fields, false, whole).text;
+
+  test.each([
+    // What follows the first time is another one, and lends it nothing.
+    ['08:00 AM - 05:00 PM', twelve, '08:00 AM'],
+    ['08:00 - 05:00 PM', twelve, '08:00 '],
+    ['08000500 PM', twelve, '08:00 '],
+    // A field of 24 hours writes the time meant.
+    ['5:00 PM', full, '17:00'],
+    ['12:15 a.m.', full, '00:15'],
+    ['12:00pm', full, '12:00'],
+    ['5:00 PM - 6:00 PM', full, '17:00'],
+    ['17:00', full, '17:00'],
+  ])('%s', (pasted, fields, expected) => {
+    expect(paste(pasted, fields, wholeTime)).toBe(expected);
+  });
+
+  test('keeps it beside a date, and over a time that began the same way', () => {
+    expect(paste('31/12/2026 5:00 PM', dated)).toBe('31/12/2026 17:00');
+    expect(editText('15:00', '1:30 PM', 7, full, false, wholeTime).text).toBe('13:30');
+  });
+
+  test('leaves what is typed one character at a time as it is', () => {
+    expect(editText('05:00', '05:00p', 6, full, false, wholeTime).text).toBe('05:00');
+    expect(editText('08:00 AM', '08:00 AM5', 9, twelve, false, wholeTime).text).toBe('08:00 AM');
   });
 });

@@ -69,7 +69,8 @@ export function browserEvent<Type extends Event>(event: Type): Type {
 /** A date chosen in a picker, or given back by a reset, needs no further step from the user. */
 export function isFinished(event: Event, field: HTMLInputElement): boolean {
   const { finished } = browserEvent(event) as Event & { finished?: boolean };
-  return finished ?? document.activeElement !== field;
+  // Inside a shadow root, the document only knows of its host.
+  return finished ?? (field.getRootNode() as Document).activeElement !== field;
 }
 
 export function erasesForward(event: Event): boolean {
