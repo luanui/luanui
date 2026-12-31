@@ -39,6 +39,7 @@ import {
 import type { TimeRules } from '../core/time-of-day';
 import type { Link } from '../core/field';
 import type { Messages } from '../core/messages';
+import type { Reason } from '../core/reading';
 import type { FormatContext } from '../core/codec';
 import type { AddonsLink, PickerState } from '../core/picker';
 import type { DateInputChange } from '../date-input/types';
@@ -143,16 +144,18 @@ export default function TimeInput(props: TimeInputProps) {
     /** `kept` is the initial value given back by a reset, with seconds the field may not show. */
     take(input: HTMLInputElement, written: string, kept: string) {
       const format = kept ? 'HH:mm:ss' : state.pattern;
-      const reading = readTime(kept || written, parseTimeFormat(format), state.rules);
-      let problem = reading.reason;
+      const reading = readTime(kept || written, parseTimeFormat(format), {});
+      let problem: Reason | null = 'failed';
       let output: unknown = null;
       try {
-        output = deliverTime(reading.value, state.withSeconds, props.outputFormat);
+        // The rules are asked here, where a function of the application that fails is caught.
+        problem = reading.time ? checkTime(reading.time, state.rules) : reading.reason;
+        output = deliverTime(problem ? null : reading.value, state.withSeconds, props.outputFormat);
       } catch (error) {
         problem = 'failed';
         if (props.onError) props.onError(error);
       }
-      const time = problem ? '' : reading.value || '';
+      const time = problem ? '' : reading.time;
       showReason(input, problem || '', state.texts, props.locale);
       // Before the state, because some targets react to each change at once.
       noteShown(state.link, reading.time, written);
@@ -253,9 +256,10 @@ export default function TimeInput(props: TimeInputProps) {
     const fields = parseTimeFormat(state.pattern);
     if (isNew || current) {
       const time = current === '?' ? '' : current;
-      let problem = current === '?' ? 'unreadable' : time ? checkTime(time, state.rules) : null;
+      let problem: Reason | null;
       let output: unknown = null;
       try {
+        problem = time ? checkTime(time, state.rules) : current ? 'unreadable' : null;
         output = deliverTime(problem ? null : time, state.withSeconds, props.outputFormat);
       } catch (error) {
         problem = 'failed';
@@ -279,8 +283,13 @@ export default function TimeInput(props: TimeInputProps) {
       noteChange(state.link, undefined);
     } else if (!current && isRuleReason(state.reason) && field) {
       // What the user wrote was refused by a rule, which may have changed.
-      const reading = readTime(state.text, fields, state.rules);
-      if (reading.reason !== state.reason) {
+      let same;
+      try {
+        same = readTime(state.text, fields, state.rules).reason == state.reason;
+      } catch {
+        // Reported when the text is taken.
+      }
+      if (!same) {
         state.take(field, state.text, '');
         state.handleCommit();
       }

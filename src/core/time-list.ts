@@ -1,5 +1,7 @@
 // The times offered by the Time Select, as `HH:mm:ss`.
+import { guarded, type Report } from './guard';
 import { languageOf } from './language';
+import type { Reason } from './reading';
 import { joinTime, parseTime, partsOfTime } from './time-of-day';
 
 const need = (value: string): string => {
@@ -65,6 +67,10 @@ const texts = {
 
 export const listTexts = (locale?: string) => texts[languageOf(locale)];
 
-/** Calls the function of the application. Some frameworks would take a direct call for an event. */
-export const isRefused = (time: string, rule?: (time: string) => boolean): boolean =>
-  !!rule && rule(time);
+/** Why the function of the application refuses a time. Some frameworks would take a direct call for an event. */
+export const unavailableReason = (
+  time: string,
+  rule?: (time: string) => boolean,
+  onError?: Report,
+): Reason | null =>
+  guarded<Reason | null>(() => (rule && rule(time) ? 'unavailable' : null), 'failed', onError);

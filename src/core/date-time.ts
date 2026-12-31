@@ -11,6 +11,7 @@ import {
   writable,
   writeFields,
 } from './format';
+import { guarded, type Report } from './guard';
 import type { Reason } from './reading';
 import { momentsOf, offsetAt, wallClock } from './zone';
 
@@ -34,6 +35,7 @@ export interface DateTimeRules {
   /** Receives the reading of the clock as `yyyy-MM-ddTHH:mm:ss`. */
   isUnavailable?: (value: string) => boolean;
   resolveYear?: ResolveYear;
+  onError?: Report;
 }
 
 const TOKEN = /(yyyy|yy|dd|MM|HH|hh|mm|ss|a)([^\p{L}\p{N}]*)/gu;
@@ -121,10 +123,14 @@ function applyRules(moment: number, rules: DateTimeRules, ambiguous: boolean): R
     return refuse('off-interval');
   }
   const weekday = new Date(wall.slice(0, 10)).getUTCDay();
-  if (unavailableWeekdays?.includes(weekday) || isUnavailable?.(wall)) {
-    return refuse('unavailable');
-  }
-  return reading(moment, null, ambiguous);
+  const refused = unavailableWeekdays?.includes(weekday)
+    ? 'unavailable'
+    : guarded<Reason | null>(
+        () => (isUnavailable?.(wall) ? 'unavailable' : null),
+        'failed',
+        rules.onError,
+      );
+  return refused ? refuse(refused) : reading(moment, null, ambiguous);
 }
 
 /** The day of a limit in the zone of the screen. */

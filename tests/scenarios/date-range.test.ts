@@ -124,6 +124,27 @@ inReact(
       expect(last(screen)?.reason).toBeNull();
     });
 
+    test('a rule of the application that fails refuses the period', async () => {
+      const onError = vi.fn();
+      const fail = () => {
+        throw new Error('holidays not loaded');
+      };
+      // Only a day between the two dates fails.
+      const isUnavailable = (date: string) => date === '2026-01-15' && fail();
+      const screen = await open({ onError, isUnavailable });
+      await type(screen, 0, '10012026');
+      await type(screen, 1, '20012026');
+      expect(last(screen)).toMatchObject({ value: null, reason: 'failed' });
+      expect(hidden(screen)).toEqual(['', '']);
+      expect(onError).toHaveBeenCalled();
+      await screen.set({ isUnavailable: fail, picker: calendar() });
+      expect(hidden(screen)).toEqual(['', '']);
+      await openPicker(screen);
+      expect(day(screen, '2026-01-12').getAttribute('aria-disabled')).toBe('true');
+      await screen.set({ onError: undefined, value: january });
+      expect(hidden(screen)).toEqual(['', '']);
+    });
+
     test('shows a value of the application without telling it', async () => {
       const screen = await open({ value: january });
       expect(values(screen)).toEqual(['10/01/2026', '20/01/2026']);

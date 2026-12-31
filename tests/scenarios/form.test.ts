@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest';
+import { calendar } from '../../src/pickers/index';
 import { inReact } from './run';
 
 inReact('form', (open) => {
@@ -62,6 +63,13 @@ inReact('form', (open) => {
     await screen.set({ onError: undefined });
     await screen.press('01012027');
     expect(screen.last()?.reason).toBe('failed');
+    // The calendar is drawn all the same, with every day refused.
+    await screen.set({ picker: calendar() });
+    screen.root.querySelector<HTMLElement>('.lu-date-input__button')!.click();
+    await screen.settle();
+    const days = [...screen.root.querySelectorAll('.lu-calendar__day')];
+    expect(days.every((day) => day.getAttribute('aria-disabled') === 'true')).toBe(true);
+    expect(days.length).toBeGreaterThan(0);
   });
 
   test('messages can be replaced', async () => {

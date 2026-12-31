@@ -149,6 +149,8 @@ A value set by the application sends no event.
 While `reason` is present, `value` is `null`. The reasons are `incomplete`, `impossible`, `before-min`,
 `after-max`, `unavailable`, `unreadable` and `failed`. The typed text is never corrected or erased.
 
+If `isUnavailable` throws, `onError` is told and the reason is `failed`. A picker shows that day as unavailable.
+
 ## Formats and time zones
 
 A date has no time and no zone, so by default it goes in and out as `yyyy-MM-dd` and is the same day everywhere.

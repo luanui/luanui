@@ -117,3 +117,10 @@ describe('writeText', () => {
     );
   });
 });
+
+test('what a picker cannot check is not offered', () => {
+  const fail = () => {
+    throw new Error('holidays not loaded');
+  };
+  expect(yearLimits(parseFormat('dd/MM/yyyy'), fail).check('2026-12-24')).toBe('failed');
+});

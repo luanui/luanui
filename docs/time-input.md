@@ -41,6 +41,8 @@ The stylesheets are the ones of the [Date Input](date-input.md), and so are the 
 | `min`, `max` | None | Times, both included |
 | `isUnavailable` | None | Receives the time as `HH:mm:ss` |
 
+If `isUnavailable` throws, `onError` is told and the reason is `failed`.
+
 A `min` after the `max` crosses midnight: from `"22:00"` to `"06:00"` accepts the whole night.
 
 A pasted time may have seconds or not, and `AM` or `PM`, whatever the format. Of a pasted date with a time, only the

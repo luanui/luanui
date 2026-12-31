@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'vitest';
-import { isRefused, listTexts, listTimes } from '../../src/core/time-list';
+import { describe, expect, test, vi } from 'vitest';
+import { listTexts, listTimes, unavailableReason } from '../../src/core/time-list';
 
 const short = (list: string[]) => list.map((time) => time.slice(0, 5));
 
@@ -44,6 +44,13 @@ test('has texts in the language', () => {
 });
 
 test('asks the application whether a time is unavailable', () => {
-  expect(isRefused('08:00:00')).toBe(false);
-  expect(isRefused('08:00:00', () => true)).toBe(true);
+  const onError = vi.fn();
+  const fail = () => {
+    throw new Error('hours not loaded');
+  };
+  expect(unavailableReason('08:00:00')).toBeNull();
+  expect(unavailableReason('08:00:00', () => true)).toBe('unavailable');
+  expect(unavailableReason('08:00:00', fail)).toBe('failed');
+  expect(unavailableReason('08:00:00', fail, onError)).toBe('failed');
+  expect(onError).toHaveBeenCalledTimes(1);
 });

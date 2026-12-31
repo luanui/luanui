@@ -99,7 +99,12 @@ export function yearLimits(
     max,
     check: (value: string) => {
       const day = value.slice(0, 10);
-      return day < min! ? 'before-min' : day > max! ? 'after-max' : check(value);
+      // A picker only shows as unavailable what could not be checked.
+      try {
+        return day < min! ? 'before-min' : day > max! ? 'after-max' : check(value);
+      } catch {
+        return 'failed';
+      }
     },
   };
 }

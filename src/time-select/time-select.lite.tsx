@@ -18,7 +18,7 @@ import {
 } from '../core/field';
 import { detachAddons, detachPicker, formatDate, syncAddons, syncPicker } from '../core/picker';
 import { applyStyle, joinClasses } from '../core/style';
-import { isRefused, listTexts, listTimes } from '../core/time-list';
+import { listTexts, listTimes, unavailableReason } from '../core/time-list';
 import {
   deliverTime,
   parseTime,
@@ -114,10 +114,12 @@ export default function TimeSelect(props: TimeSelectProps) {
         times: props.times,
       });
     },
-    /** Why a time cannot be chosen, or `null` when it can. */
-    refusal(time: string): Reason | null {
+    /** Why a time cannot be chosen, or `null` when it can. Only the value on screen is `told`. */
+    refusal(time: string, told?: boolean): Reason | null {
       if (!state.offered.includes(time)) return 'off-interval';
-      return isRefused(time, props.isUnavailable) ? 'unavailable' : null;
+      return unavailableReason(time, props.isUnavailable, (error) => {
+        if (told && props.onError) props.onError(error);
+      });
     },
     refreshPicker() {
       const fields = parseTimeFormat(state.pattern);
@@ -155,7 +157,7 @@ export default function TimeSelect(props: TimeSelectProps) {
     },
     /** Takes the time chosen by the user, or nothing, and tells the application. */
     take(input: HTMLInputElement, time: string, written: string) {
-      let problem = time ? state.refusal(time) : null;
+      let problem = time ? state.refusal(time, true) : null;
       let output: unknown = null;
       try {
         output = deliverTime(problem ? null : time, state.withSeconds, props.outputFormat);
@@ -254,7 +256,7 @@ export default function TimeSelect(props: TimeSelectProps) {
     const isNew = incoming !== state.received && incoming !== state.known;
     const current = isNew ? incoming : state.known;
     const time = current === '?' ? '' : current;
-    let problem = current === '?' ? 'unreadable' : time ? state.refusal(time) : null;
+    let problem = current === '?' ? 'unreadable' : time ? state.refusal(time, true) : null;
     let output: unknown = null;
     try {
       output = deliverTime(problem ? null : time, state.withSeconds, props.outputFormat);

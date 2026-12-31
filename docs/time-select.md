@@ -53,6 +53,9 @@ reactive forms in Angular, and `<lu-time-select>` as a Web Component.
 the style options and the events are those of the [Time Input](time-input.md). `onOpen` and `onClose` tell when the list
 opens and closes.
 
+If `isUnavailable` throws, the list shows that time as unavailable. For the value, `onError` is also told and the
+reason is `failed`.
+
 A value that is not in the list is shown as it is, with the reason `off-interval`. No nearby time is chosen for it,
 and the list opens with nothing highlighted, so Enter keeps it.
 

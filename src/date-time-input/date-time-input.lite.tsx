@@ -96,6 +96,9 @@ export default function DateTimeInput(props: DateTimeInputProps) {
         isUnavailable: props.isUnavailable,
         unavailableWeekdays: props.unavailableWeekdays,
         resolveYear: props.resolveYear,
+        onError: (error: unknown) => {
+          if (props.onError) props.onError(error);
+        },
       };
     },
     // For the formats of the application.
@@ -146,7 +149,8 @@ export default function DateTimeInput(props: DateTimeInputProps) {
       }
     },
     refreshPicker() {
-      const limits = state.rules;
+      // A picker only shows as unavailable a time whose check fails.
+      const limits = { ...state.rules, onError: undefined };
       const fields = parseDateTimeFormat(state.pattern, props.resolveYear);
       const span = yearLimits(
         fields,
@@ -334,7 +338,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
       noteChange(state.link, undefined);
     } else if (!current && isRuleReason(state.reason) && field) {
       // What the user wrote was refused by a rule, which may have changed.
-      const reading = readDateTime(state.text, fields, state.rules);
+      const reading = readDateTime(state.text, fields, { ...state.rules, onError: undefined });
       if (reading.reason !== state.reason) {
         state.take(field, state.text, null);
         state.handleCommit();

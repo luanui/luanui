@@ -134,6 +134,9 @@ export default function DateRangeInput(props: DateRangeInputProps) {
         valueZone: props.valueZone,
         outputZone: props.outputZone,
         endMoment: props.endMoment,
+        onError: (error: unknown) => {
+          if (props.onError) props.onError(error);
+        },
       };
     },
     get texts(): Messages {
@@ -202,9 +205,9 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       }
     },
     /** Says why a date cannot be chosen, also as the end of a period already started. */
-    refusal(date: string, from: string): string | null {
-      const own = applyRules(date, state.config).reason;
-      return own || (from && date >= from ? judgeRange(from, date, state.config) : null);
+    refusal(date: string, from: string, rules: RangeConfig): string | null {
+      const own = applyRules(date, rules).reason;
+      return own || (from && date >= from ? judgeRange(from, date, rules) : null);
     },
     pickerState(
       draft: string,
@@ -212,7 +215,8 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       range: RangeChoosing | null,
       atEnd: boolean,
     ): PickerState {
-      const limits = state.config;
+      // A picker only shows as unavailable a day or time whose check fails.
+      const limits = { ...state.config, onError: undefined };
       const zone = limits.zone;
       const fields = state.hasTime
         ? parseDateTimeFormat(limits.format, limits.resolveYear)
@@ -220,7 +224,9 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       const span = yearLimits(
         fields,
         (value) =>
-          state.hasTime ? checkWall(value, limits) : state.refusal(value, range?.from() || ''),
+          state.hasTime
+            ? checkWall(value, limits)
+            : state.refusal(value, range?.from() || '', limits),
         state.hasTime ? dayOfLimit(props.min, zone) : props.min,
         state.hasTime ? dayOfLimit(props.max, zone) : props.max,
       );

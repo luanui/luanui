@@ -93,6 +93,25 @@ inReact(
       expect(screen.field.getAttribute('aria-invalid')).toBe('true');
     });
 
+    test('a rule of the application that fails refuses the time', async () => {
+      const onError = vi.fn();
+      const fail = () => {
+        throw new Error('hours not loaded');
+      };
+      const screen = await open({ onError, isUnavailable: fail });
+      await screen.press('1430');
+      expect(screen.last()).toMatchObject({ value: null, reason: 'failed' });
+      expect(hidden(screen)).toBe('');
+      onError.mockClear();
+      await screen.set({ value: '10:00' });
+      expect(screen.field.value).toBe('10:00');
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+      expect(hidden(screen)).toBe('');
+      expect(onError).toHaveBeenCalled();
+      await screen.set({ onError: undefined, value: '11:00' });
+      expect(hidden(screen)).toBe('');
+    });
+
     test.each([
       ['HH:mm:ss', '14:30', '14:31', '14:31:00'],
       ['hh:mm a', '14:30', '02:35', '02:35'],

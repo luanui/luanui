@@ -17,7 +17,8 @@ import { parseFormat, type ResolveYear, writeText } from './format';
 import { languageOf } from './language';
 import type { Messages } from './messages';
 import type { RangePicking } from './picker';
-import { applyRules, readText, type Reason } from './reading';
+import { guarded, type Report } from './guard';
+import { applyRules, readText, type Reading, type Reason } from './reading';
 import { draftOf } from './time';
 import { dayIn, startOfDay } from './zone';
 
@@ -37,6 +38,7 @@ export interface RangeConfig {
   isUnavailable?: (value: string) => boolean;
   unavailableWeekdays?: number[];
   resolveYear?: ResolveYear;
+  onError?: Report;
   minDays?: number;
   maxDays?: number;
   allowUnavailable?: boolean;
@@ -83,13 +85,15 @@ const side = (
   ambiguous,
 });
 
+const failed: Reading = { value: null, reason: 'failed' };
+
 const dayText = (moment: number, zone: string) => writeDate(dayIn(moment, zone));
 
 /** Reads the text of one field, typed or pasted. */
 export function readSide(text: string, config: RangeConfig): Side {
   if (!config.withTime) {
     const fields = parseFormat(config.format, config.resolveYear);
-    const reading = readText(text, fields, config);
+    const reading = guarded(() => readText(text, fields, config), failed, config.onError);
     const written = readText(text, fields, { resolveYear: config.resolveYear }).value || '';
     return side(reading.value || '', reading.reason, written);
   }
@@ -117,7 +121,9 @@ export function writeSide(value: string, config: RangeConfig): string {
 /** A value of the application that is kept as it is, judged by the rules. */
 export function judgeSide(value: string, config: RangeConfig): Side {
   if (!value) return side();
-  if (!config.withTime) return side(value, applyRules(value, config).reason);
+  if (!config.withTime) {
+    return side(value, guarded(() => applyRules(value, config), failed, config.onError).reason);
+  }
   const reading = readMoment(Date.parse(value), config);
   return side(value, reading.reason, wallOf(Date.parse(value), config.zone), reading.ambiguous);
 }
@@ -187,7 +193,12 @@ export function judgeRange(start: string, end: string, config: RangeConfig): Rea
   for (let at = Date.parse(first) + DAY; at < Date.parse(last); at += DAY) {
     const day = new Date(at).toISOString().slice(0, 10);
     if (unavailableWeekdays?.includes(new Date(day).getUTCDay())) return 'unavailable';
-    if (refused && refused(day)) return 'unavailable';
+    const reason = guarded<Reason | null>(
+      () => (refused && refused(day) ? 'unavailable' : null),
+      'failed',
+      config.onError,
+    );
+    if (reason) return reason;
   }
   return null;
 }

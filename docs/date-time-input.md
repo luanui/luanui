@@ -77,6 +77,8 @@ Every option of the [Date Input](date-input.md) applies, with these differences:
 
 A date without a time is `incomplete`. Midnight is never assumed.
 
+If `isUnavailable` throws, `onError` is told and the reason is `failed`. A picker shows that time as unavailable.
+
 ## Formats
 
 `aspNetDateTime`, `aspNetDateTimeOffset`, `aspNetJson`, `dotNetTicks`, `timestamp`, `timestampSeconds`, `jsDate` and

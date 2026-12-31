@@ -63,6 +63,8 @@ The other options are those of the [Date Input](date-input.md), and with `withTi
 - With time, editing one side never moves the other, also in an hour that the clock shows twice.
 - A period that crosses an unavailable day is `unavailable`. With time, only `unavailableWeekdays` count between the
   ends, because `isUnavailable` speaks of times.
+- If `isUnavailable` throws, `onError` is told and the reason is `failed`. A picker shows that day or time as
+  unavailable.
 
 ## An end date as a moment
 

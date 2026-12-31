@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { arrowKeys, clearButton } from '../../src/addons/index';
 import { calendar, wheels } from '../../src/pickers/index';
@@ -403,6 +403,26 @@ inReact(
       const screen = await open({ value: stored });
       await screen.set({ isUnavailable: () => true });
       expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+    });
+
+    test('a rule of the application that fails refuses the value, and the times of a picker', async () => {
+      const onError = vi.fn();
+      const fail = () => {
+        throw new Error('holidays not loaded');
+      };
+      const screen = await open({ onError, isUnavailable: fail, picker: wheels(), name: 'at' });
+      const sent = () => new FormData(screen.form).get('at');
+      await screen.press('241220262200');
+      expect(last(screen)).toMatchObject({ value: null, reason: 'failed' });
+      await screen.set({ value: stored });
+      expect(screen.field.value).toBe('24/12/2026 14:30');
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+      expect(sent()).toBe('');
+      expect(onError).toHaveBeenCalled();
+      await click(screen, '.lu-date-input__button');
+      expect(find<HTMLButtonElement>(screen, '.lu-wheels__confirm').disabled).toBe(true);
+      await screen.set({ onError: undefined, value: '2026-12-25T17:30:00Z' });
+      expect(sent()).toBe('');
     });
 
     test('a time chosen before the day waits for it', async () => {

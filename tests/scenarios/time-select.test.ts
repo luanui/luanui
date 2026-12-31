@@ -170,6 +170,21 @@ inReact(
       expect(screen.field.getAttribute('aria-invalid')).toBe('true');
     });
 
+    test('a rule of the application that fails refuses every time', async () => {
+      const onError = vi.fn();
+      const fail = () => {
+        throw new Error('hours not loaded');
+      };
+      const screen = await open({ onError, isUnavailable: fail, value: '09:00' });
+      expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+      expect(hidden(screen)).toBe('');
+      expect(onError).toHaveBeenCalled();
+      await userEvent.click(screen.field);
+      expect(items(screen).every((item) => item.getAttribute('aria-disabled') === 'true')).toBe(
+        true,
+      );
+    });
+
     test('names the list as the application says', async () => {
       const screen = await open({ locale: 'pt-BR' });
       await screen.press('{ArrowDown}');
