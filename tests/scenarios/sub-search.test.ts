@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import type { SearchQuery } from '../../src/core/lookup';
 import { subSearch, type SubSearchApi } from '../../src/lookup/sub-search';
-import { inSource, settle, wait, type Person, type Screen } from './chooser-run';
+import { inSource, settle, type Person, type Screen } from './chooser-run';
 
 const patients = [
   { id: 1, name: 'Ana', city: 'Recife', active: true },
@@ -119,7 +119,7 @@ inSource('sub-search', 'Lookup', (open) => {
     finder.open();
     await settle();
     window_(screen).close();
-    await wait(20);
+    await settle();
     expect(window_(screen).open).toBe(false);
     expect(screen.events.onBlur).toHaveLength(0);
   });

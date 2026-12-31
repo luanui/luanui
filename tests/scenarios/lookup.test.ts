@@ -347,7 +347,8 @@ inSource('lookup as a select', 'Lookup', (open) => {
     expect(isOpen(screen)).toBe(false);
     await screen.click(screen.field);
     panel(screen).close();
-    await wait(20);
+    // The browser tells of a close with the next frame, which a busy machine may take long to draw.
+    await settle();
     expect(screen.field.getAttribute('aria-expanded')).toBe('false');
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
     await screen.click(screen.field);
