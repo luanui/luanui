@@ -154,13 +154,15 @@ describe('messages', () => {
 
   test('stop their time while the pointer or the focus is on them', async () => {
     mount();
-    // The time is moved by hand, so a slow computer does not end a message before the pointer arrives.
+    // Time and pointer are moved by hand, so a busy computer changes nothing here.
     vi.useFakeTimers();
     show({ text: 'held', duration: 600 });
-    await userEvent.hover(find('.lu-toaster__content'));
+    const pointer = (type: string) =>
+      find('.lu-toaster__message').dispatchEvent(new PointerEvent(type));
+    pointer('pointerenter');
     vi.advanceTimersByTime(100_000);
     expect(texts()).toEqual(['held']);
-    await rest();
+    pointer('pointerleave');
     vi.advanceTimersByTime(3000);
     expect(texts()).toEqual([]);
 
