@@ -123,7 +123,8 @@ const slots = timeSlots({ start: '08:00', end: '18:00', step: 30 });
 - The list appears once a day is chosen, and follows the day. The time is kept if it is offered there.
 - In the calendar, choosing a time closes it, unless it has `closeOnSelect: false`. In the wheels, one wheel of times takes the place of the others.
 - The list offers times and does not validate typed ones. To refuse those, use `step`, `min`, `max` or `isUnavailable`.
-- When the times come from a server, give a new function as they arrive. An open picker is drawn again.
+- When the times come from a server, give a new function as they arrive. An open picker is drawn again. The highlighted
+  time stays the same one, and the wheels close, choosing nothing, when it is no longer offered.
 
 The list has `.lu-slots`, `.lu-slots__item` and `.lu-slots__empty`.
 

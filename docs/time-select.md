@@ -69,6 +69,9 @@ import '@luanui/react/wheels.css';
 
 The wheel shows the text of each time. `renderTime` applies to the list.
 
+When the times change while the list or the wheel is open, the highlighted time stays the same one. If it is no longer
+there, the list highlights nothing and the wheel closes without choosing.
+
 ## Keyboard
 
 | Key | Action |

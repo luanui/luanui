@@ -79,9 +79,13 @@ export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
       let active = -1;
       let drawn = '';
       let from: TimeSlots | undefined;
+      // The day and time on the field, and the time highlighted since they are there.
+      let moment = '';
+      let highlighted: string | undefined;
 
       function activate(index: number): void {
         active = Math.max(-1, Math.min(list.length - 1, index));
+        highlighted = list[active]?.value || highlighted;
         Array.from(box.children).forEach((item, at) =>
           item.toggleAttribute('data-active', at === active),
         );
@@ -157,8 +161,11 @@ export function timeSlots(options: TimeSlotsOptions = {}): TimeSlots {
             texts.empty,
           );
           box.replaceChildren(...(items.length ? items : [nothing]));
-          const at = list.findIndex((item) => item.value === time);
-          activate(at < 0 ? list.findIndex((item) => !item.disabled) : at);
+          // Another day or time starts over. Otherwise a highlighted time is kept, or none is.
+          if (moment !== date + time) highlighted = undefined;
+          moment = date + time;
+          const at = list.findIndex((item) => item.value === (highlighted || time));
+          activate(at < 0 && !highlighted ? list.findIndex((item) => !item.disabled) : at);
         },
       };
     },

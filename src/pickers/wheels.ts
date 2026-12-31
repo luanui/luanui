@@ -27,6 +27,8 @@ export function wheels(options: WheelsOptions = {}): Picker {
       let choice: Choice = {};
       const lists: Record<string, HTMLElement> = {};
       let confirm: HTMLButtonElement;
+      // The time on screen, ready to be confirmed.
+      let shown: string | undefined;
       const timers: Record<string, ReturnType<typeof setTimeout>> = {};
       const popup = dialog(parts, 'wheels', (box) => {
         Object.keys(timers).forEach(rest);
@@ -121,6 +123,15 @@ export function wheels(options: WheelsOptions = {}): Picker {
         refresh();
       }
 
+      /** Takes the value a wheel came to rest on, if it is another one. */
+      function settle(name: string): void {
+        rest(name);
+        const column = named(name);
+        const value = shownBy(column);
+        // Writing the same one again could round a minute that the step leaves out.
+        if (value !== column.read(choice)) set(column, value);
+      }
+
       function refresh(): void {
         for (const column of columns()) {
           const { name, values } = column;
@@ -162,7 +173,13 @@ export function wheels(options: WheelsOptions = {}): Picker {
             list.scrollTop = values.indexOf(chosen) * ROW;
           }
         }
-        confirm.disabled = refused(choice) || columns().some((column) => column.none);
+        const none = columns().some((column) => column.none);
+        confirm.disabled = none || refused(choice);
+        shown = none
+          ? undefined
+          : state.list
+            ? state.list.choices[choice.t]?.value
+            : state.time?.write(choice);
       }
 
       function wheel({ name, label }: WheelColumn): HTMLElement {
@@ -191,7 +208,7 @@ export function wheels(options: WheelsOptions = {}): Picker {
           rest(name);
           timers[name] = setTimeout(() => {
             delete timers[name];
-            if (list.isConnected && box.open) set(named(name), shownBy(named(name)));
+            if (list.isConnected && box.open) settle(name);
           }, 120);
         });
         return (lists[name] = list);
@@ -204,7 +221,7 @@ export function wheels(options: WheelsOptions = {}): Picker {
         confirm = button('lu-wheels__confirm', texts.confirm, texts.confirm);
         cancel.addEventListener('click', popup.close);
         confirm.addEventListener('click', () => {
-          for (const name of Object.keys(timers)) set(named(name), shownBy(named(name)));
+          Object.keys(timers).forEach(settle);
           if (confirm.disabled) return;
           if (!state.range) parts.select(valueOf(choice));
           else {
@@ -240,7 +257,16 @@ export function wheels(options: WheelsOptions = {}): Picker {
           state = next;
           config = nextConfig as WheelsOptions;
           popup.update(state, config);
-          if (box.open) refresh();
+          // A focus handler of the application may get here before the wheels are built.
+          if (!box.open || !box.firstChild) return;
+          const kept = shown;
+          // A time of a list keeps its value, not its position.
+          if (state.list) choice.t = state.list.choices.findIndex((item) => item.value === kept);
+          // Wheels that are not there, as with another clock, cannot be updated.
+          if (columns().some(({ name }) => !box.contains(lists[name]))) return popup.close();
+          refresh();
+          // The time on screen is no longer offered: nothing takes its place.
+          if (kept && kept !== shown) popup.close();
         },
         destroy() {
           Object.keys(timers).forEach(rest);

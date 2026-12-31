@@ -185,3 +185,30 @@ test('opens on the chosen time, and closes on a second click or on leaving', () 
   field.dispatchEvent(new FocusEvent('blur'));
   expect(isOpen()).toBe(false);
 });
+
+test('keeps the active time, not its place, when the times change', () => {
+  const { press, active, update, select, isOpen } = attach({}, { choices: times([8, 9, 10]) });
+  press('ArrowDown');
+  update({ list: { choices: times([15, 16, 8, 9]), label: 'Time', empty: 'None' } });
+  expect(active()).toBe('08:00');
+  update({ list: { choices: times([7, 8], [8]), label: 'Time', empty: 'None' } });
+  expect(active()).toBe('08:00');
+  press('Enter');
+  expect(select).not.toHaveBeenCalled();
+  expect(isOpen()).toBe(false);
+});
+
+test('leaves nothing active when the active time is gone', () => {
+  const { field, press, active, update, select } = attach({}, { choices: times([8, 9]) });
+  press('ArrowDown');
+  for (const hours of [
+    [15, 16],
+    [16, 17],
+  ]) {
+    update({ list: { choices: times(hours), label: 'Time', empty: 'None' } });
+    expect(active()).toBeUndefined();
+    expect(field.hasAttribute('aria-activedescendant')).toBe(false);
+  }
+  press('Enter');
+  expect(select).not.toHaveBeenCalled();
+});

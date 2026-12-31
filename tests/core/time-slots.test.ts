@@ -113,6 +113,25 @@ describe('the list', () => {
     expect(items()[0].textContent).toBe(`${day} 00:00:00`);
   });
 
+  test('keeps what is highlighted until the day or the time changes', async () => {
+    const { chosen, draw, active } = open(hours);
+    const some = (times: string[]) => timeSlots({ times });
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    draw(some(['15:00', '02:00', '03:00']));
+    expect(active()).toBe('02:00');
+    draw(some(['15:00', '16:00']));
+    draw(some(['16:00', '17:00']));
+    expect(active()).toBeUndefined();
+    await userEvent.keyboard('{Enter}');
+    expect(chosen).not.toHaveBeenCalled();
+    // Another day starts over, also one whose times arrive later.
+    draw(some([]), '2026-12-25');
+    draw(some(['09:00', '10:00']), '2026-12-25');
+    expect(active()).toBe('09:00');
+    draw(some(['09:00', '10:00']), '2026-12-25', '10:00:00');
+    expect(active()).toBe('10:00');
+  });
+
   test('says when there is no time', async () => {
     const { list, chosen, items } = open(timeSlots({ times: [] }));
     expect(items()[0].textContent).toBe('No times available.');

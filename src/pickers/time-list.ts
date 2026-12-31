@@ -163,11 +163,13 @@ export function timeList(): Picker {
 
       return {
         update(next) {
+          // What is active keeps its time, not its position. Without it, nothing is active.
+          const kept = state && choices()[active]?.value;
           state = next;
           if (!isOpen()) return;
           if (state.disabled || state.readOnly) return close();
           draw();
-          activate(active);
+          activate(choices().findIndex((choice) => choice.value === kept));
           place();
         },
         destroy() {

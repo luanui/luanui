@@ -40,6 +40,8 @@ export function dialog(
   };
   const open = () => {
     if (locked || box.open) return;
+    // Nothing of the last time is there to take the focus, or to be updated.
+    box.replaceChildren();
     box.showModal();
     onOpen(box);
     place();
