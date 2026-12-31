@@ -2,8 +2,6 @@
 
 A time of day chosen from a list, such as a booking slot.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Why not the native select
 
 A native select can list times, but the application has to generate, format, limit and convert each one. It also cannot

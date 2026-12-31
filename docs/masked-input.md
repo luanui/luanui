@@ -2,8 +2,6 @@
 
 Text with a fixed shape, such as a phone number, a tax number or a plate.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Use
 
 ```jsx

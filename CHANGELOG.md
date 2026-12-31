@@ -1,8 +1,8 @@
 # Changelog
 
-Nothing has been published to npm yet.
+The packages are on npm as `@luanui/<framework>`.
 
-## Unreleased
+## 0.1.0
 
 ### Added
 

@@ -84,9 +84,9 @@ const accents = {
   Amber: 'light-dark(#8a5300, #ffc266)',
 };
 const homeSections = [
+  ['start', 'Getting started'],
   ['components', 'Components'],
   ['principles', 'Why LuanUI'],
-  ['start', 'Getting started'],
   ['theming', 'Theming'],
 ];
 

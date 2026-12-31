@@ -2,8 +2,6 @@
 
 One or more files: chosen, dropped, pasted or photographed, checked and sent.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Use
 
 ```jsx

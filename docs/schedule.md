@@ -3,8 +3,6 @@
 Appointments in time, by day and week, with a column for each person or room. It shows what the application gives
 and tells it when the person wants to book, open or move. It never saves or changes an appointment on its own.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Use
 
 ```jsx

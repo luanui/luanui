@@ -2,8 +2,6 @@
 
 Short messages over the screen, such as "Changes saved", shown from anywhere in the application.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Use
 
 ```js

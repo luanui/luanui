@@ -3,8 +3,6 @@
 Records in columns, page by page, such as a list of customers. It is a native table that also sorts, pages, loads and
 lets the person choose records.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Use
 
 ```jsx

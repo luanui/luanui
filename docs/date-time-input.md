@@ -3,8 +3,6 @@
 A field for a date with a time, such as a meeting. By default it receives and delivers UTC and shows the time of
 the device.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Use
 
 ```jsx

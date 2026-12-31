@@ -2,8 +2,6 @@
 
 A field for a time of day, typed, such as the start of a shift. It has no date and no time zone.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Why not the native input
 
 `<input type="time">` cannot choose its format, keep a refused text on screen, say why it was refused or apply an

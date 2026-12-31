@@ -2,8 +2,6 @@
 
 A signature drawn with a finger, a pen or a mouse, such as on a contract or a delivery receipt on a tablet.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Use
 
 ```jsx

@@ -2,8 +2,6 @@
 
 An exact decimal number, such as a price, a quantity or a weight, written in the way of the region.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Use
 
 ```jsx

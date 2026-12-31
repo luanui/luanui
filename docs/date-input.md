@@ -2,8 +2,6 @@
 
 A field for a calendar date, such as a date of birth. The person types it, and a calendar or wheels can be added.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Why not the native input
 
 `<input type="date">` does not let an application choose the format, change or replace the calendar, mark

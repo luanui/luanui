@@ -2,8 +2,6 @@
 
 Two fields for a period, such as a stay or the dates of a report, as dates or as dates with time.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Why not two native inputs
 
 Two `<input type="date">` do not know about each other: the application has to check their order and length, refuse the

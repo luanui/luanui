@@ -2,8 +2,6 @@
 
 A period within a day, such as working hours or a lunch break.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Why not two native inputs
 
 Two `<input type="time">` do not know about each other: the application has to check their order and length, and handle

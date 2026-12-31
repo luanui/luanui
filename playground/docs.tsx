@@ -17,22 +17,6 @@ const theme = `/* Every component */
 /* A switch of your application */
 <body data-lu-theme="dark">`;
 
-export function GettingStarted() {
-  return (
-    <section id="start">
-      <h2>Getting started</h2>
-      <p>
-        The packages are not on npm yet. To try LuanUI today, clone the repository and run the
-        playground.
-      </p>
-      <Code>{`git clone https://github.com/luanui/luanui.git
-cd luanui
-npm install
-npm run playground`}</Code>
-    </section>
-  );
-}
-
 export function Theming() {
   return (
     <section id="theming">

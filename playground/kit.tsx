@@ -355,7 +355,7 @@ function Frameworks({ usage }: { usage: Usage }) {
   return (
     <section id="frameworks">
       <h2>Your framework</h2>
-      <p>One component, the same options everywhere. This is how it will be used.</p>
+      <p>One component, the same options everywhere. This is how it is used.</p>
       <div className="tabs">
         {Object.keys(all).map((name) => (
           <button

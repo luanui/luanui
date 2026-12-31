@@ -283,6 +283,33 @@ a.tile:hover {
   font: 0.75rem var(--lu-font);
   cursor: pointer;
 }
+/* The button has its own line, so it never covers the code. */
+.start .code pre {
+  padding-top: 2.75rem;
+}
+/* Read by screen readers only. */
+.hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.links,
+.packages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+.links {
+  padding: 0;
+  list-style: none;
+}
+.packages {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
 section {
   padding-top: 2.5rem;
 }

@@ -2,8 +2,9 @@
 import { useMemo, useState } from 'react';
 import { calendar, clearButton, DateInput, dayShortcuts } from '../output/react/src/index';
 import { categories } from './components';
-import { GettingStarted, Theming } from './docs';
+import { Theming } from './docs';
 import { pathOf } from './paths';
+import { GettingStarted } from './start';
 
 const principles = [
   ['One source', 'The same options, events and behavior in every framework.'],
@@ -65,6 +66,8 @@ export function Home() {
         <Preview />
       </div>
 
+      <GettingStarted />
+
       <section id="components">
         <h2>Components</h2>
         {categories.map((category) => (
@@ -108,7 +111,6 @@ export function Home() {
         </div>
       </section>
 
-      <GettingStarted />
       <Theming />
     </>
   );

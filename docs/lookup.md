@@ -2,8 +2,6 @@
 
 One record of a long list or of your database, chosen by searching.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Why not the native select
 
 A native select has no search, needs every option in advance and cannot show details that tell two similar records

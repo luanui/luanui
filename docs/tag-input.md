@@ -2,8 +2,6 @@
 
 Several records or words, shown as tags that can be removed, such as the skills of a person.
 
-> The packages are not on npm yet. The imports below show how they will be used.
-
 ## Use
 
 ```jsx

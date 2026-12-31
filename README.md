@@ -12,14 +12,29 @@ Accessible, open source UI components for Angular, React, Vue, Svelte and Web Co
 [![Built with Mitosis](https://img.shields.io/badge/built%20with-Mitosis-3b3bd8)](https://mitosis.builder.io/)
 ![Status: early development](https://img.shields.io/badge/status-early%20development-f59e0b)
 
-[Why LuanUI](#why-luanui) · [Components](#components) · [How it works](#how-it-works) · [Development](#development) · [Current spec](specs/001-date-time-inputs/spec.md)
+[Install](#install) · [Why LuanUI](#why-luanui) · [Components](#components) · [How it works](#how-it-works) · [Development](#development) · [Current spec](specs/001-date-time-inputs/spec.md)
 
 </div>
 
 ---
 
 > [!NOTE]
-> LuanUI is in its early days. The components below work and can be tried [on the site](https://luanui.github.io/) or, from the source, with `npm run playground`; nothing has been published to npm.
+> LuanUI is in its early days. The components below are on npm and can be tried [on the site](https://luanui.github.io/).
+
+## Install
+
+Install the package of your framework:
+
+| Framework | Install | npm | Needs |
+|---|---|---|---|
+| React | `npm install @luanui/react` | [@luanui/react](https://www.npmjs.com/package/@luanui/react) | React 18 or later |
+| Angular | `npm install @luanui/angular` | [@luanui/angular](https://www.npmjs.com/package/@luanui/angular) | Angular 21 or later |
+| Vue | `npm install @luanui/vue` | [@luanui/vue](https://www.npmjs.com/package/@luanui/vue) | Vue 3.5 or later |
+| Svelte | `npm install @luanui/svelte` | [@luanui/svelte](https://www.npmjs.com/package/@luanui/svelte) | Svelte 5.14.3 or later |
+| Web Components | `npm install @luanui/webcomponent` | [@luanui/webcomponent](https://www.npmjs.com/package/@luanui/webcomponent) | A bundler |
+
+Then import the theme and the styles of each component you use. [Getting started](https://luanui.github.io/) has a short
+example for each framework, and the pages in [Components](#components) describe every option.
 
 ## Why LuanUI
 
@@ -48,21 +63,21 @@ The toolset grows as real projects need it, starting with two of the hardest par
 
 | Component | For | Status |
 |---|---|---|
-| **[Date Input](docs/date-input.md)** | A calendar date, such as a date of birth | ✅ Built, not on npm yet |
-| **[Date Time Input](docs/date-time-input.md)** | A date with a time, such as a meeting | ✅ Built, not on npm yet |
-| **[Time Input](docs/time-input.md)** | A time of day, typed | ✅ Built, not on npm yet |
-| **[Time Select](docs/time-select.md)** | A time of day, chosen from a dropdown | ✅ Built, not on npm yet |
-| **[Date Range Input](docs/date-range-input.md)** | A period, as dates or as dates with time | ✅ Built, not on npm yet |
-| **[Lookup](docs/lookup.md)** | One record of a long list or of your database | ✅ Built, not on npm yet |
-| **[Tag Input](docs/tag-input.md)** | Several records or words | ✅ Built, not on npm yet |
-| **[Masked Input](docs/masked-input.md)** | Text with a fixed shape, such as a phone number | ✅ Built, not on npm yet |
-| **[Number Input](docs/number-input.md)** | An exact decimal number, such as a price or a quantity | ✅ Built, not on npm yet |
-| **[Attachment Input](docs/attachment-input.md)** | Files, such as documents and photos, with upload and camera | ✅ Built, not on npm yet |
-| **[Toast](docs/toast.md)** | Short messages over the screen | ✅ Built, not on npm yet |
-| **[Schedule](docs/schedule.md)** | Meetings and bookings by day and week | ✅ Built, not on npm yet |
-| **[Signature Input](docs/signature-input.md)** | A signature drawn on the screen | ✅ Built, not on npm yet |
-| **[Time Range](docs/time-range.md)** | A period within a day, such as working hours | ✅ Built, not on npm yet |
-| **[Data Table](docs/data-table.md)** | Records in columns, page by page | ✅ Built, not on npm yet |
+| **[Date Input](docs/date-input.md)** | A calendar date, such as a date of birth | ✅ Available |
+| **[Date Time Input](docs/date-time-input.md)** | A date with a time, such as a meeting | ✅ Available |
+| **[Time Input](docs/time-input.md)** | A time of day, typed | ✅ Available |
+| **[Time Select](docs/time-select.md)** | A time of day, chosen from a dropdown | ✅ Available |
+| **[Date Range Input](docs/date-range-input.md)** | A period, as dates or as dates with time | ✅ Available |
+| **[Lookup](docs/lookup.md)** | One record of a long list or of your database | ✅ Available |
+| **[Tag Input](docs/tag-input.md)** | Several records or words | ✅ Available |
+| **[Masked Input](docs/masked-input.md)** | Text with a fixed shape, such as a phone number | ✅ Available |
+| **[Number Input](docs/number-input.md)** | An exact decimal number, such as a price or a quantity | ✅ Available |
+| **[Attachment Input](docs/attachment-input.md)** | Files, such as documents and photos, with upload and camera | ✅ Available |
+| **[Toast](docs/toast.md)** | Short messages over the screen | ✅ Available |
+| **[Schedule](docs/schedule.md)** | Meetings and bookings by day and week | ✅ Available |
+| **[Signature Input](docs/signature-input.md)** | A signature drawn on the screen | ✅ Available |
+| **[Time Range](docs/time-range.md)** | A period within a day, such as working hours | ✅ Available |
+| **[Data Table](docs/data-table.md)** | Records in columns, page by page | ✅ Available |
 
 What the date inputs are designed to do:
 
@@ -75,7 +90,7 @@ See the [full specification](specs/001-date-time-inputs/spec.md) for the details
 
 ## How it works
 
-Components are written with [Mitosis](https://mitosis.builder.io/), which generates the code for each framework. The plan is to publish one package per framework, so you install only what you use:
+Components are written with [Mitosis](https://mitosis.builder.io/), which generates the code for each framework. There is one package per framework, so you install only what you use:
 
 ```text
                          ┌──▶  @luanui/angular
