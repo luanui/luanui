@@ -129,6 +129,16 @@ in the [Date Input](date-input.md).
 `value` is `null` while the content is empty or not valid, and `reason` says why: `incomplete`, `ambiguous`,
 `unreadable`, `too-precise`, `below-min` or `above-max`. `onFocus`, `onBlur` and `onError`.
 
+## What is written is never dropped
+
+Whatever is typed or pasted is either read in the only way it can be, or kept as written and reported, with no value.
+
+- Spaces around the number, and the unit or currency of the field before or after it, change nothing: `R$ 1500` and
+  `80 kg` are read.
+- A space or an apostrophe separates thousands only before a group of three digits, after at most three: `1 500` is
+  `1500`, and `72 5` is `unreadable`, not `725`.
+- Anything else is `unreadable`: `120/80`, `1e5`, `1m80`, a minus after the digits, or any minus where `negative` is off.
+
 ## Typing
 
 A numeric keypad may give a dot or a comma, so either one is taken as the decimal separator of the region: in `pt-BR`,
@@ -142,23 +152,32 @@ thousands, the field keeps what was typed, reports `ambiguous` and delivers no v
 
 In `en-US` the comma is the one that is not of the region, so `1,500` is ambiguous.
 
-While ambiguous, typing and erasing change the text where it is, and the error leaves once the text has a single
+While the text is refused, typing and erasing change the text where it is, and the error leaves once the text has a single
 reading: erasing the last zero of `1.500` gives `1,50`. As this is judged at each key, `onValueChange` delivers `1.50`
 before that zero arrives. A number with three places, such as `1.250` kg, is typed with the separator of the region.
 
 The separator of the region is never in doubt: a digit beyond the places allowed is not accepted. In a whole number,
 such as with `decimals={0}`, it stays in the field and no digit follows it, so `72,5` in `pt-BR` gives `72`, not `725`.
 
-With `fromSmallest`, a saved number with more decimal places than the field writes is replaced by what is typed next,
-or erased. Its digits are never moved to another place.
+## From the smallest place
+
+With `fromSmallest`, digits enter from the smallest place: `3`, `6`, `8` give `3,68`. A separator, typed or pasted among
+the digits, changes that: the text is shown as written, such as `36,8`, and counts only when it has one reading with
+every decimal place written, as `12,34`, `36.80` or `1.234,56` do. `36,8` and `1.500` are `ambiguous`. Once the
+separator is erased, or the field is left with a number that counts, digits enter from the smallest place again.
+
+A saved number with more decimal places than the field writes is replaced by what is typed next, or erased. Its digits
+are never moved to another place.
 
 ## Pasted numbers
 
-`1.234,56` and `1,234.56` are read whatever the region. A text with two readings, such as `1.234` in a field that does
-not write thousands, is reported as `ambiguous` and left as it is.
+A number pasted over all the content is read as a whole. `1.234,56` and `1,234.56` are read whatever the region. A text with two readings, such as `1.234` in a field that does
+not write thousands, is reported as `ambiguous` and left as it is. A negative zero is `unreadable`. With `fromSmallest`,
+the number is read as written: `1500` is `1.500,00`, not `15,00`.
 
-A space or an apostrophe is accepted only before a group of three digits: `72 5` is `unreadable`, not `725`. So is a
-negative zero. With `fromSmallest`, a pasted number is read as written: `1500` is `1.500,00`, not `15,00`.
+Nothing is added to a pasted or saved text that could not be read, as that could make another number of it: it is erased,
+or typed or pasted over whole. What is pasted into a number is judged as if typed: `500` after `1.` is `1.500`, which is
+`ambiguous`, not `1,5`.
 
 ## Styles
 

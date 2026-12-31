@@ -117,6 +117,9 @@ A nurse records a weight of 72,5 kg and a temperature of 36,8 °C.
 9. **Given** the Brazilian region, **When** the user types by hand a number that can be read in more than one way, such
    as "1.500" in a price, **Then** what was typed is kept and reported as ambiguous, and no value is delivered until the
    user corrects it.
+10. **Given** something that does not fit a number, such as "72 5", "120/80" or "36,8" in the entry that starts from the
+    cents, **When** it is typed or pasted, **Then** it is not dropped: the text is kept and reported, and no value is
+    delivered.
 
 ---
 
@@ -135,7 +138,8 @@ A clerk enters the price of an appointment, R$ 1.234,56.
 2. **Given** the entry that starts from the cents, chosen by the developer, **When** the user types "123456", **Then** the
    input shows "R$ 1.234,56" as they type.
 3. **Given** a currency without cents, **When** the input is displayed, **Then** it does not accept decimal places.
-4. **Given** a minimum of zero, **When** the user types a minus sign, **Then** it is not accepted.
+4. **Given** a minimum of zero, **When** the user types a minus sign, **Then** it is not accepted: the text is reported and no
+   value is delivered.
 5. **Given** an amount with more digits than a common number can hold exactly, **When** it is entered, **Then** the
    delivered text has every digit.
 
@@ -211,7 +215,8 @@ A patient sends a photo of a document from a phone.
 ### Edge Cases
 
 - **Digits of other scripts or full-width digits**: they are ignored in the same way as in Date Input.
-- **Separators that the user types**: they are accepted when they are in the right place and ignored elsewhere.
+- **Separators that the user types**: in Masked Input they are accepted when they are in the right place and ignored
+  elsewhere. In Number Input a text that does not have a single reading is kept and reported.
 - **Saved text that does not fit the shape**: it is shown as it is, reported as unreadable and never cut.
 - **Leading zeros**: they are kept in Masked Input and have no meaning in Number Input.
 - **Negative zero, "1e5" and "Infinity"**: they are not accepted as numbers.
@@ -283,7 +288,7 @@ A patient sends a photo of a document from a phone.
   | What the application uses | Budget |
   |---------------------------|--------|
   | Masked Input | 8 KB |
-  | Number Input | 9 KB |
+  | Number Input | 10 KB |
   | Attachment Input | 10 KB |
   | Camera options, in addition to the above | 3 KB |
   | All three components, without the camera options | 19 KB |

@@ -36,15 +36,12 @@ inSource('typing a number', 'NumberInput', (open) => {
     expect(screen.last()).toEqual({ value: '72.5', reason: null, text: '72,5' });
     // With the separator of the region, what is beyond the places is only refused.
     screen.field.select();
-    await screen.press('72,59,x-');
+    await screen.press('72,59');
     expect(screen.field.value).toBe('72,5');
     expect(screen.field.selectionStart).toBe(4);
     const unit = screen.find('.lu-number-input__unit');
     expect(unit.textContent).toBe('kg');
     expect(screen.field.getAttribute('aria-describedby')).toBe(unit.id);
-    screen.select(0, 4);
-    await screen.press('x');
-    expect(screen.field.value).toBe('72,5');
   });
 
   test('keeps the text while it is not a number, and sends nothing for an empty one', async () => {
@@ -94,8 +91,14 @@ inSource('typing a number', 'NumberInput', (open) => {
     await screen.leave();
     expect(screen.field.value).toBe('1.234');
     screen.field.focus();
+    // Nothing is added to it: "1.2345" or "5" would be other numbers.
     await screen.press('{End}5');
-    expect(screen.field.value).toBe('5');
+    await screen.paste(',50');
+    expect(screen.field.value).toBe('1.234');
+    expect(screen.last().reason).toBe('ambiguous');
+    screen.field.select();
+    await screen.press('5');
+    expect(screen.last().value).toBe('5');
     screen.field.select();
     await screen.paste('1e5');
     expect(screen.last().reason).toBe('unreadable');
@@ -249,8 +252,7 @@ inSource('typing a number', 'NumberInput', (open) => {
     // Neither the arrows nor a letter replace it.
     await screen.set({ value: 'x1', step: 1 });
     await screen.press('{ArrowUp}');
-    screen.field.select();
-    await screen.press('x');
+    await screen.press('{End}x');
     expect(screen.field.value).toBe('x1');
     // Without negative numbers, the arrows stop at zero.
     await screen.set({ negative: false, value: -5 });
@@ -307,7 +309,7 @@ inSource('typing a number', 'NumberInput', (open) => {
   test('keeps a number in doubt until it is corrected', async () => {
     const screen = await open({ ...price, step: 1 });
     await screen.press('1.500');
-    await screen.press('x{ArrowUp}');
+    await screen.press('{ArrowUp}');
     await screen.leave();
     expect(screen.field.value).toBe('1.500');
     expect(screen.field.getAttribute('aria-invalid')).toBe('true');
@@ -331,6 +333,137 @@ inSource('typing a number', 'NumberInput', (open) => {
     expect(screen.last().reason).toBe('ambiguous');
     await screen.press('{Backspace}');
     expect(screen.last().value).toBe('1500');
+  });
+
+  test('drops nothing that is written with a number', async () => {
+    const screen = await open(price);
+    const money = { currency: 'BRL', unit: undefined, decimals: undefined };
+    const height = { currency: undefined, unit: 'm', decimals: 2 };
+    const whole = { currency: undefined, unit: undefined, decimals: 0 };
+    // Options, how it arrives, what is written, and the value or why there is none.
+    for (const [options, way, written, result] of [
+      [money, 'press', '72 5', 'unreadable'],
+      [money, 'press', '120/80', 'unreadable'],
+      [money, 'press', '1e5', 'unreadable'],
+      [money, 'press', '1-2', 'unreadable'],
+      [money, 'press', '-5', 'unreadable'],
+      [money, 'press', '1500 120', 'unreadable'],
+      [money, 'press', '72,5,', 'ambiguous'],
+      [whole, 'press', '72 5', 'unreadable'],
+      [money, 'press', ' 72 ', '72'],
+      [money, 'press', 'R$ 1500', '1500'],
+      [money, 'press', '1 500', '1500'],
+      [height, 'press', '1,8 m', '1.8'],
+      [height, 'press', '1m80', 'unreadable'],
+      [height, 'paste', '1m80', 'unreadable'],
+      [height, 'paste', '1,80 m', '1.80'],
+      [money, 'paste', '1500 120', 'unreadable'],
+      [money, 'paste', '120/80', 'unreadable'],
+      [money, 'paste', 'R$ 5', '5'],
+    ] as const) {
+      await screen.set(options);
+      screen.field.select();
+      await screen[way](written);
+      const value = /\d/.test(result) ? result : null;
+      // An accepted paste is written as the number it is.
+      const shown = way === 'paste' && value ? value.replace('.', ',') : written;
+      expect(screen.field.value, written).toBe(shown);
+      expect([screen.last().value, screen.last().reason], written).toEqual([
+        value,
+        value ? null : result,
+      ]);
+    }
+  });
+
+  test('joins a paste to what was typed as typing would', async () => {
+    const screen = await open(price);
+    // What is typed, pasted after it, shown, and the value or why there is none.
+    for (const [typed, pasted, shown, result] of [
+      ['1.', '500', '1.500', 'ambiguous'],
+      ['1,', '500', '1,500', 'too-precise'],
+      ['1', '500', '1500', '1500'],
+      ['72 ', '5', '72 5', 'unreadable'],
+    ]) {
+      screen.field.select();
+      await screen.press(typed);
+      await screen.paste(pasted);
+      const { value, reason } = screen.last();
+      expect([screen.field.value, value ?? reason], typed).toEqual([shown, result]);
+    }
+    // Pasted over everything, it is read as a whole.
+    await screen.set({ currency: undefined, decimals: 1 });
+    screen.field.select();
+    await screen.press('1,5');
+    screen.field.select();
+    await screen.paste('1,55');
+    expect([screen.field.value, screen.last().reason]).toEqual(['1,55', 'too-precise']);
+    // A line break copied with the number, as from a spreadsheet, is not part of it.
+    screen.field.value = '1.234,5';
+    const copied = { inputType: 'insertFromPaste', data: '1.234,5\r\n' };
+    screen.field.dispatchEvent(new InputEvent('input', copied));
+    expect(screen.last().value).toBe('1234.5');
+  });
+
+  test('drops no separator in the entry from the smallest place', async () => {
+    const screen = await open({ ...price, fromSmallest: true });
+    // What is typed, and the value or why there is none. The text stays as written.
+    for (const [typed, result] of [
+      ['36,8', 'ambiguous'],
+      ['36.8', 'ambiguous'],
+      ['1.500', 'ambiguous'],
+      ['12,345', 'ambiguous'],
+      ['72 5', 'unreadable'],
+      ['120/80', 'unreadable'],
+      ['-5', 'unreadable'],
+    ]) {
+      screen.field.select();
+      await screen.press(typed);
+      const { value, reason } = screen.last();
+      expect([screen.field.value, value, reason], typed).toEqual([typed, null, result]);
+    }
+    for (const [typed, shown, value] of [
+      ['12,34', '12,34', '12.34'],
+      ['36.80', '36.80', '36.80'],
+      ['1.234,56', '1.234,56', '1234.56'],
+      ['0,50', '0,50', '0.50'],
+    ]) {
+      screen.field.select();
+      await screen.press(typed);
+      expect([screen.field.value, screen.last().value], typed).toEqual([shown, value]);
+    }
+    // Leaving writes it as the entry does, and digits enter from the smallest place again.
+    screen.field.select();
+    await screen.press('36.80');
+    await screen.leave();
+    expect(screen.field.value).toBe('36,80');
+    screen.field.focus();
+    await screen.press('{End}5');
+    expect(screen.field.value).toBe('368,05');
+  });
+
+  test('lets the doubt be erased in the entry from the smallest place', async () => {
+    const screen = await open({ ...price, fromSmallest: true, negative: true });
+    await screen.press('1234,');
+    expect([screen.field.value, screen.last().reason]).toEqual(['1234,', 'ambiguous']);
+    await screen.press('{Backspace}');
+    expect([screen.field.value, screen.last().value]).toEqual(['12,34', '12.34']);
+    screen.field.select();
+    await screen.press('36,8{Backspace}{Backspace}');
+    expect([screen.field.value, screen.last().value]).toEqual(['0,36', '0.36']);
+    screen.field.select();
+    await screen.press('1.');
+    await screen.paste('500');
+    expect([screen.field.value, screen.last().reason]).toEqual(['1.500', 'ambiguous']);
+    screen.field.select();
+    await screen.press('-,50');
+    expect(screen.last().value).toBe('-0.50');
+    // A paste among digits that has a separator does not replace them.
+    screen.field.select();
+    await screen.press('36');
+    screen.field.value = '0,36,8';
+    const pasted = { inputType: 'insertFromPaste', data: ',8' };
+    screen.field.dispatchEvent(new InputEvent('input', pasted));
+    expect([screen.field.value, screen.last().value]).toEqual(['36,8', null]);
   });
 
   test('reads a whole value written by an extra of the application', async () => {
@@ -370,7 +503,8 @@ inSource('typing a number', 'NumberInput', (open) => {
     await screen.press('5');
     screen.field.select();
     await screen.press('x');
-    expect(screen.field.value).toBe('0,05');
+    expect(screen.field.value).toBe('x');
+    expect(screen.last()).toEqual({ value: null, reason: 'unreadable', text: 'x' });
   });
 
   test('reads a whole number pasted or written into the entry from the smallest place', async () => {
@@ -409,6 +543,9 @@ inSource('typing a number', 'NumberInput', (open) => {
     expect(screen.field.value).toBe('0,06');
     await screen.set({ value: 'abc' });
     await screen.press('{End}1');
+    expect(screen.field.value).toBe('abc');
+    screen.field.select();
+    await screen.press('1');
     expect(screen.field.value).toBe('0,01');
   });
 

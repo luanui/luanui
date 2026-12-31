@@ -48,3 +48,4 @@ theme and field styles, about 3 KB) and for the wrapper of each framework. The b
 
 A review added about 0.4 KB of protection against lost files and leaked places of photos: Attachment 9.3 KB, the three
 together 18.4 KB. The budgets became 10 and 19 KB.
+Refusing every text with more than one reading added 0.3 KB to Number Input, whose budget became 10 KB.

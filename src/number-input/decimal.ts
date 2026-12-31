@@ -12,8 +12,8 @@ const PLAIN = /^-?\d+(\.\d+)?$/;
 const NEGATIVE_ZERO = /^-0+(\.0+)?$/;
 // What separates thousands, besides the dot and the comma.
 const SPACES = /[ \u00a0\u2009\u202f'’]+/g;
-// Followed by anything but three digits, it is between two numbers.
-const JOINED = /\d[ \u00a0\u2009\u202f'’]+(?!\d{3}(?!\d))\d/;
+// After more than three digits, or before anything but three, it is between two numbers.
+const JOINED = /(\d[ \u00a0\u2009\u202f'’]+(?!\d{3}(?!\d))|\d{4}[ \u00a0\u2009\u202f'’]+)\d/;
 
 const formatter = (locale: string | undefined, options: Intl.NumberFormatOptions = {}) =>
   new Intl.NumberFormat(locale, { numberingSystem: 'latn', ...options } as typeof options);
@@ -80,9 +80,8 @@ export function plainOfTyped(text: string, decimal: string): string | null {
  */
 export function readTyped(typed: string, decimal: string, places?: number): string | null {
   const marks = typed.replace(/[-\d]/g, '');
-  // Nothing but separators of the region.
-  if (!marks.split(decimal).join('')) return typed;
   if (marks.length > 1) return null;
+  if (!marks || marks === decimal) return typed;
   const after = typed.split(marks)[1].length;
   const thousands = after === 3 && /^-?[1-9]\d{0,2}\D/.test(typed);
   return thousands || after > (places ?? after) ? null : typed.replace(marks, decimal);
@@ -134,6 +133,19 @@ export const shifted = (digits: string, places: number, negative: boolean): stri
 const THOUSANDS = /^[1-9]\d{0,2}(( \d{2})* \d{3}|( \d{3})*)$/;
 
 /**
+ * A number without what comes with it and does not change it: spaces around it and between
+ * thousands, and its unit or currency before or after it. `null` for numbers apart, such as "72 5".
+ */
+export function bareOf(text: string, marks: string[]): string | null {
+  let rest = text.replace(/\u2212/g, '-').trim();
+  for (const mark of marks) {
+    const literal = mark.replace(/[^\w\s]/g, '\\$&');
+    rest = rest.replace(new RegExp(`^(-?)\\s*${literal}|${literal}$`), '$1').trim();
+  }
+  return JOINED.test(rest) ? null : rest.replace(SPACES, '');
+}
+
+/**
  * Reads a text pasted from somewhere else, which may use the separators of another region.
  *
  * @param thousands Whether the field writes thousands separators, which settles a text such as
@@ -147,12 +159,7 @@ export function readPasted(
   marks: string[] = [],
 ): Reading {
   const unreadable: Reading = { reason: 'unreadable' };
-  let text = pasted;
-  for (const mark of marks) text = text.replace(mark, '');
-  text = text.replace(/\u2212/g, '-').trim();
-  if (JOINED.test(text)) return unreadable;
-  text = text.replace(SPACES, '');
-  const match = /^(-?)([\d.,]*\d[\d.,]*)$/.exec(text);
+  const match = /^(-?)([\d.,]*\d[\d.,]*)$/.exec(bareOf(pasted, marks) ?? '');
   if (!match) return unreadable;
   const [, sign, body] = match;
   const separators = body.match(/[.,]/g) || [];

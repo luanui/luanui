@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   add,
+  bareOf,
   compare,
   currencyOf,
   grouped,
@@ -64,6 +65,7 @@ describe('decimal text', () => {
       ['1.500', '-12.500', '1.5,', '1,2.', '1.2.'].map((text) => readTyped(text, ',')),
     ).toEqual(Array(5).fill(null));
     expect(readTyped('36.85', ',', 1)).toBeNull();
+    expect(readTyped('72,5,', ',')).toBeNull();
     expect(readTyped('72.5', ',', 0)).toBeNull();
   });
 
@@ -140,6 +142,15 @@ describe('a pasted number', () => {
         expect([number, 'ambiguous'], written).toContain(read(written, region, thousands));
       }
     }
+  });
+
+  test('takes away only what does not change the number', () => {
+    expect(bareOf(' R$ 1 500,5 ', ['R$'])).toBe('1500,5');
+    expect(bareOf('-R$ 5', ['R$'])).toBe('-5');
+    expect(bareOf('36,8 \u00b0C', ['\u00b0C'])).toBe('36,8');
+    expect(bareOf('1m80', ['m'])).toBe('1m80');
+    expect(['72 5', '1500 120'].map((text) => bareOf(text, []))).toEqual([null, null]);
+    expect(read('1500 120')).toBe('unreadable');
   });
 
   test('may come with its unit or currency', () => {

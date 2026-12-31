@@ -76,7 +76,7 @@ export const cases = {
     styles: ['theme', 'date-input'],
   },
   NumberInput: {
-    budget: 9 * 1024,
+    budget: 10 * 1024,
     names: ['NumberInput'],
     styles: ['theme', 'date-input', 'number-input'],
   },

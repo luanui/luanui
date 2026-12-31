@@ -4,6 +4,7 @@ import { browserEvent, isFinished, isOn } from '../core/field';
 import { languageOf } from '../core/language';
 import {
   add,
+  bareOf,
   compare,
   currencyOf,
   grouped,
@@ -17,6 +18,7 @@ import {
   regionOf,
   shifted,
 } from './decimal';
+import type { Reading } from './decimal';
 import type { NumberInputChange, NumberInputProps, NumberReason } from './types';
 
 const texts = {
@@ -59,7 +61,7 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
   // The text while the field is used: without thousands separators, unless digits are shifted.
   let text = '';
   let reason: NumberReason | '' = '';
-  // The last text typed by hand, and its characters as typed: a "." may be shown as ",".
+  // The last text written by hand, and its characters as typed: a "." may be shown as ",".
   let typedText = '';
   let typedRaw = '';
 
@@ -152,6 +154,7 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
 
   /** Takes a number as the content. */
   function hold(number: string | null): void {
+    typedText = '';
     plain = number;
     text = number === null ? '' : written(number);
     check();
@@ -189,7 +192,10 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
     },
     leave() {
       // "07" and "12," are written as the numbers they are.
-      if (plain !== null && !smallest()) text = written(plain);
+      if (plain !== null) {
+        text = written(plain);
+        if (smallest()) typedText = '';
+      }
       report.commit();
       paint();
     },
@@ -201,20 +207,51 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
     },
   });
 
+  /** Whether what arrived is all there is, apart from spaces and line breaks. */
+  const isAll = (data: string) => data.trim() === field.value.trim();
+
+  /** What may come with the number. */
+  const marks = () => [money()?.symbol, config.currency, config.unit].filter(Boolean) as string[];
+
+  /** A text read as a whole. */
+  function reading(whole: string): Reading {
+    const read = readPasted(whole, regionOf(config.locale), thousands(), marks());
+    const refused = 'plain' in read && read.plain.startsWith('-') && !negatives();
+    return refused ? { reason: 'unreadable' } : read;
+  }
+
   /** Reads a paste as a whole number, which replaces the content. */
   function take(pasted: string): void {
-    const currency = money();
-    const marks = [currency?.symbol, config.currency, config.unit].filter(Boolean) as string[];
-    const read = readPasted(pasted, regionOf(config.locale), thousands(), marks);
-    if ('reason' in read || (read.plain.startsWith('-') && !negatives())) {
+    typedText = '';
+    const read = reading(pasted);
+    if ('reason' in read) {
       plain = null;
       text = pasted;
-      reason = 'reason' in read ? read.reason : 'unreadable';
+      reason = read.reason;
       return;
     }
     // More places than allowed are kept and reported, never rounded.
     hold(read.plain);
     if (reason === 'too-precise') text = local(read.plain, regionOf(config.locale).decimal);
+  }
+
+  /**
+   * Separators or other characters written into the entry from the smallest place. The text stays as
+   * written, and counts only when it has one reading with every decimal place.
+   */
+  function spelled(next: string): void {
+    // Once nothing but digits is left, they enter from the smallest place again.
+    if (new RegExp(`^${negatives() ? '-?' : ''}\\d+$`).test(next)) {
+      return hold(shifted(next.replace('-', ''), shiftedPlaces(), next[0] === '-'));
+    }
+    typedRaw = typedText = text = next;
+    const read = reading(next);
+    if ('plain' in read && placesOf(read.plain) === shiftedPlaces()) {
+      plain = read.plain;
+      return check();
+    }
+    plain = null;
+    reason = 'reason' in read ? read.reason : 'ambiguous';
   }
 
   /** What was typed at one place of the text, or erased from it. */
@@ -233,53 +270,63 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
     }
     while (start < end && start < caret && old[start] === value[start]) start++;
     let added = value.slice(start, caret);
-    // A paste, or a whole value written by an extra of the application.
-    if (!inputType || added.length > 1) {
+    // A paste over everything, or a whole value written by an extra of the application. What is
+    // pasted among other characters is judged with them, as if typed.
+    if (!inputType || (data ? isAll(data) && data.length > 1 : added.length > 1)) {
       take(value);
       return text.length;
     }
     const { decimal } = regionOf(config.locale);
     if (added === '\u2212') added = '-';
     // The same length as the text, so a place in one is the same place in the other.
-    const raw = old === typedText ? typedRaw : old;
+    const raw = old && old === typedText ? typedRaw : old;
     const next = raw.slice(0, start) + added + raw.slice(end);
+    const at = inputType === 'deleteContentForward' && !added ? start : start + added.length;
+    if (smallest()) {
+      spelled(next);
+      return text === next ? at : text.length;
+    }
     const allowed = places();
-    const shown = readTyped(next, decimal, allowed);
-    const [, after = '', more] = next.split(decimal);
-    // After the separator of the region, what is beyond the places is refused. Only what adds is:
-    // erasing and fixing a saved number stay possible.
-    const fits =
-      new RegExp(`^${negatives() ? '-?' : ''}[\\d.,${decimal}]*$`).test(next) &&
-      (shown !== next ||
-        (more === undefined && (allowed === undefined || after.length <= allowed)));
-    if (added && !fits) return lost ? text.length : end;
+    const bare = bareOf(next, marks());
+    // A minus only where it is accepted, or already there.
+    const minus = negatives() || plain?.startsWith('-') ? '-?' : '';
+    const numeric = bare !== null && new RegExp(`^${minus}[\\d.,${decimal}]*$`).test(bare);
+    const read = numeric ? readTyped(bare, decimal, allowed) : null;
+    // After the separator of the region, a key for a digit beyond the places is not accepted.
+    const after = read?.split(decimal)[1] || '';
+    if (data?.length === 1 && read === bare && after.length > allowed!) return end;
     typedRaw = next;
-    typedText = text = shown ?? next;
-    if (shown === null) {
+    typedText = text = !read || read === bare ? next : next.replace(/[.,]/, decimal);
+    if (read === null) {
       plain = null;
-      reason = 'ambiguous';
+      reason = numeric ? 'ambiguous' : 'unreadable';
     } else {
-      plain = plainOfTyped(text, decimal);
+      plain = plainOfTyped(read, decimal);
       check();
     }
-    // Only the minus and the separator are not yet a number, and nothing is empty.
-    if (!text) reason = '';
-    return inputType === 'deleteContentForward' && !added ? start : start + added.length;
+    return at;
   }
 
   /** The digits enter at the end, and the separator stays in its place. */
   function shiftedEntry({ inputType, data }: InputEvent): void {
     const value = field.value;
-    // An extra of the application writes a whole number, and so does a paste.
+    // An extra of the application writes a whole number.
     if (!inputType) return take(value);
-    if (data && (/From/.test(inputType) || (data.length > 1 && /[.,]/.test(data)))) {
+    // Pasted over everything, a number is read as written, and so are digits pasted among digits.
+    const odd = /\D/.test(data ?? '');
+    const over = !!data && isAll(data);
+    if (data && ((/From/.test(inputType) && (over || !odd)) || (over && odd && data.length > 1))) {
       return take(data);
     }
     // The other event of a composition brings nothing new.
     if (value === text) return;
     const minus = negatives() && /[-\u2212]/.test(data ?? '');
-    // What is not a digit or a minus changes nothing, even over a selection.
-    if (data && !minus && !/\d/.test(data)) return;
+    // A separator, or anything else but a digit and a minus that is accepted, is not dropped: it is
+    // written after the digits as they were typed.
+    if (odd && !(minus && data!.length === 1)) {
+      const digits = over ? '' : text.replace(/[^\d-]/g, '').replace(/^(-?)0+(?=\d)/, '$1');
+      return spelled(digits + data!);
+    }
     const places = shiftedPlaces();
     // Digits of another number of places would be read as another number.
     const lost = unread() || (plain !== null && placesOf(plain) > places);
@@ -328,10 +375,17 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
       sync.edited();
       const before = JSON.stringify([plain, text, reason]);
       let caret: number | undefined;
+      const input = browserEvent(event) as InputEvent;
+      const byHand = !!text && text === typedText;
+      // What was pasted or received and could not be read is not added to, as that could make another
+      // number of it. It is erased, or typed over whole.
+      const closed = unread() && !byHand && input.data && !isAll(input.data);
       // The clear button and a picker of the application give a whole value.
       if (!field.value) hold(null);
-      else if (smallest()) shiftedEntry(browserEvent(event) as InputEvent);
-      else caret = typed(browserEvent(event) as InputEvent);
+      else if (!closed) {
+        if (smallest() && !byHand) shiftedEntry(input);
+        else caret = typed(input);
+      }
       field.value = text;
       field.setSelectionRange(caret ?? text.length, caret ?? text.length);
       paint();
