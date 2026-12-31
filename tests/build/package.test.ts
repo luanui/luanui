@@ -155,17 +155,88 @@ export { DateInput, DateTimeInput, change, moment, props, wrong };`;
   });
 });
 
+const webExports = () => {
+  const { exports } = JSON.parse(read('webcomponent/package.json'));
+  return Object.entries(exports as Record<string, { default: string }>)
+    .filter(([path]) => !/^\.$|\.css$/.test(path))
+    .map(([path, entry]) => ({ path: path.slice(2), file: entry.default.slice(2) }));
+};
+/** A sub-path of an element has the file of the element. The others offer functions. */
+const isElement = ({ path, file }: { path: string; file: string }) =>
+  file === `dist/${path}/${path}.js`;
+const made = (file: string) =>
+  import(/* @vite-ignore */ `${root}packages/webcomponent/${file}`) as Promise<
+    Record<string, unknown>
+  >;
+
+// The main entry brings every element, so what is not one is also offered apart. It must be the very
+// same function, or a message asked by one path would not reach the Toaster of another.
+test('every function of the Web Components is also imported alone, and is the same one', async () => {
+  const main = await made('dist/index.js');
+  const functions = Object.keys(main).filter((name) => /^[a-z]/.test(name));
+  const offered: string[] = [];
+  for (const { file } of webExports().filter((entry) => !isElement(entry))) {
+    const apart = await made(file);
+    // `toast` is where the Toaster looks for its messages too, which is not for applications.
+    for (const name of Object.keys(apart).filter((name) => functions.includes(name))) {
+      expect(apart[name], name).toBe(main[name]);
+      offered.push(name);
+    }
+  }
+  expect(offered.sort()).toEqual(functions.sort());
+});
+
+test('a function imported alone brings no element', async () => {
+  const functions = webExports().filter((entry) => !isElement(entry));
+  expect(functions).not.toEqual([]);
+  for (const { path, file } of functions) {
+    const code = await bundle(`packages/webcomponent/${file}`);
+    expect(code, path).not.toContain('customElements');
+  }
+}, 60_000);
+
+test.each(['Bundler', 'NodeNext'] as const)(
+  'a function is imported alone with its types, with %s resolution',
+  async (resolution) => {
+    const main = Object.keys(await made('dist/index.js'));
+    const lines = ["import type * as main from '@luanui/webcomponent';"];
+    for (const { path, file } of webExports().filter((entry) => !isElement(entry))) {
+      const names = Object.keys(await made(file)).filter((name) => main.includes(name));
+      lines.push(`import { ${names} } from '@luanui/webcomponent/${path}';`);
+      lines.push(...names.map((name) => `export const is_${name}: typeof main.${name} = ${name};`));
+    }
+    lines.push(
+      "import type { ToastOptions } from '@luanui/webcomponent/toast';",
+      "import type { Picker } from '@luanui/webcomponent/pickers';",
+      "import type { PhotoOptions } from '@luanui/webcomponent/photo';",
+      "import type { SubSearchOptions } from '@luanui/webcomponent/sub-search';",
+      "export const given: [ToastOptions, Picker, PhotoOptions, SubSearchOptions] = [{ text: 'a' }, calendar(), {}, {}];",
+      '// @ts-expect-error used by the Toaster, and not offered to applications',
+      "export { mountToaster } from '@luanui/webcomponent/toast';",
+    );
+    expect(problemsOf('webcomponent', lines.join('\n'), resolution)).toEqual([]);
+  },
+  60_000,
+);
+
+test('what is imported alone can be imported on a server', async () => {
+  for (const { file } of webExports()) await expect(made(file), file).resolves.toBeDefined();
+  expect(globalThis.document).toBeUndefined();
+});
+
 // Each element alone is much smaller than all of them, so it needs types of its own.
 test.each(['Bundler', 'NodeNext'] as const)(
   'one Web Component is imported with its types, with %s resolution',
   (resolution) => {
-    const { exports } = JSON.parse(read('webcomponent/package.json'));
-    const elements = Object.keys(exports).filter((path) => !/^\.$|\.css$/.test(path));
-    const names = elements.map((path) => path.slice(2).replaceAll('-', '_'));
+    const elements = webExports()
+      .filter(isElement)
+      .map(({ path }) => path);
+    expect(elements).toHaveLength(15);
+    const names = elements.map((path) => path.replaceAll('-', '_'));
     const text = `${elements
       .map(
-        (path, at) => `import ${names[at]} from '@luanui/webcomponent${path.slice(1)}';
-const made_${names[at]}: ${names[at]} | null = document.querySelector('lu-${path.slice(2)}');
+        (path, at) => `import ${names[at]} from '@luanui/webcomponent/${path}';
+const made_${names[at]}: ${names[at]} | null = document.querySelector('lu-${path}');
 `,
       )
       .join('')}
@@ -228,4 +299,37 @@ test.each(['react', 'vue', 'webcomponent'])(
     const made = await import(/* @vite-ignore */ `${root}packages/${target}/dist/index.js`);
     expect(made.Lookup).toBeDefined();
   },
+);
+
+// Types that declare a function the package does not have let an application compile and then fail.
+test.each(['react', 'vue', 'webcomponent'])(
+  'the types of the %s package declare no value that it does not have',
+  async (target) => {
+    const declared = `${root}packages/${target}/dist/index.d.ts`;
+    const program = ts.createProgram([declared], { noEmit: true, types: [] });
+    const checker = program.getTypeChecker();
+    const given = await import(/* @vite-ignore */ `${root}packages/${target}/dist/index.js`);
+    const missing = checker
+      .getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(declared)!)!)
+      .filter((symbol) => {
+        if (symbol.declarations?.some((node) => ts.isExportSpecifier(node) && node.isTypeOnly)) {
+          return false;
+        }
+        const real =
+          symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+        return !!(real.flags & ts.SymbolFlags.Value);
+      })
+      .map((symbol) => symbol.name)
+      .filter((name) => !(name in given));
+    // What is exported as a type only, the compiler already refuses to use.
+    const text = `import { ${missing} } from '@luanui/${target}';
+export const used = [${missing}];`;
+    const refused = problemsOf(target, text, 'Bundler');
+    const usable = missing.filter(
+      (name) =>
+        !refused.some((problem) => problem.startsWith(`'${name}' cannot be used as a value`)),
+    );
+    expect(usable).toEqual([]);
+  },
+  60_000,
 );

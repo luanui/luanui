@@ -75,6 +75,30 @@
       "types": "./dist/attachment-input/attachment-input.d.ts",
       "default": "./dist/attachment-input/attachment-input.js"
     },
+    "./pickers": {
+      "types": "./dist/pickers/index.d.ts",
+      "default": "./dist/pickers/index.js"
+    },
+    "./addons": {
+      "types": "./dist/addons/index.d.ts",
+      "default": "./dist/addons/index.js"
+    },
+    "./formats": {
+      "types": "./dist/formats/index.d.ts",
+      "default": "./dist/formats/index.js"
+    },
+    "./toast": {
+      "types": "./dist/toaster/toast.d.ts",
+      "default": "./dist/toaster/toast.js"
+    },
+    "./photo": {
+      "types": "./dist/attachment-input/photo.d.ts",
+      "default": "./dist/attachment-input/photo.js"
+    },
+    "./sub-search": {
+      "types": "./dist/lookup/sub-search.d.ts",
+      "default": "./dist/lookup/sub-search.js"
+    },
     "./theme.css": "./dist/theme.css",
     "./schedule.css": "./dist/schedule.css",
     "./signature-input.css": "./dist/signature-input.css",

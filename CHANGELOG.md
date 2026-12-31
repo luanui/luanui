@@ -21,8 +21,9 @@ Nothing has been published to npm yet.
 - `v-model` in Vue, and `ngModel` and reactive forms in Angular.
 - A site with documentation and a live demo.
 - Support for React 18 and 19 and for Angular 21 and 22.
-- Each Web Component can be imported alone, such as `@luanui/webcomponent/masked-input`, with its types. One that is
-  moved in the page keeps what was typed, drawn and chosen.
+- Each Web Component can be imported alone, such as `@luanui/webcomponent/masked-input`, with its types, and so can
+  the extras, such as `@luanui/webcomponent/pickers` and `@luanui/webcomponent/toast`. An element that is moved in the
+  page keeps what was typed, drawn and chosen.
 - Date Time Input, in the five frameworks: a moment in UTC or in a zone, shown and typed in another, with the
   calendar, the wheels, the extras and the formats of the Date Input.
 - Time Input, in the five frameworks: a time of day with limits that may cross midnight, an interval, the clear

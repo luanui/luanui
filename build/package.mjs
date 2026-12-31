@@ -55,6 +55,29 @@ const delivered = (name) =>
     ? `AttachmentChange['value']`
     : `Exclude<${name}Props['value'], undefined>`;
 
+/**
+ * What the Web Components offer that is not an element, each with what it declares. The main entry
+ * brings every element, so these are also imported alone. They are the files the elements use, so
+ * what they share, such as the messages of `toast`, stays shared.
+ */
+const apart = {
+  'pickers/index': `export * from '../types/pickers/index';
+export type * from '../types/core/picker';
+`,
+  'addons/index': `export * from '../types/addons/index';
+export type * from '../types/core/picker';
+`,
+  'formats/index': `export * from '../types/formats/index';
+`,
+  'toaster/toast': `export { toast } from '../types/toaster/toast';
+export type * from '../types/toaster/types';
+`,
+  'attachment-input/photo': `export * from '../types/attachment-input/photo';
+`,
+  'lookup/sub-search': `export * from '../types/lookup/sub-search';
+`,
+};
+
 const declarations = {
   react: `import type { JSX, ReactNode } from 'react';
 import type { LookupRecord } from './types/core/lookup';
@@ -174,7 +197,7 @@ for (const [target, declaration] of Object.entries(declarations)) {
     dist(target) + 'index.d.ts',
     `${each(({ folder, name }) => `import type { ${name}Props } from './types/${folder}/types';\n`)}${each(({ folder }) => `export type * from './types/${folder}/types';\n`)}export * from './types/lookup/sub-search';
 export * from './types/attachment-input/photo';
-export * from './types/toaster/toast';
+export { toast } from './types/toaster/toast';
 export * from './types/formats/index';
 export * from './types/pickers/index';
 export * from './types/addons/index';
@@ -193,6 +216,8 @@ writeFileSync(dist('vue') + 'index.js', await bundle(entries.vue));
 // Each element registers itself when its file runs, so an application can import only one of them.
 for (const { fileName, code } of await bundle(entries.webcomponent, {
   separate: `output/webcomponent/src`,
+  // Otherwise these two would only keep what the main entry takes from them.
+  also: ['output/webcomponent/src/pickers/index.ts', 'output/webcomponent/src/formats/index.ts'],
 })) {
   const file = dist('webcomponent') + fileName;
   mkdirSync(file.replace(/[^\\/]+$/, ''), { recursive: true });
@@ -213,6 +238,10 @@ declare global {
 export default ${name};
 `,
   );
+}
+
+for (const [file, declaration] of Object.entries(apart)) {
+  writeFileSync(`${dist('webcomponent')}${file}.d.ts`, declaration);
 }
 
 // Svelte components are compiled by the application, with its own version of Svelte.

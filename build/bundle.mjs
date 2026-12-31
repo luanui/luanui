@@ -16,7 +16,7 @@ export const entries = {
 
 /** Joins the generated files of a target into one, leaving the framework out. */
 export async function bundle(entry, options = {}) {
-  const { minify = false, banner = '', define = {}, treeshake, separate } = options;
+  const { minify = false, banner = '', define = {}, treeshake, separate, also = [] } = options;
   // The plugins read this to tell a production build apart. A test runner sets it to `test`, which
   // would leave development code and paths of this computer in the packages.
   process.env.NODE_ENV = 'production';
@@ -31,7 +31,8 @@ export async function bundle(entry, options = {}) {
         write: false,
         minify,
         lib: {
-          entry: root + entry,
+          // With separate files, others may be entries too, which keeps all they give.
+          entry: separate ? [entry, ...also].map((file) => root + file) : root + entry,
           formats: ['es'],
           fileName: separate ? (...[, name]) => `${name}.js` : 'index',
         },

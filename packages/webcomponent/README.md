@@ -31,27 +31,48 @@ The elements register themselves when the package is imported. On a server, impo
 An element that is moved in the page keeps what was typed, drawn and chosen. One that is taken out of the page is
 released, and starts again from its options if it is put back later.
 
-## One element at a time
+## Only what you use
 
-Importing the package brings every element. Each one can be imported alone instead, with its own types:
+Importing the package brings every element. Each element, and each extra, can be imported alone instead, with its own
+types:
 
 ```js
-import '@luanui/webcomponent/masked-input';
+import '@luanui/webcomponent/date-input';
+import '@luanui/webcomponent/toaster';
+import { calendar } from '@luanui/webcomponent/pickers';
+import { toast } from '@luanui/webcomponent/toast';
 
-const input = document.querySelector('lu-masked-input');
-input.mask = '00-00';
+document.querySelector('lu-date-input').picker = calendar();
+toast.success('Saved');
 ```
 
-The path is the name of the element without `lu-`. Extras such as `calendar()`, `photo()` and `toast` come only from
-the main entry, which brings every element.
+The path of an element is its name without `lu-`. What is not an element is in these:
 
-| Import                                  | Minified | Gzip   |
-| --------------------------------------- | -------- | ------ |
-| `@luanui/webcomponent`                  | 231 kB   | 62 kB  |
-| `@luanui/webcomponent/masked-input`     | 14 kB    | 5 kB   |
-| `@luanui/webcomponent/date-input`       | 18 kB    | 6 kB   |
-| `@luanui/webcomponent/lookup`           | 28 kB    | 10 kB  |
-| `@luanui/webcomponent/schedule`         | 29 kB    | 11 kB  |
+| Path         | Gives                                                                           |
+| ------------ | ------------------------------------------------------------------------------- |
+| `pickers`    | `calendar`, `wheels`, `timeList`, `timeSlots`, `dayShortcuts`, `byDevice`       |
+| `addons`     | `clearButton`, `arrowKeys`, `partStyles`                                        |
+| `formats`    | The value and display formats, such as `isoDate` and `patternText`, and `dayIn` |
+| `photo`      | `photo`                                                                         |
+| `toast`      | `toast`                                                                         |
+| `sub-search` | `subSearch`                                                                     |
+
+They are the same ones the package itself gives, so both ways can be mixed, and a `toast` asked through either shows in
+the Toaster of the page.
+
+| Import                                                        | Minified | Gzip   |
+| ------------------------------------------------------------- | -------- | ------ |
+| `@luanui/webcomponent`                                        | 231 kB   | 62 kB  |
+| `@luanui/webcomponent/masked-input`                           | 14 kB    | 5 kB   |
+| `@luanui/webcomponent/date-input`                             | 18 kB    | 6 kB   |
+| `@luanui/webcomponent/date-input` with `calendar`             | 26 kB    | 9 kB   |
+| `@luanui/webcomponent/toaster` with `toast`                   | 8 kB     | 4 kB   |
+| `@luanui/webcomponent/lookup`                                 | 28 kB    | 10 kB  |
+| `@luanui/webcomponent/schedule`                               | 29 kB    | 11 kB  |
+| `calendar` from `@luanui/webcomponent/pickers`                | 8 kB     | 3 kB   |
+| Everything of `@luanui/webcomponent/pickers`                  | 20 kB    | 8 kB   |
+| Everything of `@luanui/webcomponent/formats`                  | 11 kB    | 4 kB   |
+| `@luanui/webcomponent/sub-search`                             | 14 kB    | 6 kB   |
 
 JavaScript only, without styles, built with Vite.
 
