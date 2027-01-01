@@ -40,6 +40,9 @@ inReact(
       start({ ...options, picker: calendar({ time: slots }), ...more });
 
     test('appears once a day is chosen, and choosing a time finishes', async () => {
+      // The calendar of an empty field opens on the month of today.
+      vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
+      onTestFinished(() => void vi.useRealTimers());
       const onChange = vi.fn();
       const screen = await mount({ onChange, min: '2026-12-01', max: '2026-12-31' });
       await open(screen);
