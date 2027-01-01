@@ -1,8 +1,28 @@
 {
   "name": "@luanui/react",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "LuanUI components for React.",
+  "keywords": [
+    "luanui",
+    "react",
+    "ui",
+    "components",
+    "accessibility",
+    "form",
+    "date-picker",
+    "date-range",
+    "time-picker",
+    "autocomplete",
+    "masked-input",
+    "data-table",
+    "scheduler"
+  ],
   "license": "MIT",
+  "author": "LuanUI",
+  "homepage": "https://luanui.github.io/",
+  "bugs": {
+    "url": "https://github.com/luanui/luanui/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/luanui/luanui.git",
