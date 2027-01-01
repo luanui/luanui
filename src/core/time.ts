@@ -2,10 +2,10 @@
 // so the Date Input does not carry it.
 import { isCalendarDate, pad, parseDate } from './calendar-date';
 import { partsOf, writeMomentText } from './date-time';
-import { type Field, splitText } from './format';
+import { type Field, fieldAt, splitText } from './format';
 import { languageOf } from './language';
 import type { Choice, TimePicking, WheelColumn } from './picker';
-import { momentsOf } from './zone';
+import { momentsOf, wallClock } from './zone';
 
 const builtIn = {
   en: { time: 'Time', hour: 'Hour', minute: 'Minute', half: 'AM or PM', confirm: 'Confirm' },
@@ -43,7 +43,7 @@ export function draftOf(text: string, fields: Field[], century?: (year: number) 
 
 /** Moves one part of a complete reading of the clock. */
 function move(wall: string, kind: string, amount: number, step: number): string {
-  const [year, month, day, hour, minute, second] = wall.split(/\D/).map(Number);
+  const { year, month, day, hour, minute, second } = partsOf(wall);
   const by = (part: string) => (kind === part ? amount : 0);
   const date = new Date(0);
   date.setUTCFullYear(year + by('y'), month - 1 + by('M'), 1);
@@ -75,15 +75,9 @@ export function timePicking(
   return {
     zone,
     now() {
-      const clock = new Intl.DateTimeFormat('en-US', {
-        timeZone: zone === 'local' ? undefined : zone,
-        hourCycle: 'h23',
-        hour: 'numeric',
-        minute: 'numeric',
-      }).formatToParts(new Date());
-      const part = (type: string) => +clock.find((item) => item.type === type)!.value;
+      const { hour, minute } = wallClock(Date.now(), zone);
       // The last allowed time of the day.
-      let at = part('hour') * 60 + part('minute');
+      let at = hour * 60 + minute;
       at -= at % interval;
       return { H: Math.floor(at / 60), m: at % 60, s: 0 };
     },
@@ -161,13 +155,7 @@ export function timePicking(
     move(value, text, caret, amount) {
       // There is nothing to move before the date and the time are complete.
       if (!parseDate(value.slice(0, 10)) || value.length === 10) return '';
-      const parts = splitText(text, fields);
-      let end = 0;
-      const index = fields.findIndex((field, at) => {
-        end += parts[at].length + field.after.length;
-        return caret < end;
-      });
-      const { kind } = fields[index < 0 ? fields.length - 1 : index];
+      const { kind } = fieldAt(text, fields, caret);
       const momentsAt = (wall: string) => momentsOf(partsOf(wall), zone);
       let next = move(value, kind, amount, interval);
       // A time that the clock skips is passed over. A date that lands on one takes the hour after.

@@ -3,6 +3,16 @@ import { expect, test, vi } from 'vitest';
 import { parseFormat, regionalFormat } from '../../src/core/format';
 import { displayPattern } from '../../src/formats';
 import { inEveryTarget } from './run';
+import '@angular/compiler';
+import { createElement, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { userEvent } from 'vitest/browser';
+import * as library from '../../output/react/src/index';
+import { settle as frames } from './entry-run';
+import '../../src/styles/theme.css';
+import '../../src/styles/date-input.css';
+import '../../src/styles/picker.css';
+import '../../src/styles/calendar.css';
 
 inEveryTarget('value', (open) => {
   test('the initial value is shown and sends no change', async () => {
@@ -154,4 +164,35 @@ inEveryTarget('reset with a display format', (open) => {
     await screen.settle();
     expect(screen.field.value).toBe(before);
   });
+});
+
+test('a value written back late does not replace what was typed since', async () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const answers: (() => void)[] = [];
+  function App() {
+    const [value, setValue] = useState<string | null>(null);
+    return createElement(library.DateInput as (props: object) => never, {
+      format: 'dd/MM/yyyy',
+      value,
+      onValueChange: (change: { value: string | null }) =>
+        answers.push(() => setValue(change.value)),
+    });
+  }
+  root.render(createElement(App));
+  await frames();
+  const field = host.querySelector('input')!;
+  field.focus();
+  await userEvent.keyboard('24122026{Backspace}');
+  await frames();
+  expect(field.value).toBe('24/12/202');
+  // The answers up to the complete date arrive. The one of the erased digit is still on the way.
+  for (const give of answers.splice(0, answers.length - 1)) {
+    give();
+    await frames();
+  }
+  const shown = field.value;
+  root.unmount();
+  host.remove();
+  expect(shown).toBe('24/12/202');
 });

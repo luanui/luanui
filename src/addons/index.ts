@@ -1,10 +1,10 @@
 // Extras of the input. Each one is separate, so an application only receives the ones it imports.
 import { parseDate } from '../core/calendar-date';
-import { parseFormat, splitText } from '../core/format';
+import { fieldAt, parseFormat } from '../core/format';
 import { languageOf } from '../core/language';
 import type { Picker, PickerState } from '../core/picker';
 import type { Style } from '../core/style';
-import { button, element, toIso, today, utcDate } from '../pickers/dom';
+import { button, element, sided, toIso, today, utcDate } from '../pickers/dom';
 
 export interface ClearButtonOptions {
   /** Replaces the built-in text of the language. */
@@ -35,7 +35,8 @@ export function clearButton(options: ClearButtonOptions = {}): Picker {
           // Only a field with a date has a year in its format.
           const built =
             state.clearLabels || (state.format.includes('y') ? clearLabels : clearTimeLabels);
-          clear.setAttribute('aria-label', label || built[languageOf(state.locale)]);
+          const name = label || built[languageOf(state.locale)];
+          clear.setAttribute('aria-label', sided(name, state.side));
           clear.hidden = !state.filled || state.disabled || state.readOnly;
         },
         destroy: () => clear.remove(),
@@ -157,13 +158,7 @@ export function arrowKeys(): Picker {
         if (!state.value) return today('local');
         // Only the places of the fields matter here, so any rule of the century will do.
         const fields = parseFormat(state.format, Number);
-        const parts = splitText(field.value, fields);
-        let end = 0;
-        const index = fields.findIndex((item, at) => {
-          end += parts[at].length + item.after.length;
-          return caret < end;
-        });
-        return move(state.value, fields[index < 0 ? 2 : index].kind, amount);
+        return move(state.value, fieldAt(field.value, fields, caret).kind, amount);
       };
       const onKey = (event: KeyboardEvent) => {
         const amount = { ArrowUp: 1, ArrowDown: -1 }[event.key];
@@ -174,7 +169,12 @@ export function arrowKeys(): Picker {
         const caret = field.selectionStart || 0;
         const move = state.time?.move || state.move;
         const next = move ? move(state.value, field.value, caret, amount) : moveDay(caret, amount);
-        if (!next || state.check(next)) return;
+        if (!next) return;
+        try {
+          if (state.check(next)) return;
+        } catch {
+          // The input judges what it receives, and reports a rule that fails.
+        }
         select(next, true);
         field.setSelectionRange(caret, caret);
       };

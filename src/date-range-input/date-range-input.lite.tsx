@@ -1,4 +1,4 @@
-import {
+﻿import {
   onMount,
   onUnMount,
   onUpdate,
@@ -12,9 +12,11 @@ import {
   regionalDateTimeFormat,
   dayOfLimit,
   checkWall,
+  momentOfText,
   wholeDateTime,
   zoneName,
 } from '../core/date-time';
+import { forgetSent, isLate, noteSent } from '../core/echo';
 import { editText, isoDate } from '../core/edit';
 import {
   browserEvent,
@@ -37,6 +39,8 @@ import {
   deliverSide,
   judgeRange,
   judgeSide,
+  keptSide,
+  rewriteSide,
   partsOfSide,
   rangeMessages,
   rangePicking,
@@ -49,7 +53,7 @@ import {
 } from '../core/range';
 import { applyRules } from '../core/reading';
 import { applyStyle, joinClasses } from '../core/style';
-import { timePicking } from '../core/time';
+import { draftOf, timePicking } from '../core/time';
 import { parseDateTimeFormat } from '../core/date-time';
 import type { Link } from '../core/field';
 import type { Messages } from '../core/messages';
@@ -87,6 +91,11 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     typing: false,
     sent: '',
     focused: false,
+    // A server has another language and region, so what comes from them waits for the page.
+    ready: false,
+    get hint(): string {
+      return state.ready || props.format || props.locale ? state.pattern : '';
+    },
     link: {} as Link,
     // What is on screen, kept here because React effects may hold an older state.
     screen: {
@@ -96,6 +105,11 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       endDraft: '',
       startValue: '',
       endValue: '',
+      // While a failure already told is judged again.
+      quiet: false,
+      // See `kept` in the rules of a date with a time.
+      startKept: undefined as number | undefined,
+      endKept: undefined as number | undefined,
       startRange: null as RangeChoosing | null,
       endRange: null as RangeChoosing | null,
     },
@@ -135,7 +149,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
         outputZone: props.outputZone,
         endMoment: props.endMoment,
         onError: (error: unknown) => {
-          if (props.onError) props.onError(error);
+          if (props.onError && !state.screen.quiet) props.onError(error);
         },
       };
     },
@@ -143,19 +157,23 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       return { ...rangeMessages(props.locale), ...props.messages };
     },
     get startAccessible(): string {
-      return props.startLabel || (props.inputId ? '' : rangeTexts(props.locale).start);
+      return (
+        props.startLabel || (props.inputId || !state.ready ? '' : rangeTexts(props.locale).start)
+      );
     },
     get endAccessible(): string {
-      return props.endLabel || (props.endInputId ? '' : rangeTexts(props.locale).end);
+      return (
+        props.endLabel || (props.endInputId || !state.ready ? '' : rangeTexts(props.locale).end)
+      );
     },
     get zoneShown(): string {
-      return zoneName(state.screenZone);
+      return state.ready ? zoneName(state.screenZone) : '';
     },
     get isZoneVisible(): boolean {
       return state.hasTime && isOn(props.showZone);
     },
     get keyboard(): 'text' | 'numeric' {
-      return state.pattern.includes('a') ? 'text' : 'numeric';
+      return state.hint.includes('a') ? 'text' : 'numeric';
     },
     get isDisabled(): boolean {
       return isOn(props.disabled);
@@ -181,13 +199,20 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       return joinClasses('lu-date-input__field', props.fieldClass);
     },
     // Everything that changes the text is read in these getters, where Svelte sees it.
+    // What is shown may depend on the locale and zone of the device, so it waits for the page.
     get startShown(): string {
       const format = state.focused || state.reason ? undefined : props.displayFormat;
-      return state.display(state.startText, state.known.split('|')[0], format, props.locale);
+      const value = state.known.split('|')[0];
+      const text = state.display(state.startText, value, format, props.locale);
+      // With time, it also depends on the zone of the device, which a server does not know.
+      return state.ready || (state.hint && (props.displayZone || !state.hasTime)) ? text : '';
     },
     get endShown(): string {
       const format = state.focused || state.reason ? undefined : props.displayFormat;
-      return state.display(state.endText, state.known.split('|')[1] || '', format, props.locale);
+      const value = state.known.split('|')[1] || '';
+      const text = state.display(state.endText, value, format, props.locale);
+      // With time, it also depends on the zone of the device, which a server does not know.
+      return state.ready || (state.hint && (props.displayZone || !state.hasTime)) ? text : '';
     },
     display(
       text: string,
@@ -244,6 +269,9 @@ export default function DateRangeInput(props: DateRangeInputProps) {
             )
           : undefined,
         range: range || undefined,
+        side:
+          (atEnd ? props.endLabel : props.startLabel) ||
+          rangeTexts(props.locale)[atEnd ? 'end' : 'start'],
         onOpen: () => {
           if (props.onOpen) props.onOpen();
         },
@@ -325,7 +353,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
           };
         } catch (error) {
           problem = 'failed';
-          if (props.onError) props.onError(error);
+          state.config.onError!(error);
         }
       }
       const first = output ? start.value : '';
@@ -339,6 +367,8 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       state.screen.endDraft = end.draft;
       state.screen.startValue = start.value;
       state.screen.endValue = end.value;
+      state.screen.startKept = keptSide(start, startWritten, state.screen.startKept);
+      state.screen.endKept = keptSide(end, endWritten, state.screen.endKept);
       state.startText = startWritten;
       state.endText = endWritten;
       state.reason = message;
@@ -361,10 +391,10 @@ export default function DateRangeInput(props: DateRangeInputProps) {
      * A side whose text still writes its moment keeps it, because the text alone does not say which
      * one it is when a clock change shows it twice.
      */
-    sideNow(written: string, value: string): Side {
+    sideNow(written: string, value: string, kept?: number): Side {
       return written === writeSide(value, state.config)
         ? judgeSide(value, state.config)
-        : readSide(written, state.config);
+        : readSide(written, { ...state.config, kept });
     },
     /**
      * Tells the application what the user has written. A side is read from `startRead` or `endRead`,
@@ -372,12 +402,13 @@ export default function DateRangeInput(props: DateRangeInputProps) {
      */
     take(startWritten: string, endWritten: string, startRead: string, endRead: string) {
       const change = state.judge(
-        state.sideNow(startRead, state.screen.startValue),
-        state.sideNow(endRead, state.screen.endValue),
+        state.sideNow(startRead, state.screen.startValue, state.screen.startKept),
+        state.sideNow(endRead, state.screen.endValue, state.screen.endKept),
         startWritten,
         endWritten,
       );
       state.sent = valueKey(change.value);
+      noteSent(state.link, change.value, props.value);
       state.typing = true;
       noteChange(state.link, change);
       if (props.onValueChange) props.onValueChange(change);
@@ -394,13 +425,21 @@ export default function DateRangeInput(props: DateRangeInputProps) {
         : parseFormat(limits.format, limits.resolveYear);
       const whole = state.hasTime ? wholeDateTime(limits.zone) : isoDate;
       // Both sides at once: a period chosen or pasted as `start/end`, or `start|end` from a form reset.
+      // The second is never typed or pasted, which has a kind of input.
       const both =
-        /^([^|]*)\|([^|]*)$/.exec(input.value) ||
+        (!(browserEvent(event) as InputEvent).inputType &&
+          /^([^|]*)\|([^|]*)$/.exec(input.value)) ||
         (!state.hasTime && /^(\d{4}-\d\d-\d\d)\/(\d{4}-\d\d-\d\d)$/.exec(input.value));
       if (both) {
         const start = whole(both[1], fields) || '';
         const end = whole(both[2], fields) || '';
-        const changed = start !== state.screen.start || end !== state.screen.end;
+        // Other dates or moments may be written alike, as with a year of two digits.
+        const moved =
+          both[1] !== state.screen[state.hasTime ? 'startValue' : 'startDraft'] ||
+          both[2] !== state.screen[state.hasTime ? 'endValue' : 'endDraft'];
+        // What is there would be kept, as its text is the same.
+        if (moved) state.screen.startValue = state.screen.endValue = '';
+        const changed = moved || start !== state.screen.start || end !== state.screen.end;
         // A side that stays as it was is not written again by the framework.
         startField.value = start === state.screen.start ? state.startShown : start;
         endField.value = end === state.screen.end ? state.endShown : end;
@@ -422,15 +461,24 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       // A moment with its offset is read as it is, before it is written as a reading of the clock.
       const offset = state.hasTime && /(Z|[+-]\d\d:?\d\d)\s*$/.test(input.value) ? input.value : '';
       const edit = editText(previous, input.value, caret, fields, erasesForward(event), whole);
-      const changed = edit.text !== previous;
+      const value = which === 'start' ? state.screen.startValue : state.screen.endValue;
+      const moved = !!offset && momentOfText(offset, limits.zone) !== Date.parse(value);
+      // A date chosen in another century writes the same text.
+      const draft = which === 'start' ? state.screen.startDraft : state.screen.endDraft;
+      const other =
+        !offset && /^\d{4}-/.test(input.value) && !draft.startsWith(input.value.slice(0, 10));
+      if (other) state.screen[which === 'start' ? 'startValue' : 'endValue'] = '';
+      const changed = moved || other || edit.text !== previous;
       const shown = which === 'start' ? state.startShown : state.endShown;
       input.value = changed ? edit.text : shown;
       input.setSelectionRange(edit.caret, edit.caret);
       if (!changed) return;
-      const other = which === 'start' ? state.screen.end : state.screen.start;
-      const read = offset || edit.text;
-      if (which === 'start') state.take(edit.text, other, read, other);
-      else state.take(other, edit.text, other, read);
+      const opposite = which === 'start' ? state.screen.end : state.screen.start;
+      // A year that the field cannot write is not taken.
+      const exact = offset && draftOf(edit.text, fields, limits.resolveYear) ? offset : '';
+      const read = exact || edit.text;
+      if (which === 'start') state.take(edit.text, opposite, read, opposite);
+      else state.take(opposite, edit.text, opposite, read);
       if (isFinished(event, input)) state.handleCommit();
       state.refreshPickers();
     },
@@ -453,7 +501,9 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       if (change && props.onChange) props.onChange(change);
     },
     handleKey(event: KeyboardEvent) {
-      if (event.key === 'Enter') state.handleCommit();
+      if (event.key !== 'Enter') return;
+      state.handleCommit();
+      forgetSent(state.link);
     },
     handleBlur(event: FocusEvent) {
       if (!hasLeft(container, event.relatedTarget) || !focusMoved(state.link, false)) return;
@@ -465,6 +515,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
   });
 
   onMount(() => {
+    state.ready = true;
     // A reset gives the initial values back as standard text, which the fields accept like a paste.
     let initial = ['', ''];
     try {
@@ -498,7 +549,8 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     let incoming = '';
     try {
       // The application giving back what it has just received changes nothing.
-      const echo = !!state.sent && valueKey(props.value) === state.sent;
+      const late = isLate(state.link, props.value, state.known, container);
+      const echo = late || (!!state.sent && valueKey(props.value) === state.sent);
       incoming = echo ? state.known : receiveRange(props.value, state.config).join('|');
     } catch (error) {
       incoming = '?|?';
@@ -508,6 +560,9 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     const current = isNew ? incoming : state.known;
     state.received = incoming;
     const [first, last] = current.split('|');
+    // A rule written in the markup is new at each update. Telling its failure again would never
+    // end, when the application draws again because of it.
+    state.screen.quiet = state.reason === 'failed' && current === state.known;
     // What the value says is written again. Without one, what the person wrote is judged again.
     const held = isNew || current !== '|';
     if (first === '?') {
@@ -516,8 +571,18 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       state.known = current;
       state.showProblems('unreadable', '');
     } else if (held || state.screen.start || state.screen.end) {
-      const start = held ? writeSide(first || '', state.config) : state.screen.start;
-      const end = held ? writeSide(last || '', state.config) : state.screen.end;
+      // A side already read is written again, as the format may have changed.
+      const start = held
+        ? writeSide(first || '', state.config)
+        : rewriteSide(
+            state.screen.startValue,
+            state.screen.startDraft,
+            state.screen.start,
+            state.config,
+          );
+      const end = held
+        ? writeSide(last || '', state.config)
+        : rewriteSide(state.screen.endValue, state.screen.endDraft, state.screen.end, state.config);
       const before = state.reason;
       const change = state.judge(
         held ? judgeSide(first || '', state.config) : state.sideNow(start, state.screen.startValue),
@@ -529,6 +594,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       if (!isNew && (state.sent || !held) && (change.reason || '') !== before) {
         noteChange(state.link, change);
         state.sent = valueKey(change.value);
+        noteSent(state.link, change.value, props.value);
         if (props.onValueChange) props.onValueChange(change);
         state.handleCommit();
       } else if (held) {
@@ -539,6 +605,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       state.known = current;
       state.showProblems(state.reason, state.side);
     }
+    state.screen.quiet = false;
     if (isNew) {
       // A value of the application leaves nothing of the user to report.
       state.sent = '';
@@ -548,7 +615,9 @@ export default function DateRangeInput(props: DateRangeInputProps) {
   }, [
     props.value,
     props.withTime,
+    props.valueFormat,
     props.valueZone,
+    props.outputFormat,
     props.outputZone,
     props.displayZone,
     props.format,
@@ -561,6 +630,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     props.allowUnavailable,
     props.unavailableWeekdays,
     props.isUnavailable,
+    props.resolveYear,
     props.endMoment,
     props.messages,
   ]);
@@ -583,6 +653,11 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     props.disabled,
     props.readOnly,
     props.isUnavailable,
+    props.startLabel,
+    props.endLabel,
+    props.onOpen,
+    props.onClose,
+    props.onChange,
   ]);
 
   return (
@@ -609,7 +684,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
           id={props.inputId}
           aria-label={state.startAccessible || undefined}
           value={state.startShown}
-          placeholder={props.placeholder || state.pattern}
+          placeholder={props.placeholder || state.hint}
           disabled={state.isDisabled}
           readOnly={state.isReadOnly}
           required={state.isRequired}
@@ -637,7 +712,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
           id={props.endInputId}
           aria-label={state.endAccessible || undefined}
           value={state.endShown}
-          placeholder={props.placeholder || state.pattern}
+          placeholder={props.placeholder || state.hint}
           disabled={state.isDisabled}
           readOnly={state.isReadOnly}
           required={state.isRequired}

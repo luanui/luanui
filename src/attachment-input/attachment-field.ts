@@ -90,7 +90,9 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
   container.setAttribute('data-lu-root', '');
 
   const texts = () => attachmentTexts(config.locale, config.texts);
-  const locked = () => isOn(config.disabled) || isOn(config.readOnly);
+  // A disabled `fieldset` disables the field, but not what is dropped or pasted around it.
+  const locked = () => isOn(config.readOnly) || field.matches(':disabled');
+  const invitation = () => texts()[isOn(config.multiple) ? 'chooseMany' : 'choose'];
   const announce = (text: string) => (status.textContent = text);
 
   function reasonOf(): AttachmentReason | '' {
@@ -106,7 +108,7 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
 
   /** What tells one list of the application from another, even when written anew each time. */
   const keyOf = (value: AttachmentConfig['value']) =>
-    value && JSON.stringify(value, ['id', 'name', 'size', 'url', 'removable']);
+    value && JSON.stringify(value, ['id', 'name', 'size', 'type', 'url', 'removable']);
 
   function change(): AttachmentChange {
     const reason = reasonOf();
@@ -252,11 +254,22 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
     if (config.renderList) {
       list.replaceChildren();
       rows.clear();
-      custom.replaceChildren(config.renderList({ files: [...files], remove, retry, cancel }));
+      const content = config.renderList({ files: [...files], remove, retry, cancel });
+      // The same node stays where it is, or it would lose the focus.
+      if (content === custom.firstChild) return;
+      const old = Array.from(custom.childNodes);
+      const controls = () => Array.from(custom.querySelectorAll<HTMLElement>('button, a, input'));
+      const before = controls();
+      const at = before.indexOf((custom.getRootNode() as Document).activeElement as HTMLElement);
+      custom.append(content);
+      // New content gives the focus to what took its place, before the old one leaves.
+      if (at >= 0) controls()[before.length + at]?.focus();
+      old.forEach((node) => node.remove());
       return;
     }
     custom.replaceChildren();
     let held: HTMLElement | undefined;
+    let was = '';
     const nodes: Element[] = files.map((file) => {
       const key = JSON.stringify([
         file.status,
@@ -272,9 +285,12 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
       const render = config.renderItem;
       let made = rows.get(file);
       if (made?.key !== key) {
-        const focused = made?.node.matches(':focus-within');
+        const focused = made?.node.querySelector(':focus');
         rows.set(file, (made = { node: row(file), key, render }));
-        if (focused) held = made.node;
+        if (focused) {
+          held = made.node;
+          was = focused.className;
+        }
       } else {
         const bar = made.node.querySelector('progress');
         if (bar) bar.value = file.progress;
@@ -297,13 +313,14 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
       else list.insertBefore(node, next);
     }
     // A row drawn again keeps the focus, given before the old one leaves.
-    held?.querySelector<HTMLElement>('button, a')?.focus();
+    const again = held?.getElementsByClassName(was)[0] || held?.querySelector('button, a');
+    (again as HTMLElement | null | undefined)?.focus();
     for (const old of Array.from(list.children)) if (!nodes.includes(old)) old.remove();
   }
 
   function paint(): void {
     const text = texts();
-    invite.textContent = isOn(config.multiple) ? text.chooseMany : text.choose;
+    invite.textContent = invitation();
     zone.hidden = isOn(config.readOnly);
     const reason = reasonOf();
     const messages = { required: text.required, sending: text.busy, failed: text.unsent };
@@ -414,7 +431,8 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
       // Also after a pointer, as some browsers never focus what is clicked. Not when the person
       // went to a field while the application was answering.
       const next = list.children[Math.min(at, list.children.length - 1)];
-      const active = document.activeElement;
+      // In a shadow root, the document only knows of its host.
+      const active = (field.getRootNode() as Document).activeElement || document.activeElement;
       if (active === field || !active?.matches('input, textarea, select')) {
         (next?.querySelector<HTMLElement>('button, a') || field).focus();
       }
@@ -556,9 +574,10 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
     // What was delivered may come back as copies, such as the state objects of Vue and Svelte.
     // A record of the application, whatever its fields, is not taken for one.
     const ours = (item: Attachment) => item.file instanceof File || item.saved?.id === item.id;
-    // The application giving back what it received changes nothing.
+    // The application giving back what it received changes nothing. A `null` that is not such an
+    // echo empties everything, also what was canceled.
     const echoed = given.map((item) => ours(item as Attachment) && item.id);
-    if (String(echoed) === String(kept().map((file) => file.id))) return;
+    if (value !== null && String(echoed) === String(kept().map((file) => file.id))) return;
     const before = files;
     files = given.map((item) => {
       const mine = ours(item as Attachment);
@@ -599,7 +618,8 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
   });
   for (const type of ['dragover', 'dragenter']) {
     on(container, type, (event) => {
-      if (locked()) return;
+      // A dragged text or link is not offered a place.
+      if (locked() || !(event as DragEvent).dataTransfer?.types.includes('Files')) return;
       event.preventDefault();
       container.setAttribute('data-dragging', '');
     });
@@ -650,6 +670,8 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
   return {
     write(value: AttachmentConfig['value']): void {
       received = keyOf(value) ?? 'null';
+      // A reset of the form writes its default before the input resets itself.
+      initial = value;
       set(value);
       paint();
     },
@@ -661,8 +683,10 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
       field.disabled = isOn(next.disabled);
       if (next.describedBy) field.setAttribute('aria-describedby', next.describedBy);
       else field.removeAttribute('aria-describedby');
+      // Not `required`: the input is empty with saved or already sent files.
+      field.setAttribute('aria-required', String(isOn(next.required)));
       applyStyle(container, next.rootStyle);
-      const label = texts().choose;
+      const label = invitation();
       // Added again in another language, for the text of its button.
       if (next.photo !== photo || label !== labelled) {
         detach?.();

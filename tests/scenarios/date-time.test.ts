@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { expect, test, vi } from 'vitest';
+import { expect, test, vi, describe } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { arrowKeys, clearButton } from '../../src/addons/index';
 import { calendar, wheels } from '../../src/pickers/index';
@@ -582,3 +582,151 @@ inReact(
   },
   'DateTimeInput',
 );
+
+describe('at the edges of the clock, of the years and of the application', () => {
+  const options = { format: 'dd/MM/yyyy HH:mm', displayZone: 'America/New_York' };
+  const sent = (screen: Screen) => new FormData(screen.form).get('at');
+
+  inReact(
+    'a moment',
+    (start) => {
+      const open = (more: Record<string, unknown> = {}) => start({ ...options, ...more });
+
+      // 01:30 for the second time in New York is 06:30 UTC.
+      test('editing a minute in the second of a repeated hour stays in it', async () => {
+        const screen = await open({ value: '2026-11-01T06:30:00Z' });
+        screen.select(15, 16);
+        await screen.press('1');
+        expect(screen.field.value).toBe('01/11/2026 01:31');
+        expect(last(screen)?.value).toBe('2026-11-01T06:31:00Z');
+      });
+
+      test('wheels changing a minute in the second of a repeated hour stay in it', async () => {
+        const screen = await open({ value: '2026-11-01T06:30:00Z', picker: wheels() });
+        screen.root.querySelector<HTMLElement>('.lu-date-input__button')!.click();
+        await screen.settle();
+        screen.root.querySelector<HTMLElement>('.lu-wheels__wheel--m')!.focus();
+        await userEvent.keyboard('{ArrowDown}');
+        screen.root.querySelector<HTMLElement>('.lu-wheels__confirm')!.click();
+        await screen.settle();
+        expect(last(screen)?.value).toBe('2026-11-01T06:31:00Z');
+      });
+
+      test('a pasted moment with the same text as the one shown is taken', async () => {
+        const screen = await open({ name: 'at', value: '2026-11-01T05:30:00Z' });
+        screen.field.select();
+        await screen.paste('2026-11-01T06:30:00Z');
+        expect(sent(screen)).toBe('2026-11-01T06:30:00Z');
+      });
+
+      test('a reset restores the seconds of the initial moment', async () => {
+        const screen = await open({ name: 'at', value: '2026-12-24T17:30:45Z' });
+        screen.field.select();
+        await screen.press('241220261230');
+        expect(sent(screen)).toBe('2026-12-24T17:30:00Z');
+        screen.form.reset();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await screen.settle();
+        expect(sent(screen)).toBe('2026-12-24T17:30:45Z');
+      });
+
+      // 02:30 does not exist on 14 March 2027 in New York.
+      test('a minimum that the clock skips still limits', async () => {
+        const screen = await open({ min: '2027-03-14T02:30:00' });
+        await screen.press('010120270800');
+        expect(last(screen)?.reason).toBe('before-min');
+      });
+
+      test('a maximum that the clock skips still limits', async () => {
+        const screen = await open({ max: '2027-03-14T02:30:00' });
+        await screen.press('241220270800');
+        expect(last(screen)?.reason).toBe('after-max');
+      });
+
+      test('a pasted moment whose year two digits cannot hold is not delivered', async () => {
+        const screen = await open({
+          format: 'dd/MM/yy HH:mm',
+          resolveYear: (year: number) => 2000 + year,
+        });
+        await screen.paste('1926-12-24T17:30:00Z');
+        expect({ text: screen.field.value, value: last(screen)?.value }).toMatchObject({
+          value: null,
+        });
+      });
+
+      test('a late write back does not replace newer typing', async () => {
+        // Without a listener, the host does not write each value back at once.
+        const screen = await open({ name: 'at', value: null, onValueChange: undefined });
+        await screen.press('241220261430');
+        const first = sent(screen) as string;
+        await screen.press('{Backspace}5');
+        // The application writes the first value only now, as after a server.
+        await screen.set({ value: first });
+        expect(screen.field.value).toBe('24/12/2026 14:35');
+      });
+
+      test('a refused time that the clock skips is read again in another zone', async () => {
+        const screen = await open();
+        await screen.press('140320270230');
+        await screen.leave();
+        expect(screen.field.getAttribute('aria-invalid')).toBe('true');
+        await screen.set({ displayZone: 'UTC' });
+        expect(screen.field.getAttribute('aria-invalid')).toBeNull();
+      });
+
+      test('a side kept from an application that never writes back is bounded', async () => {
+        const screen = await open({ value: null, onValueChange: undefined });
+        for (let round = 0; round < 52; round++) {
+          await screen.press(round ? '{Backspace}1' : '241220261431');
+        }
+        expect(screen.field.value).toBe('24/12/2026 14:31');
+      });
+
+      test('the latest onOpen and onClose are called', async () => {
+        const screen = await open({ picker: wheels(), onOpen: () => {}, onClose: () => {} });
+        const [onOpen, onClose] = [vi.fn(), vi.fn()];
+        await screen.set({ onOpen, onClose });
+        screen.root.querySelector<HTMLElement>('.lu-date-input__button')!.click();
+        await screen.settle();
+        screen.root.querySelector('dialog')!.close();
+        await screen.settle();
+        expect([onOpen.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 1]);
+      });
+    },
+    'DateTimeInput',
+  );
+
+  /** A picker that only hands out its way to choose. */
+  const asking = (keep: (select: (value: string) => void) => void) => ({
+    type: 'asking',
+    attach: ({ select }: { select(value: string): void }) => {
+      keep(select);
+      return { update: () => {}, destroy: () => {} };
+    },
+  });
+
+  inReact(
+    'date and time, another century',
+    (start) => {
+      test.each(['2020-05-01T10:00:00', '2020-05-01'])(
+        'a date chosen with the same two digits is taken: %s',
+        async (chosen) => {
+          let choose!: (value: string) => void;
+          const screen = await start({
+            format: 'dd/MM/yy HH:mm',
+            displayZone: 'UTC',
+            resolveYear: (year: number) => 2000 + year,
+            value: '1920-05-01T10:00:00Z',
+            name: 'at',
+            picker: asking((select) => (choose = select)),
+          });
+          choose(chosen);
+          await screen.settle();
+          if (chosen.includes('T')) expect(sent(screen)).toBe('2020-05-01T10:00:00Z');
+          else expect(last(screen)?.reason).toBe('incomplete');
+        },
+      );
+    },
+    'DateTimeInput',
+  );
+});

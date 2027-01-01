@@ -1,4 +1,4 @@
-import {
+﻿import {
   onMount,
   onUnMount,
   onUpdate,
@@ -12,6 +12,7 @@ import {
   checkWall,
   dayOfLimit,
   deliver,
+  keptMoment,
   momentOfText,
   partsOf,
   parseDateTimeFormat,
@@ -24,12 +25,15 @@ import {
   writeDateTime,
   zoneName,
 } from '../core/date-time';
+import { forgetSent, isLate, noteSent } from '../core/echo';
 import { editText } from '../core/edit';
 import {
   browserEvent,
   dateOf,
   focusMoved,
+  keptOf,
   noteChange,
+  noteKept,
   noteShown,
   followFocus,
   hasLeft,
@@ -80,6 +84,11 @@ export default function DateTimeInput(props: DateTimeInputProps) {
     pickerLink: {} as PickerLink,
     addonsLink: {} as AddonsLink,
     focused: false,
+    // A server has another language and region, so what comes from them waits for the page.
+    ready: false,
+    get hint(): string {
+      return state.ready || props.format || props.locale ? state.pattern : '';
+    },
     get screenZone(): string {
       return props.displayZone || 'local';
     },
@@ -93,6 +102,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
         max: props.max,
         step: Number(props.step) || 0,
         repeatedTime: props.repeatedTime,
+        kept: keptOf(state.link),
         isUnavailable: props.isUnavailable,
         unavailableWeekdays: props.unavailableWeekdays,
         resolveYear: props.resolveYear,
@@ -106,7 +116,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
       return { format: state.pattern, locale: props.locale, displayZone: state.screenZone };
     },
     get zoneShown(): string {
-      return zoneName(state.screenZone);
+      return state.ready ? zoneName(state.screenZone) : '';
     },
     // Written without a value in a template, it arrives as an empty text.
     get isZoneVisible(): boolean {
@@ -114,7 +124,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
     },
     get keyboard(): 'text' | 'numeric' {
       // The half of the day needs letters.
-      return state.pattern.includes('a') ? 'text' : 'numeric';
+      return state.hint.includes('a') ? 'text' : 'numeric';
     },
     get isDisabled(): boolean {
       return isOn(props.disabled);
@@ -136,6 +146,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
       return joinClasses('lu-date-input__field', props.fieldClass);
     },
     get shown(): string {
+      if (!state.ready && !(state.hint && props.displayZone)) return '';
       const show = !state.focused && !state.reason && state.known && props.displayFormat;
       if (!show) return state.text;
       try {
@@ -201,11 +212,13 @@ export default function DateTimeInput(props: DateTimeInputProps) {
           : wallOf(reading.moment, state.screenZone);
       // Before the state, because some targets react to each change at once.
       noteShown(state.link, draft, written, iso);
+      noteKept(state.link, keptMoment(reading, written, keptOf(state.link)));
       state.text = written;
       state.reason = problem || '';
       state.submitted = formText(output, iso && (deliver(reading.moment) as string));
       state.known = iso;
       state.sent = valueKey(output);
+      noteSent(state.link, output, props.value);
       state.typing = true;
       const change = {
         value: output,
@@ -223,10 +236,18 @@ export default function DateTimeInput(props: DateTimeInputProps) {
       const caret = input.selectionStart || 0;
       // A moment with its offset, pasted or given back by a reset, is kept exactly.
       const offset = /(Z|[+-]\d\d:?\d\d)\s*$/.test(input.value);
-      const exact = offset ? momentOfText(input.value, state.screenZone) : null;
+      let exact = offset ? momentOfText(input.value, state.screenZone) : null;
       const whole = wholeDateTime(state.screenZone);
       const edit = editText(state.text, input.value, caret, fields, erasesForward(event), whole);
-      const changed = edit.text !== state.text;
+      // A year that the field cannot write is not taken, except from the initial value.
+      const reset = (browserEvent(event) as Event & { reset?: boolean }).reset;
+      if (!reset && !draftOf(edit.text, fields, props.resolveYear)) exact = null;
+      // The same text may stand for another moment, or for a date chosen in another century.
+      const other =
+        exact !== null
+          ? exact !== Date.parse(state.known)
+          : /^\d{4}-/.test(input.value) && !dateOf(state.link).startsWith(input.value.slice(0, 10));
+      const changed = other || edit.text !== state.text;
       // Without a change, as after a reset, the field may still have to show the display format.
       input.value = changed ? edit.text : state.shown;
       input.setSelectionRange(edit.caret, edit.caret);
@@ -252,7 +273,9 @@ export default function DateTimeInput(props: DateTimeInputProps) {
       if (change && props.onChange) props.onChange(change);
     },
     handleKey(event: KeyboardEvent) {
-      if (event.key === 'Enter') state.handleCommit();
+      if (event.key !== 'Enter') return;
+      state.handleCommit();
+      forgetSent(state.link);
     },
     handleBlur(event: FocusEvent) {
       if (!hasLeft(container, event.relatedTarget) || !focusMoved(state.link, false)) return;
@@ -264,6 +287,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
   });
 
   onMount(() => {
+    state.ready = true;
     // A reset gives the initial value back as ISO text, which the input accepts like a paste.
     let initial = '';
     try {
@@ -293,7 +317,8 @@ export default function DateTimeInput(props: DateTimeInputProps) {
     let incoming = '';
     try {
       // The application giving back what it has just received changes nothing.
-      const echo = !!state.sent && valueKey(props.value) === state.sent;
+      const late = isLate(state.link, props.value, state.known, container);
+      const echo = late || (!!state.sent && valueKey(props.value) === state.sent);
       incoming = echo
         ? state.known
         : receive(props.value, props.valueFormat, props.valueZone, state.formatting);
@@ -306,7 +331,11 @@ export default function DateTimeInput(props: DateTimeInputProps) {
     const fields = parseDateTimeFormat(state.pattern, props.resolveYear);
     if (isNew || current) {
       const moment = current && current !== '?' ? Date.parse(current) : null;
-      const reading = moment === null ? null : readMoment(moment, state.rules);
+      // A rule written in the markup is new at each update. Telling its failure again would never
+      // end, when the application draws again because of it.
+      const quiet = state.reason === 'failed' && current === state.known;
+      const asked = { ...state.rules, ...(quiet && { onError: undefined }) };
+      const reading = moment === null ? null : readMoment(moment, asked);
       let problem = current === '?' ? 'unreadable' : reading?.reason || null;
       let output: unknown = null;
       try {
@@ -314,7 +343,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
         output = deliver(passed, props.outputFormat, props.outputZone, state.formatting);
       } catch (error) {
         problem = 'failed';
-        if (props.onError) props.onError(error);
+        if (props.onError && !quiet) props.onError(error);
       }
       const wall = moment === null ? '' : wallOf(moment, state.screenZone);
       // Kept in a variable, because React would still give the previous text here
@@ -327,6 +356,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
         problem || moment === null ? '' : (deliver(moment) as string),
       );
       showReason(field, problem || '', props.messages, props.locale);
+      noteKept(state.link, reading?.ambiguous ? moment! : undefined);
     } else {
       showReason(field, state.reason, props.messages, props.locale);
     }
@@ -336,7 +366,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
       // A value of the application leaves nothing of the user to report.
       state.sent = '';
       noteChange(state.link, undefined);
-    } else if (!current && isRuleReason(state.reason) && field) {
+    } else if (!current && (isRuleReason(state.reason) || state.reason === 'impossible') && field) {
       // What the user wrote was refused by a rule, which may have changed.
       const reading = readDateTime(state.text, fields, { ...state.rules, onError: undefined });
       if (reading.reason !== state.reason) {
@@ -347,7 +377,9 @@ export default function DateTimeInput(props: DateTimeInputProps) {
     state.refreshPicker();
   }, [
     props.value,
+    props.valueFormat,
     props.valueZone,
+    props.outputFormat,
     props.outputZone,
     props.displayZone,
     props.format,
@@ -357,6 +389,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
     props.step,
     props.unavailableWeekdays,
     props.isUnavailable,
+    props.resolveYear,
     props.messages,
   ]);
 
@@ -382,6 +415,9 @@ export default function DateTimeInput(props: DateTimeInputProps) {
     props.readOnly,
     props.isUnavailable,
     props.unavailableWeekdays,
+    props.onOpen,
+    props.onClose,
+    props.onChange,
   ]);
 
   return (
@@ -401,7 +437,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
         ref={field}
         id={props.inputId}
         value={state.shown}
-        placeholder={props.placeholder || state.pattern}
+        placeholder={props.placeholder || state.hint}
         disabled={state.isDisabled}
         readOnly={state.isReadOnly}
         required={state.isRequired}

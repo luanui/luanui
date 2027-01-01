@@ -1,6 +1,6 @@
 // Each component takes its options, a new value of the application and what the person does. With
 // value, events and templates, this is what runs in every framework.
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { timeList } from '../../src/pickers/index';
 import { inEveryTarget } from './run';
@@ -102,3 +102,14 @@ inEveryTarget(
   },
   'DateRangeInput',
 );
+
+test('a Web Component gives its field to a fieldRef set after it is on the page', async () => {
+  await import('../../output/webcomponent/src/index');
+  const element = document.createElement('lu-date-input') as HTMLElement & Record<string, unknown>;
+  document.body.append(element);
+  const fieldRef = vi.fn();
+  element.fieldRef = fieldRef;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(fieldRef).toHaveBeenCalled();
+  element.remove();
+});

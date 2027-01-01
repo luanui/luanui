@@ -110,7 +110,7 @@ A control with a refused period is invalid, with the error `{ time: reason }`.
 | `minDuration`, `maxDuration` | None | Length of the period, in minutes, both included |
 | `picker` | None | The [time lists](#time-lists) of the Time Select |
 | `startName`, `endName` | `name` | Names of the two values sent by a form |
-| `startLabel`, `endLabel` | Start, End | Accessible names of the two fields |
+| `startLabel`, `endLabel` | Start, End | Accessible names of the two fields, also said by their buttons |
 | `inputId`, `endInputId` | None | Ids of the fields, to connect your labels |
 
 `valueFormat`, `outputFormat`, `displayFormat`, `format`, `step`, `min`, `max`, `isUnavailable`, `locale`, `addons`,

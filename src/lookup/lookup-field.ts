@@ -30,6 +30,9 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
   // What was already asked of the application, so it is not asked again on each update.
   let asked = '';
   let options: LookupRecord[] | undefined;
+  // Set while the list may still be the one of the old dependency.
+  let waiting = false;
+  let composing = false;
 
   const hidden = element('input', { type: 'hidden' });
   const clear = button('lu-lookup__clear', '', element('span', { 'aria-hidden': 'true' }, '×'));
@@ -80,7 +83,7 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
     config: () => config,
     popup: {
       selected: (other: LookupRecord): boolean =>
-        !!id && keyOf(chooser.accessOf().id(other)) === keyOf(id),
+        !!keyOf(id) && keyOf(chooser.accessOf().id(other)) === keyOf(id),
       choose(next) {
         chooser.popup.close();
         take(next);
@@ -93,7 +96,7 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
       enter: () => false,
       arrived(records) {
         const access = chooser.accessOf();
-        const found = records.find((other) => !!id && keyOf(access.id(other)) === keyOf(id));
+        const found = records.find((other) => !!keyOf(id) && keyOf(access.id(other)) === keyOf(id));
         // A chosen record may have a new name.
         if (!found || found === record) return;
         record = found;
@@ -102,6 +105,8 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
       },
     },
     context: () => ({ record, choose: take }),
+    // Without its record, the field shows the identifier or a message.
+    written: () => (!record && keyOf(id) ? '' : field.value),
     take: (records) => take(records[0]),
     focus: () => paint(),
     leave() {
@@ -142,7 +147,7 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
     hidden.value = reason === 'unchosen' ? '' : keyOf(id);
     hidden.name = config.name || '';
     hidden.disabled = config.disabled!;
-    const message = reason ? (reason === 'failed' ? texts.failed : texts[reason]) : '';
+    const message = reason ? texts[reason] : '';
     field.setCustomValidity(message);
     // While the person is still typing, a missing choice is not yet a mistake.
     const typing = reason === 'unchosen' && chooser.isInside();
@@ -165,6 +170,7 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
       text: field.value,
     };
     pending = change;
+    chooser.told(keyFor(change.value), received);
     config.onValueChange?.(change);
   }
 
@@ -196,7 +202,8 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
     show();
     if (!recheck || (!record && !reason)) return;
     recheck = false;
-    if (reason === 'unavailable') report();
+    // Later, as a value written back while the component is updated would be lost.
+    if (reason === 'unavailable') queueMicrotask(() => reason === 'unavailable' && report());
   }
 
   /** Asks the application for the record of a saved identifier. */
@@ -252,6 +259,7 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
 
   /** A value of the application. */
   function set(value: unknown): void {
+    chooser.late();
     finding?.abort();
     finding = undefined;
     reason = '';
@@ -309,9 +317,13 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
     },
     listening,
   );
+  field.addEventListener('compositionstart', () => (composing = true), listening);
   field.addEventListener(
     'compositionend',
-    () => field.dispatchEvent(new Event('input')),
+    () => {
+      composing = false;
+      field.dispatchEvent(new Event('input'));
+    },
     listening,
   );
   field.addEventListener(
@@ -347,6 +359,7 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
   );
   clear.addEventListener('mousedown', (event) => event.preventDefault());
   clear.addEventListener('click', () => {
+    chooser.popup.close();
     take(null);
     field.focus();
   });
@@ -355,7 +368,8 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
     /** A value of a form, which wins over what the person chose. */
     write(value: unknown): void {
       received = keyFor(value ?? null);
-      set(value);
+      // A reset of the form writes its default before the field resets itself.
+      set((initial = value));
     },
     update(next: LookupConfig): void {
       config = normalize({
@@ -373,23 +387,37 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
       depends = dependency;
       options = next.options;
       // What the person typed and did not choose stays in the field.
-      const redraw = () => (reason === 'unchosen' ? paint() : show());
+      const redraw = () => (reason === 'unchosen' || composing ? paint() : show());
+      const listed = (list?: LookupRecord[]) =>
+        JSON.stringify(list?.map((other) => chooser.accessOf().id(other)));
+      // A list with the records of before cannot say yet whether the value applies.
+      const stale = (renewed || waiting) && listed(before) === listed(options);
+      const due = renewed || (waiting && !stale);
+      waiting = stale;
       if (!started) initial = next.value;
       started = true;
       if (incoming !== received) {
         received = incoming;
         // The application giving back what it received changes nothing.
-        if (incoming !== undefined && incoming !== keyOf(id)) set(next.value);
+        if (!chooser.late(incoming) && incoming !== undefined && incoming !== keyOf(id))
+          set(next.value);
         else redraw();
         // A search alone cannot check a record again, so the chosen one stays.
-      } else if (renewed && keyOf(id) && (config.find || config.options || !config.search)) {
+      } else if (due && keyOf(id) && (config.find || config.options || !config.search)) {
         recheck = true;
         resolve();
       } else if (keyOf(id) && !record && !finding && canResolve(before)) resolve();
-      else if (typeof next.value === 'object' && next.value && keyFor(next.value) === keyOf(id)) {
-        record = next.value;
-        show();
-      } else redraw();
+      else {
+        // A chosen record may have a new name, in the value or in the list.
+        const newer =
+          typeof next.value === 'object' && next.value && keyFor(next.value) === keyOf(id)
+            ? next.value
+            : record && before !== options
+              ? chooser.known([id])[0]
+              : undefined;
+        if (newer !== undefined) record = newer;
+        redraw();
+      }
       chooser.popup.redraw();
     },
     destroy(): void {
@@ -402,6 +430,7 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
       sizes.disconnect();
       face.remove();
       id = record = null;
+      reason = '';
     },
   };
 }

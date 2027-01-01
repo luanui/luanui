@@ -1,5 +1,6 @@
 import { onMount, onUnMount, onUpdate, useMetadata, useRef, useStore } from '@builder.io/mitosis';
 import { formText, valueKey } from '../core/codec';
+import { forgetSent, isLate, noteSent } from '../core/echo';
 import {
   browserEvent,
   dateOf,
@@ -64,6 +65,11 @@ export default function TimeSelect(props: TimeSelectProps) {
     pickerLink: {} as PickerLink,
     addonsLink: {} as AddonsLink,
     focused: false,
+    // A server has another language and region, so what comes from them waits for the page.
+    ready: false,
+    get hint(): string {
+      return state.ready || props.format || props.locale ? state.pattern : '';
+    },
     get pattern(): string {
       return props.format || regionalTimeFormat(props.locale);
     },
@@ -96,6 +102,7 @@ export default function TimeSelect(props: TimeSelectProps) {
       return joinClasses('lu-date-input__field', props.fieldClass);
     },
     get shown(): string {
+      if (!state.hint) return '';
       const show = !state.focused && !state.reason && state.known && props.displayFormat;
       if (!show) return state.text;
       try {
@@ -124,11 +131,12 @@ export default function TimeSelect(props: TimeSelectProps) {
     refreshPicker() {
       const fields = parseTimeFormat(state.pattern);
       const texts = listTexts(props.locale);
+      // Not through `refusal`, which would make the list again for each of its times.
       const choices = state.offered
         .map((time) => ({
           value: time,
           text: writeTime(time, fields),
-          disabled: !!state.refusal(time),
+          disabled: !!unavailableReason(time, props.isUnavailable),
         }))
         .filter((choice) => !choice.disabled || !isOn(props.hideUnavailable));
       const situation: PickerState = {
@@ -173,7 +181,9 @@ export default function TimeSelect(props: TimeSelectProps) {
       state.reason = problem || '';
       state.submitted = formText(output, valid && timeText(valid, state.withSeconds));
       state.known = time;
-      state.sent = valueKey(output);
+      // A space stands for no value, which the application may write back like any other.
+      state.sent = valueKey(output) || ' ';
+      noteSent(state.link, output, props.value);
       const change = { value: output, reason: problem, text: written };
       noteChange(state.link, change);
       if (props.onValueChange) props.onValueChange(change);
@@ -191,8 +201,9 @@ export default function TimeSelect(props: TimeSelectProps) {
         return;
       }
       const written = time ? writeTime(time, fields) : '';
-      input.value = written;
-      if (time === dateOf(state.link)) return;
+      const same = time === dateOf(state.link);
+      input.value = same ? state.shown : written;
+      if (same) return;
       state.take(input, time, written);
       state.handleCommit();
       state.refreshPicker();
@@ -210,6 +221,10 @@ export default function TimeSelect(props: TimeSelectProps) {
       const change = takeChange(state.link) as DateInputChange | undefined;
       if (change && props.onChange) props.onChange(change);
     },
+    handleKey(event: KeyboardEvent) {
+      // The list keeps Enter. With another picker it sends the form, and what comes next is not an echo.
+      if (event.key === 'Enter' && props.picker) forgetSent(state.link);
+    },
     handleBlur(event: FocusEvent) {
       if (!hasLeft(container, event.relatedTarget) || !focusMoved(state.link, false)) return;
       state.focused = false;
@@ -218,6 +233,7 @@ export default function TimeSelect(props: TimeSelectProps) {
   });
 
   onMount(() => {
+    state.ready = true;
     // A reset gives the initial value back as standard text.
     let initial = '';
     try {
@@ -247,7 +263,8 @@ export default function TimeSelect(props: TimeSelectProps) {
     let incoming = '';
     try {
       // The application giving back what it has just received changes nothing.
-      const echo = !!state.sent && valueKey(props.value) === state.sent;
+      const late = isLate(state.link, props.value, state.known, container);
+      const echo = late || (!!state.sent && (valueKey(props.value) || ' ') === state.sent);
       incoming = echo ? state.known : receiveTime(props.value, props.valueFormat);
     } catch (error) {
       incoming = '?';
@@ -256,13 +273,16 @@ export default function TimeSelect(props: TimeSelectProps) {
     const isNew = incoming !== state.received && incoming !== state.known;
     const current = isNew ? incoming : state.known;
     const time = current === '?' ? '' : current;
-    let problem = current === '?' ? 'unreadable' : time ? state.refusal(time, true) : null;
+    // A rule written in the markup is new at each update. Telling its failure again would never
+    // end, when the application draws again because of it.
+    const quiet = state.reason === 'failed' && current === state.known;
+    let problem = current === '?' ? 'unreadable' : time ? state.refusal(time, !quiet) : null;
     let output: unknown = null;
     try {
       output = deliverTime(problem ? null : time, state.withSeconds, props.outputFormat);
     } catch (error) {
       problem = 'failed';
-      if (props.onError) props.onError(error);
+      if (props.onError && !quiet) props.onError(error);
     }
     // Kept in a variable, because React would still give the previous text here
     const written = time ? writeTime(time, parseTimeFormat(state.pattern)) : '';
@@ -280,6 +300,8 @@ export default function TimeSelect(props: TimeSelectProps) {
     state.refreshPicker();
   }, [
     props.value,
+    props.valueFormat,
+    props.outputFormat,
     props.format,
     props.locale,
     props.start,
@@ -316,6 +338,8 @@ export default function TimeSelect(props: TimeSelectProps) {
     props.renderTime,
     props.emptyText,
     props.listLabel,
+    props.onOpen,
+    props.onClose,
   ]);
 
   return (
@@ -335,13 +359,14 @@ export default function TimeSelect(props: TimeSelectProps) {
         ref={field}
         id={props.inputId}
         value={state.shown}
-        placeholder={props.placeholder || state.pattern}
+        placeholder={props.placeholder || state.hint}
         disabled={state.isDisabled}
         readOnly={state.isReadOnly}
         required={state.isRequired}
         aria-invalid={state.isWrong ? 'true' : undefined}
         aria-describedby={props.describedBy}
         onInput={(event) => state.handleInput(event)}
+        onKeyDown={(event) => state.handleKey(event)}
         onFocus={(event) => state.handleFocus(event)}
         onBlur={(event) => state.handleBlur(event)}
       />

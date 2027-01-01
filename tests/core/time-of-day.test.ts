@@ -240,3 +240,8 @@ describe('a format of the application', () => {
     expect(displayPattern('dd HH:mm')(parts)).toBe('dd 14:30');
   });
 });
+
+test('arrows on the hour go back to midnight when the interval ends before it', () => {
+  const fields = parseTimeFormat('HH:mm');
+  expect(moveTime('22:00:00', '22:00', fields, 0, 1, 120)).toBe('00:00:00');
+});

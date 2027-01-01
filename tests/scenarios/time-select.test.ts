@@ -1,11 +1,11 @@
 import axe from 'axe-core';
-import { expect, test, vi } from 'vitest';
+import { expect, test, vi, describe } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { clearButton } from '../../src/addons/index';
 import { aspNetTimeOnly, displayPattern, jsDateOn } from '../../src/formats/index';
 import { byDevice, timeList, wheels } from '../../src/pickers/index';
 import '../../src/styles/time-select.css';
-import { inReact, type Screen } from './run';
+import { inReact, type Screen, inEveryTarget } from './run';
 
 const morning = { start: '08:00', end: '12:00', step: 30 };
 const list = (screen: Screen) => screen.root.querySelector<HTMLElement>('.lu-time-list')!;
@@ -452,3 +452,181 @@ inReact(
   },
   'TimeSelect',
 );
+
+describe('resets, open lists and values written back', () => {
+  const morning = { format: 'HH:mm', start: '08:00', end: '12:00', step: 30 };
+
+  inEveryTarget(
+    'a time select on a page',
+    (open) => {
+      test('removing the field with its list open leaves no listener on the window', async () => {
+        const listening = new Set<unknown>();
+        const add = window.addEventListener.bind(window);
+        const remove = window.removeEventListener.bind(window);
+        vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+          if (type === 'resize') listening.add(listener);
+          add(type, listener, options);
+        });
+        vi.spyOn(window, 'removeEventListener').mockImplementation((type, listener, options) => {
+          if (type === 'resize') listening.delete(listener);
+          remove(type, listener, options);
+        });
+        const onClose = vi.fn();
+        const screen = await open({ ...morning, onClose });
+        await screen.press('{ArrowDown}');
+        expect(listening.size).toBe(1);
+        screen.remove();
+        await screen.settle();
+        expect(listening.size).toBe(0);
+      });
+    },
+    'TimeSelect',
+  );
+
+  inReact(
+    'a time select',
+    (open) => {
+      test('a reset that changes nothing keeps the display format', async () => {
+        const screen = await open({
+          ...morning,
+          value: '09:00',
+          displayFormat: displayPattern("HH'h'mm"),
+        });
+        expect(screen.field.value).toBe('09h00');
+        screen.form.reset();
+        // The reset of the component runs after the one of the browser.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        await screen.settle();
+        expect(screen.field.value).toBe('09h00');
+      });
+
+      test('a reset gives back a time outside the list, also when the application writes back', async () => {
+        // The host writes each change back, as a controlled application does.
+        const screen = await open({ ...morning, value: '14:07' });
+        await screen.press('{Home}{Enter}');
+        expect(screen.field.value).toBe('08:00');
+        screen.form.reset();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        await screen.settle();
+        expect(screen.field.value).toBe('14:07');
+      });
+
+      test('the latest onOpen and onClose are called', async () => {
+        const first = vi.fn();
+        const second = vi.fn();
+        const screen = await open({ ...morning, onOpen: first, onClose: first });
+        await screen.set({ onOpen: second, onClose: second });
+        await screen.press('{ArrowDown}{Escape}');
+        expect(first).toHaveBeenCalledTimes(0);
+        expect(second).toHaveBeenCalledTimes(2);
+      });
+
+      test('the wheel of an empty field starts on a time that can be chosen', async () => {
+        const isUnavailable = (time: string) => time === '08:00:00';
+        const screen = await open({ ...morning, picker: wheels(), isUnavailable });
+        await userEvent.click(screen.field);
+        await screen.settle();
+        const box = screen.root.querySelector('dialog')!;
+        expect(box.querySelector('[aria-selected=true]')!.textContent).toBe('08:30');
+      });
+
+      test('times that arrive while the empty wheel is open are shown, not a closed dialog', async () => {
+        const screen = await open({ ...morning, times: [], picker: wheels() });
+        await userEvent.click(screen.field);
+        await screen.settle();
+        const box = screen.root.querySelector('dialog')!;
+        expect(box.open).toBe(true);
+        await screen.set({ times: ['09:00', '10:00'] });
+        expect(box.open).toBe(true);
+        expect(box.querySelectorAll('[role=option]').length).toBe(2);
+      });
+
+      test('the list is not generated again for each of its times', async () => {
+        const times = Array.from(
+          { length: 288 },
+          (_, at) =>
+            `${String(Math.floor(at / 12)).padStart(2, '0')}:${String((at % 12) * 5).padStart(2, '0')}`,
+        );
+        const generated = vi.spyOn(times, 'map');
+        await open({ format: 'HH:mm', times });
+        // A few times for each time the picker is refreshed, not once more for each of the 288 times.
+        expect(generated.mock.calls.length).toBeLessThan(20);
+      });
+    },
+    'TimeSelect',
+  );
+
+  inReact(
+    'a rule that fails',
+    (open) => {
+      test('is not told again when a picker asks about a time', async () => {
+        const onError = vi.fn();
+        let check!: (time: string) => string | null;
+        const picker = {
+          type: 'asking',
+          attach: () => ({
+            update: (state: { check: typeof check }) => void (check = state.check),
+            destroy: () => {},
+          }),
+        };
+        const isUnavailable = () => {
+          throw new Error('hours not loaded');
+        };
+        await open({ ...morning, picker, isUnavailable, onError });
+        const told = onError.mock.calls.length;
+        expect(check('09:00:00')).toBe('failed');
+        expect(onError.mock.calls.length).toBe(told);
+      });
+    },
+    'TimeSelect',
+  );
+
+  inReact(
+    'values written back late',
+    (open) => {
+      // Without a listener of its own, the application of the test writes nothing back by itself.
+      const late = { ...morning, onValueChange: undefined };
+
+      test('an older value does not replace what was chosen after it', async () => {
+        const screen = await open(late);
+        await screen.press('{Home}{Enter}');
+        await screen.press('{ArrowDown}{End}{Enter}');
+        expect(screen.field.value).toBe('12:00');
+        await screen.set({ value: '08:00' });
+        expect(screen.field.value).toBe('12:00');
+        await screen.set({ value: '12:00' });
+        await screen.set({ value: '09:00' });
+        expect(screen.field.value).toBe('09:00');
+      });
+
+      test('from outside the field every value is taken', async () => {
+        const screen = await open(late);
+        await screen.press('{Home}{Enter}');
+        await screen.press('{ArrowDown}{End}{Enter}');
+        await screen.leave();
+        await screen.set({ value: '08:00' });
+        expect(screen.field.value).toBe('08:00');
+      });
+
+      test('after Enter sends the form, what comes is not an echo', async () => {
+        // With another picker, Enter is not taken by a list.
+        const picker = {
+          type: 'none',
+          attach: ({ select }: { select(time: string): void }) => {
+            choose = select;
+            return { update: () => {}, destroy: () => {} };
+          },
+        };
+        let choose!: (time: string) => void;
+        const screen = await open({ ...late, picker });
+        screen.select(0);
+        choose('08:00:00');
+        choose('12:00:00');
+        await screen.press('{Enter}');
+        await screen.set({ value: '08:00' });
+        expect(screen.field.value).toBe('08:00');
+      });
+    },
+    'TimeSelect',
+  );
+});

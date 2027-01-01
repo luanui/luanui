@@ -1,8 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import { editText, isoDate, type WholeText } from '../../src/core/edit';
-import { parseDateTimeFormat } from '../../src/core/date-time';
+import {
+  parseDateTimeFormat,
+  checkWall,
+  dayOfLimit,
+  keptMoment,
+  readDateTime,
+} from '../../src/core/date-time';
 import { type Field, parseFormat } from '../../src/core/format';
 import { parseTimeFormat, wholeTime } from '../../src/core/time-of-day';
+import { keptOf, noteKept, type Link } from '../../src/core/field';
 
 const slashes = parseFormat('dd/MM/yyyy');
 
@@ -201,4 +208,24 @@ describe('pasting a time with its half of the day', () => {
     expect(editText('05:00', '05:00p', 6, full, false, wholeTime).text).toBe('05:00');
     expect(editText('08:00 AM', '08:00 AM5', 9, twelve, false, wholeTime).text).toBe('08:00 AM');
   });
+});
+
+test('limits and repeated times of the clock', () => {
+  const zone = 'America/New_York';
+  expect(dayOfLimit('2027-03-14T02:30:00', zone)).toBe('2027-03-14');
+  expect(dayOfLimit('never', zone)).toBeUndefined();
+  expect(checkWall('2027-03-14T08:00:00', { zone, min: 'never' })).toBeNull();
+  const fields = parseDateTimeFormat('dd/MM/yyyy HH:mm');
+  const kept = Date.parse('2026-11-01T06:30:00Z');
+  const read = (text: string, more = {}) => readDateTime(text, fields, { zone, ...more });
+  expect(read('01/11/2026 01:31', { kept }).moment).toBe(kept + 60_000);
+  // Another day that repeats the hour uses the usual one.
+  expect(read('07/11/2027 01:30', { kept }).moment).toBe(Date.parse('2027-11-07T05:30:00Z'));
+  expect(read('01/11/2026 01:31', { repeatedTime: 'second' }).moment).toBe(kept + 60_000);
+  expect(keptMoment(read('01/11/2026 01:30'), 'text')).toBe(kept - 3_600_000);
+  expect(keptMoment(read('01/11'), '01/11', kept)).toBe(kept);
+  expect(keptMoment(read(''), '', kept)).toBeUndefined();
+  const link: Link = {};
+  noteKept(link, kept);
+  expect(keptOf(link)).toBe(kept);
 });

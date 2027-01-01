@@ -26,6 +26,8 @@ export function createQuery(
   const state: QueryState = { text: '', records: [], more: false, status: 'idle' };
   let turn = 0;
   let page = 0;
+  // How many records are loaded again before anything is shown.
+  let keep = 0;
   let controller: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -46,6 +48,7 @@ export function createQuery(
       const records = Array.isArray(result) ? result : result.records;
       state.records = next ? state.records.concat(records) : records;
       state.more = !Array.isArray(result) && !!result.more;
+      if (state.more && state.records.length < keep) return load(page + 1);
       state.status = state.records.length ? 'ready' : 'empty';
       changed(state);
     };
@@ -70,14 +73,15 @@ export function createQuery(
   return {
     state,
     cancel,
-    search(text: string, rules: QueryRules): void {
+    search(text: string, rules: QueryRules, loaded = 0): void {
       cancel();
+      keep = loaded;
       state.text = text;
       state.records = [];
       state.more = false;
       const short = text ? text.length < rules.min : !rules.initial;
       if (short) state.status = 'short';
-      else if (!rules.delay || !text) return load(0);
+      else if (!rules.delay || !text || keep) return load(0);
       else {
         state.status = 'loading';
         timer = setTimeout(() => load(0), rules.delay);

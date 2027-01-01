@@ -149,6 +149,9 @@ While `reason` is present, `value` is `null`. The reasons are `incomplete`, `imp
 
 If `isUnavailable` throws, `onError` is told and the reason is `failed`. A picker shows that day as unavailable.
 
+A function written in the markup is a new one at each update. A failure already told is not told again until the
+value changes.
+
 ## Formats and time zones
 
 A date has no time and no zone, so by default it goes in and out as `yyyy-MM-dd` and is the same day everywhere.
@@ -219,6 +222,8 @@ Only what is imported reaches the application.
 | `renderHeader` | Takes the place of the arrows and the lists of month and year |
 | `renderFooter` | Takes the place of the Today button, such as `dayShortcuts([0, 7, 15])` |
 
+An empty field opens on the month of today, or of `min` or `max` when today is outside them.
+
 `calendar` and `wheels` also take `typing: false`, to only choose, `zone`, in which today is calculated, and
 `texts`. The names of the months and of the days of the week follow the region, and `texts` replaces them:
 
@@ -227,7 +232,7 @@ calendar({ texts: { months: ['Jan', 'Feb', ...], weekdays: ['Sun', 'Mon', ...] }
 ```
 
 `renderHeader` and `renderFooter` receive `{ value, shown, locale, check, select, show, close }`, where `shown` is a date
-of the month on screen. A header of your own must name that month, and `show(date)` moves to another.
+of the first month on screen. A header of your own must name that month, and `show(date)` moves to another.
 
 A picker of your own is an object with a `type` and `attach({ container, field, select })`, which returns
 `update(state, config)` and `destroy()`.

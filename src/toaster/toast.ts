@@ -45,7 +45,12 @@ const said = new WeakSet<ToastMessage>();
 const redraw = () => views.forEach((view) => view.draw());
 
 function change(id: number, next: ToastOptions & { count?: number }): void {
-  queue = queue.map((message) => (message.id === id ? { ...message, ...next } : message));
+  queue = queue.map((message) => {
+    if (message.id !== id) return message;
+    const changed = { ...message, ...next };
+    // Given as `undefined`, which would be written as a word.
+    return { ...changed, text: changed.text || '', kind: changed.kind || message.kind };
+  });
   redraw();
 }
 
@@ -114,12 +119,6 @@ interface View {
   destroy(): void;
 }
 
-/** The modal windows of the page, those in open shadow roots included. */
-const modals = (root: Document | ShadowRoot): Element[] =>
-  Array.from(root.querySelectorAll('*'), (node) =>
-    node.shadowRoot ? modals(node.shadowRoot) : node.matches('dialog:modal') ? [node] : [],
-  ).flat();
-
 /** What has the focus in the tree of a node, which is not the document inside a shadow root. */
 const focusAt = (node: Node) => (node.getRootNode() as Document).activeElement as HTMLElement;
 
@@ -147,13 +146,17 @@ function createView(container: HTMLElement): View {
   region.addEventListener('lu-moved', () => items.size && place(true));
   // Where the focus was before it came to a message.
   let before: HTMLElement | null = null;
+  // What lost the focus last. Events name only the host of what is in a shadow root.
+  let left: HTMLElement | undefined;
+  const leaving = (event: Event) => (left = event.composedPath()[0] as HTMLElement);
+  document.addEventListener('focusout', leaving, true);
 
   const labels = () => ({ ...texts[languageOf(config.locale)], ...config.texts });
 
   /** A window opened as modal covers the page, so the messages go inside it. */
   function place(again?: boolean): void {
     // From the last, as a window inside another covers it.
-    const open = modals(document).reverse();
+    const open = modals(document.querySelectorAll('*')).reverse();
     const top = open.find((dialog) => dialog.contains(focusAt(dialog))) || open[0];
     // The component may be off the page, such as one a framework removes or keeps for later.
     const home = top || (container.isConnected ? container : document.body);
@@ -169,10 +172,25 @@ function createView(container: HTMLElement): View {
     watch(region.getRootNode());
   }
 
+  /** The modal windows among some elements. Open shadow roots are gone into, and watched. */
+  const modals = (nodes: Iterable<Element>): Element[] =>
+    Array.from(nodes, (node) => {
+      const shadow = node.shadowRoot;
+      if (!shadow) return node.matches('dialog:modal') ? [node] : [];
+      watch(shadow);
+      return modals(shadow.querySelectorAll('*'));
+    }).flat();
+
+  /** Whether what came to the page brings a modal window, or a shadow root to watch. */
+  const brings = (node: Node) =>
+    node instanceof Element && !!modals([node, ...node.querySelectorAll('*')]).length;
+
   // Windows that open or close while there are messages.
   const windows = new MutationObserver((changes) => {
-    const toggled = changes.some(
-      (record) => record.type === 'attributes' && record.target instanceof HTMLDialogElement,
+    const toggled = changes.some((record) =>
+      record.type === 'attributes'
+        ? record.target instanceof HTMLDialogElement
+        : Array.from(record.addedNodes).some(brings),
     );
     if (toggled || !region.isConnected) place(true);
   });
@@ -200,7 +218,14 @@ function createView(container: HTMLElement): View {
   function build(message: ToastMessage): HTMLElement {
     const label = labels();
     const content = element('div', { class: 'lu-toaster__content' });
-    if (config.renderMessage) content.append(config.renderMessage(message));
+    let own: Node | string | undefined;
+    try {
+      own = config.renderMessage?.(message);
+    } catch (error) {
+      // The plain message is shown, and the ones after it still come.
+      reportError(error);
+    }
+    if (own !== undefined) content.append(own);
     else {
       if (message.title) content.append(element('strong', {}, message.title));
       content.append(element('span', {}, message.text));
@@ -240,7 +265,7 @@ function createView(container: HTMLElement): View {
     node.addEventListener('pointerleave', () => hold(false));
     node.addEventListener('focusin', (event) => {
       const from = event.relatedTarget as HTMLElement | null;
-      if (from && !region.contains(from)) before = from;
+      if (from && !region.contains(from)) before = (from.shadowRoot && left) || from;
       hold();
     });
     // The focus is between the two elements while it moves.
@@ -317,7 +342,8 @@ function createView(container: HTMLElement): View {
       }
       if (gone >= 0) {
         const next = list.children[Math.min(gone, list.children.length - 1)];
-        (next?.querySelector('button') || before)?.focus();
+        // Never an action, which a key pressed twice would run.
+        (next?.querySelector<HTMLElement>('.lu-toaster__close') || before)?.focus();
       }
       // Errors are said at once, even while they wait their turn.
       for (const message of active ? queue : []) {
@@ -340,6 +366,7 @@ function createView(container: HTMLElement): View {
     },
     destroy() {
       windows.disconnect();
+      document.removeEventListener('focusout', leaving, true);
       items.forEach((item) => clearTimeout(item.timer));
       items.clear();
       region.remove();

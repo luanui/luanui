@@ -182,8 +182,10 @@ export function createSync(
       else if (!edited || incoming !== valueKey(delivered())) take(value);
       else pending = [];
     },
-    /** A value of a form, which wins over what the person wrote. */
+    /** A value of a form, which wins over what the person wrote, and is what its reset goes back to. */
     write(value: unknown): void {
+      // A reset of the form writes its default before the field resets itself.
+      initial = value;
       received = valueKey(value);
       take(value);
     },

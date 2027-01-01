@@ -151,9 +151,9 @@ export function createMaskedInput(container: HTMLElement, field: HTMLInputElemen
     },
     reset() {
       sync.write(sync.initial() ?? '');
+      paint();
       report.change(change());
       report.commit();
-      paint();
     },
   });
 
@@ -171,6 +171,7 @@ export function createMaskedInput(container: HTMLElement, field: HTMLInputElemen
           value: field.value,
           caret: field.selectionStart!,
           forward: erasesForward(event),
+          typed: (event as InputEvent).data?.length,
         },
         shapes,
         config.shape,
@@ -214,7 +215,8 @@ export function createMaskedInput(container: HTMLElement, field: HTMLInputElemen
     },
     update(next: MaskedConfig): void {
       // A Web Component is on the page before its properties are set.
-      if (!next.mask) return;
+      // Nor is an empty list of shapes, such as one still loading.
+      if (!next.mask?.length) return;
       config = next;
       const key = JSON.stringify([next.mask, isOn(next.uppercase)]);
       const reshaped = key !== shaped;

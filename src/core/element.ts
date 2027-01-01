@@ -20,6 +20,28 @@ export function setAttr(element: HTMLElement, name: string, value: unknown): voi
   else element.setAttribute(name, value === true ? '' : String(value));
 }
 
+/** The same listener is taken off first, which puts it after the others, as on each drawing before. */
+export function listen(
+  element: HTMLElement | globalThis.Element,
+  type: string,
+  listener: EventListener,
+): void {
+  element.removeEventListener(type, listener);
+  element.addEventListener(type, listener);
+}
+
+/** Runs for each element of the markup with a name. */
+export function each(root: ParentNode, name: string, run: (element: HTMLElement) => void): void {
+  root.querySelectorAll<HTMLElement>(`[data-el='${name}']`).forEach(run);
+}
+
+/** Says whether what an update hook watches is other than the last time, and keeps it. */
+export function changed(all: unknown[][], at: number, next: unknown[]): boolean {
+  const some = all[at].some((value, index) => value !== next[index]);
+  if (some) all[at] = next;
+  return some;
+}
+
 /** Keeps the options that were set before the browser knew the element. */
 function adoptOptions(element: HTMLElement, options: string[]): void {
   const target = element as unknown as Record<string, unknown>;
@@ -131,6 +153,10 @@ export function define(name: string, type: CustomElementConstructor, options: st
           if (this.isConnected && receive(this, value)) return;
         } else if (/^on(Value)?Change$/.test(option) && typeof value === 'function') {
           value = noting(this, value as Listener);
+        } else if (option === 'fieldRef' && !this.props.fieldRef) {
+          // The element gives its field when it is built, so one that arrives later gets it here.
+          const field = this.querySelector('[data-ref$="ield"]');
+          if (field) (value as ((field: Element) => void) | undefined)?.(field as Element);
         }
         this.props[option] = value;
         if (this.isConnected) this.update();

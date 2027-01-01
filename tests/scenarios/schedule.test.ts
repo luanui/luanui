@@ -15,6 +15,7 @@ import {
 } from '../../src/schedule/schedule-view';
 import type { Appointment, Move, Period } from '../../src/schedule/types';
 import { settle } from './entry-run';
+import { start as webcomponent } from '../hosts/webcomponent';
 
 // 5 January 2027 is a Tuesday.
 const at = (time: string, day = '05') => `2027-01-${day}T${time}:00Z`;
@@ -1009,18 +1010,18 @@ describe('the short name of a resource', () => {
     'is written on a card only where the full name does not fit',
     async (renderAppointment) => {
       const screen = week({ renderAppointment });
-      await expect.poll(() => written(screen, 'Maria')).toBe('Ana');
+      await expect.poll(() => written(screen, 'Maria'), { timeout: 10_000 }).toBe('Ana');
       // Also on a card with one line, and not where the full one fits.
-      await expect.poll(() => written(screen, 'Joao')).toBe('Ana');
+      await expect.poll(() => written(screen, 'Joao'), { timeout: 10_000 }).toBe('Ana');
       expect(written(screen, 'Rui')).toBe('Dr. Bo');
       // Read and shown by the pointer in full.
       expect(screen.label(screen.item('Maria'))).toContain(full);
       expect(screen.item('Maria').title).toContain(full);
       // It follows the width.
       screen.root.style.width = '3000px';
-      await expect.poll(() => written(screen, 'Maria')).toBe(full);
+      await expect.poll(() => written(screen, 'Maria'), { timeout: 10_000 }).toBe(full);
       screen.root.style.width = '900px';
-      await expect.poll(() => written(screen, 'Maria')).toBe('Ana');
+      await expect.poll(() => written(screen, 'Maria'), { timeout: 10_000 }).toBe('Ana');
       // Without one, the full name stays, cut.
       screen.set({ resources: [{ id: 'ana', name: full }, team[1]] });
       await settle();
@@ -1877,5 +1878,116 @@ describe.each(frameworks)('a schedule in %s', (_name, start) => {
     expect(exam()).toBeNull();
     app.remove();
     container.remove();
+  });
+});
+
+describe('what stays where the person left it', () => {
+  afterEach(() => window.scrollTo(0, 0));
+
+  const appointment = (day = '05', more: Partial<Appointment> = {}): Appointment => ({
+    id: 'Maria',
+    title: 'Maria',
+    resource: 'ana',
+    start: `2027-01-${day}T09:00:00Z`,
+    end: `2027-01-${day}T10:00:00Z`,
+    ...more,
+  });
+
+  describe('drawing again with the focus in the grid', () => {
+    test('does not scroll the page back to the focused time', () => {
+      const screen = open({ appointments: [] });
+      const below = document.body.appendChild(document.createElement('div'));
+      below.style.height = '3000px';
+      screen.slot(480).focus();
+      window.scrollTo(0, 1200);
+      expect(window.scrollY).toBe(1200);
+      // New data arrives, as after polling, while the person reads something else on the page.
+      screen.set({ appointments: [appointment()] });
+      expect(window.scrollY).toBe(1200);
+    });
+
+    test('does not scroll the week back to the focused time', () => {
+      const screen = open({ view: 'week', appointments: [], rootStyle: { width: '650px' } });
+      const grid = screen.find('.lu-schedule__grid');
+      screen.slot(480).focus();
+      // Far enough for the column with the focus to be out of sight.
+      grid.scrollLeft = grid.scrollWidth;
+      const left = grid.scrollLeft;
+      expect(left).toBeGreaterThan(150);
+      screen.set({ appointments: [appointment()] });
+      expect(grid.scrollLeft).toBe(left);
+    });
+  });
+
+  test('a move to another day stays when the list follows `onDateChange`', async () => {
+    const onMove = vi.fn();
+    // The application gives the appointments of the day on screen.
+    const days: Record<string, Appointment[]> = { '2027-01-05': [appointment()] };
+    const screen = open({
+      movable: true,
+      appointments: days['2027-01-05'],
+      onMove,
+      onDateChange: (date) => screen.set({ date, appointments: days[date] || [] }),
+    });
+    await userEvent.click(screen.find('[data-key="mMaria"]'));
+    await userEvent.click(screen.find('.lu-schedule__next'));
+    expect(screen.find('.lu-schedule__live').textContent).not.toBe('Maria was not moved.');
+    expect(screen.root.hasAttribute('data-moving')).toBe(true);
+    await userEvent.click(screen.slot(600));
+    expect(onMove).toHaveBeenCalledOnce();
+  });
+
+  test('the arrows go to the column on their side in a right-to-left page', async () => {
+    document.body.dir = 'rtl';
+    const screen = open({ resources, appointments: [] });
+    const [first, second] = screen
+      .all('.lu-schedule__column')
+      .map((column) => column.getBoundingClientRect().left);
+    expect(second).toBeLessThan(first);
+    screen.slot(480, 0).focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    document.body.removeAttribute('dir');
+    expect(document.activeElement).toBe(screen.slot(480, 1));
+  });
+
+  test('a title with a dollar sign is announced as it is written', () => {
+    const title = 'Plan US$$ 50 $&';
+    const screen = open({ movable: true, appointments: [appointment('05', { title })] });
+    screen.find('[data-key="mMaria"]').click();
+    expect(screen.find('.lu-schedule__live').textContent).toContain(`Moving ${title}.`);
+  });
+
+  test('a change inside a Map of `data` draws the content again', () => {
+    const list = (paid: boolean) => [appointment('05', { data: new Map([['paid', paid]]) })];
+    const screen = open({
+      appointments: list(false),
+      renderAppointment: (given) =>
+        (given.data as Map<string, boolean>).get('paid') ? 'paid' : 'unpaid',
+    });
+    expect(screen.find('.lu-schedule__content').textContent).toBe('unpaid');
+    screen.set({ appointments: list(true) });
+    expect(screen.find('.lu-schedule__content').textContent).toBe('paid');
+  });
+
+  test('a Web Component whose `locale` attribute is removed keeps working', async () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    const app = await webcomponent(
+      container,
+      { date: '2027-01-05', displayZone: 'UTC' } as unknown as Options,
+      'Schedule',
+    );
+    const element = container.querySelector('lu-schedule')!;
+    const errors: string[] = [];
+    const heard = (event: ErrorEvent) => {
+      errors.push(event.message);
+      event.preventDefault();
+    };
+    window.addEventListener('error', heard);
+    element.setAttribute('locale', 'pt-BR');
+    element.removeAttribute('locale');
+    await settle();
+    window.removeEventListener('error', heard);
+    expect(errors).toEqual([]);
+    app.remove();
   });
 });

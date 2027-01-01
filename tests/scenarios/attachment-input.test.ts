@@ -104,7 +104,7 @@ inSource('choosing files', 'AttachmentInput', (open) => {
       'Choose files or drop them here',
     );
     await choose(screen, file('a.pdf', 1536, 'application/pdf'));
-    expect(give(screen, 'dragover', []).defaultPrevented).toBe(true);
+    expect(give(screen, 'dragover', [file('dragged')]).defaultPrevented).toBe(true);
     expect(screen.root.hasAttribute('data-dragging')).toBe(true);
     screen.root.dispatchEvent(
       new DragEvent('dragleave', { bubbles: true, relatedTarget: screen.field }),
@@ -868,4 +868,139 @@ test('types of files and sizes', () => {
   expect(sizeText(0, 'en-US')).toBe('0 byte');
   expect(sizeText(5 * 1024 ** 3, 'en-US')).toBe('5 GB');
   expect(sizeText(2 * 1024 ** 4, 'en-US')).toBe('2,048 GB');
+});
+
+inSource('focus, values and states of the attachments', 'AttachmentInput', (open) => {
+  test('a disabled fieldset takes no dropped or pasted file', async () => {
+    const api = server();
+    const screen = await open({ multiple: true, upload: api.upload });
+    const fieldset = document.createElement('fieldset');
+    fieldset.disabled = true;
+    fieldset.append(...screen.form.childNodes);
+    screen.form.append(fieldset);
+    const data = new DataTransfer();
+    data.items.add(file('dropped'));
+    screen.root.dispatchEvent(
+      new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }),
+    );
+    await screen.settle();
+    expect(api.calls, 'uploads started inside a disabled fieldset').toHaveLength(0);
+    expect(names(screen)).toEqual([]);
+  });
+
+  test('keeps the focus in a list of the application while a file is sent', async () => {
+    const api = server();
+    const node = document.createElement('div');
+    const button = node.appendChild(document.createElement('button'));
+    button.type = 'button';
+    const screen = await open({ upload: api.upload, renderList: () => node });
+    await choose(screen, file('a'));
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    api.calls[0].progress(0.5);
+    await screen.settle();
+    expect(document.activeElement, 'focus lost on progress').toBe(button);
+    expect(screen.events.onBlur).toHaveLength(0);
+  });
+
+  test('a value emptied by the application removes a canceled file', async () => {
+    const api = server();
+    const screen = await open({ multiple: true, upload: api.upload });
+    await choose(screen, file('a'));
+    await screen.click('[aria-label="Cancel: a"]');
+    await screen.set({ value: null });
+    expect(names(screen), 'after value null').toEqual([]);
+  });
+
+  test('keeps the focus on Remove when the upload of that file fails', async () => {
+    const api = server();
+    const screen = await open({ upload: api.upload });
+    await choose(screen, file('a'));
+    screen.find('[aria-label="Remove: a"]').focus();
+    api.calls[0].fail();
+    await screen.settle();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Remove: a');
+  });
+
+  test('leaves the focus on a field of the same shadow root after a late removal', async () => {
+    let answer!: (yes: boolean) => void;
+    const screen = await open({
+      value: [{ id: 1, name: 'old' }],
+      beforeRemove: () => new Promise<boolean>((done) => (answer = done)),
+    });
+    const host = document.body.appendChild(document.createElement('div'));
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.append(screen.form);
+    const other = shadow.appendChild(document.createElement('input'));
+    screen.find('[aria-label="Remove: old"]').click();
+    other.focus();
+    answer(true);
+    await screen.settle();
+    expect(names(screen)).toEqual([]);
+    expect(shadow.activeElement?.outerHTML).toBe(other.outerHTML);
+  });
+
+  test('leaves the focus on a field outside its shadow root after a late removal', async () => {
+    let answer!: (yes: boolean) => void;
+    const screen = await open({
+      value: [{ id: 1, name: 'old' }],
+      beforeRemove: () => new Promise<boolean>((done) => (answer = done)),
+    });
+    const host = document.body.appendChild(document.createElement('div'));
+    host.attachShadow({ mode: 'open' }).append(screen.form);
+    const other = document.body.appendChild(document.createElement('input'));
+    screen.find('[aria-label="Remove: old"]').click();
+    other.focus();
+    answer(true);
+    await screen.settle();
+    expect(document.activeElement).toBe(other);
+  });
+
+  test('takes a type that the application adds to a saved file', async () => {
+    const saved = { id: 1, name: 'photo', url: '/photo.png' };
+    const screen = await open({ value: [saved] });
+    await screen.set({ value: [{ ...saved, type: 'image/png' }] });
+    expect(screen.find('img'), 'preview of the image').not.toBeNull();
+  });
+
+  test('names the button of existing files for more than one file', async () => {
+    const real = window.matchMedia.bind(window);
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+      query === '(pointer: coarse)' ? ({ matches: true } as MediaQueryList) : real(query),
+    );
+    const screen = await open({ multiple: true, photo: photo({ camera: true }) });
+    expect(screen.find('.lu-attachment-input__existing').textContent).toBe(
+      screen.find('.lu-attachment-input__invite').textContent,
+    );
+  });
+
+  test('does not offer to drop a dragged text', async () => {
+    const screen = await open({});
+    const data = new DataTransfer();
+    data.setData('text/plain', 'some words');
+    screen.root.dispatchEvent(
+      new DragEvent('dragover', { dataTransfer: data, bubbles: true, cancelable: true }),
+    );
+    expect(screen.root.hasAttribute('data-dragging')).toBe(false);
+  });
+});
+
+inSource('the focus in a list of the application', 'AttachmentInput', (open) => {
+  test('gives the focus to what took its place in a list drawn anew', async () => {
+    const api = server();
+    const renderList = () => {
+      const node = document.createElement('div');
+      node.appendChild(document.createElement('button')).type = 'button';
+      node.appendChild(document.createElement('button')).type = 'button';
+      return node;
+    };
+    const screen = await open({ upload: api.upload, renderList });
+    await choose(screen, file('a'));
+    screen.all('.lu-attachment-input__custom button')[1].focus();
+    api.calls[0].progress(0.5);
+    await screen.settle();
+    const buttons = screen.all('.lu-attachment-input__custom button');
+    expect(buttons).toHaveLength(2);
+    expect(document.activeElement).toBe(buttons[1]);
+  });
 });

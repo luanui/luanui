@@ -1,3 +1,29 @@
+import '@angular/compiler';
+import { Component, createComponent, signal, type Type } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { createApplication } from '@angular/platform-browser';
+import { userEvent } from 'vitest/browser';
+import {
+  DateInput as NgDateInput,
+  DateInputForms,
+  DateRangeInput as NgDateRangeInput,
+  DateRangeInputForms,
+  DateTimeInput as NgDateTimeInput,
+  DateTimeInputForms,
+  TimeInput as NgTimeInput,
+  TimeInputForms,
+  TimeSelect as NgTimeSelect,
+  TimeSelectForms,
+  Lookup as NgLookup,
+  LookupForms,
+  MaskedInput as NgMaskedInput,
+  MaskedInputForms,
+  NumberInput as NgNumberInput,
+  NumberInputForms,
+  TagInput as NgTagInput,
+  TagInputForms,
+} from '../../output/angular-compiled/packages/angular/src/index.js';
+import { settle as frames } from './entry-run';
 import { expect, test, vi } from 'vitest';
 import { calendar } from '../../src/pickers/index';
 import { inReact } from './run';
@@ -143,4 +169,183 @@ inReact('form', (open) => {
     expect(screen.root.hasAttribute('data-readonly')).toBe(true);
     expect(sent(screen.form)).toBe('1990-05-10');
   });
+});
+
+inReact('what the form sends', (start) => {
+  test('a new output format changes what the form sends', async () => {
+    const screen = await start({ value: '2026-12-24', name: 'day' });
+    const outputFormat = { read: () => null, write: () => 'other' };
+    await screen.set({ outputFormat });
+    expect(new FormData(screen.form).get('day')).toBe('other');
+  });
+});
+
+/** An Angular application with one component, and a wait for it to show what changed. */
+async function angularApp<Made>(type: Type<Made>) {
+  const app = await createApplication();
+  const host = document.body.appendChild(document.createElement('div'));
+  const component = createComponent(type, { environmentInjector: app.injector, hostElement: host });
+  app.attachView(component.hostView);
+  const settle = async () => {
+    component.changeDetectorRef.detectChanges();
+    await app.whenStable();
+    await frames();
+  };
+  await settle();
+  return {
+    instance: component.instance,
+    // This page also has the Web Components of the same names: Angular's fields are the last ones.
+    fields: () => Array.from(host.querySelectorAll<HTMLInputElement>('.lu-date-input__field')),
+    host,
+    settle,
+    remove() {
+      app.destroy();
+      host.remove();
+    },
+  };
+}
+
+@Component({
+  selector: 'test-limited-date',
+  imports: [NgDateInput, DateInputForms, ReactiveFormsModule],
+  template: '<lu-date-input [formControl]="date" [min]="min()" format="dd/MM/yyyy" />',
+})
+class Limited {
+  date = new FormControl<string | null>('2026-12-24');
+  min = signal('2020-01-01');
+}
+
+@Component({
+  selector: 'test-resettable',
+  imports: [
+    NgMaskedInput,
+    NgNumberInput,
+    NgLookup,
+    NgTagInput,
+    MaskedInputForms,
+    NumberInputForms,
+    LookupForms,
+    TagInputForms,
+    ReactiveFormsModule,
+  ],
+  template: `<form [formGroup]="form">
+    <lu-masked-input formControlName="code" mask="000" />
+    <lu-number-input formControlName="quantity" locale="en-US" />
+    <lu-lookup formControlName="one" [options]="options" />
+    <lu-tag-input formControlName="many" allow="words" />
+    <button type="reset">Reset</button>
+  </form>`,
+})
+class Resettable {
+  options = [{ id: 1, name: 'Ana' }];
+  form = new FormGroup({
+    code: new FormControl('123', { nonNullable: true }),
+    quantity: new FormControl('5', { nonNullable: true }),
+    one: new FormControl(1, { nonNullable: true }),
+    many: new FormControl(['bee'], { nonNullable: true }),
+  });
+}
+
+test('an Angular form control follows a limit that changes', async () => {
+  const screen = await angularApp(Limited);
+  screen.instance.min.set('2027-01-01');
+  await screen.settle();
+  const message = screen.fields().at(-1)!.validationMessage;
+  const { errors } = screen.instance.date;
+  screen.remove();
+  expect(message).toBe('This date is too early.');
+  expect(errors).toEqual({ date: 'before-min' });
+});
+
+test('the reset button of an Angular form leaves the defaults of the controls', async () => {
+  const screen = await angularApp(Resettable);
+  const { form } = screen.instance;
+  const defaults = form.getRawValue();
+  const [code, quantity] = ['lu-masked-input', 'lu-number-input'].map((tag) =>
+    [...screen.host.querySelectorAll<HTMLInputElement>(`${tag} .lu-date-input__field`)].at(-1)!,
+  );
+  code.focus();
+  code.select();
+  await userEvent.keyboard('456');
+  quantity.focus();
+  await userEvent.keyboard('{End}0');
+  await screen.settle();
+  expect(form.getRawValue()).toMatchObject({ code: '456', quantity: '50' });
+  await userEvent.click(screen.host.querySelector('button[type=reset]')!);
+  await screen.settle();
+  const seen = [form.getRawValue(), code.value, quantity.value];
+  screen.remove();
+  expect(seen).toEqual([defaults, '123', '5']);
+});
+
+@Component({
+  selector: 'test-resettable-times',
+  imports: [
+    NgDateInput,
+    NgDateTimeInput,
+    NgTimeInput,
+    NgTimeSelect,
+    NgDateRangeInput,
+    DateInputForms,
+    DateTimeInputForms,
+    TimeInputForms,
+    TimeSelectForms,
+    DateRangeInputForms,
+    ReactiveFormsModule,
+  ],
+  template: `<form [formGroup]="form">
+    <lu-date-input formControlName="date" format="dd/MM/yyyy" />
+    <lu-date-time-input formControlName="moment" format="dd/MM/yyyy HH:mm" displayZone="UTC" />
+    <lu-time-input formControlName="time" format="HH:mm" />
+    <lu-time-select formControlName="slot" format="HH:mm" />
+    <lu-date-range-input formControlName="period" format="dd/MM/yyyy" />
+    <button type="reset">Reset</button>
+  </form>`,
+})
+class ResettableTimes {
+  form = new FormGroup({
+    date: new FormControl('2026-12-24', { nonNullable: true }),
+    moment: new FormControl('2026-12-24T17:30:00Z', { nonNullable: true }),
+    time: new FormControl('09:30', { nonNullable: true }),
+    slot: new FormControl('09:00', { nonNullable: true }),
+    period: new FormControl({ start: '2026-12-01', end: '2026-12-05' }, { nonNullable: true }),
+  });
+}
+
+test('the reset button of an Angular form leaves the defaults of the dates and times', async () => {
+  const screen = await angularApp(ResettableTimes);
+  const { form } = screen.instance;
+  const defaults = form.getRawValue();
+  const click = async () => {
+    await userEvent.click(screen.host.querySelector('button[type=reset]')!);
+    await screen.settle();
+  };
+  // The Web Components of other tests may draw a field of their own over these tags.
+  const fields = () =>
+    ['date', 'date-time', 'time', 'time-select', 'date-range'].flatMap((name) => {
+      const found = screen.host.querySelectorAll<HTMLInputElement>(
+        `lu-${name === 'time-select' ? name : name + '-input'} .lu-date-input__field`,
+      );
+      return [...found].slice(name === 'date-range' ? -2 : -1);
+    });
+  const shown = () => fields().map((field) => field.value);
+  const before = shown();
+  await click();
+  const untouched = [form.getRawValue(), shown()];
+  const [date, , time] = fields();
+  for (const [field, digits] of [
+    [date, '01012027'],
+    [time, '1145'],
+  ] as const) {
+    field.focus();
+    field.select();
+    await userEvent.keyboard(digits);
+  }
+  await screen.settle();
+  expect(form.getRawValue()).toMatchObject({ date: '2027-01-01', time: '11:45' });
+  await click();
+  const changed = [form.getRawValue(), shown()];
+  screen.remove();
+  expect(untouched).toEqual([defaults, before]);
+  expect(changed).toEqual([defaults, before]);
 });

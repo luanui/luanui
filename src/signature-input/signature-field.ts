@@ -58,11 +58,14 @@ export function createSignatureInput(container: HTMLElement) {
   let inside = false;
   // What the application gave last: the address of the image, or an empty text.
   let received: string | undefined;
-  // Delivered since the application last gave a value: one of them coming back late is not new.
-  const told = new Set<string | undefined>();
+  // Delivered since the application last gave a value, in order: one of them coming back late is
+  // not new. An empty text is a signature taken away.
+  const told: string[] = [];
   // The value it began with, for the reset of the form.
   let initial: unknown;
   let started = false;
+  // What the image was made of, not to make the same one again.
+  let composed = '';
 
   const part = (name: string) => `lu-signature-input__${name}`;
   const canvas = element('canvas', {
@@ -141,22 +144,46 @@ export function createSignatureInput(container: HTMLElement) {
     }
     context.lineWidth = parseFloat(style.getPropertyValue('--lu-signature-line-width')) || 3;
     context.lineCap = context.lineJoin = 'round';
-    for (const line of stroke ? [...lines, stroke.line] : lines) {
-      context.beginPath();
-      context.moveTo(...line[0]);
-      for (let at = 1; at < line.length; at++) {
-        const [x, y] = line[at - 1];
-        context.quadraticCurveTo(x, y, (x + line[at][0]) / 2, (y + line[at][1]) / 2);
-      }
-      const [x, y] = line[line.length - 1];
-      // A line with no length would not be painted, and a dot is one.
-      context.lineTo(x + 0.01, y);
-      context.stroke();
+    for (const line of stroke ? [...lines, stroke.line] : lines) trace(line);
+  }
+
+  /** Paints a line from one of its points on, or whole. */
+  function trace(line: SignatureLine, first = 1): void {
+    const middle = (at: number): SignaturePoint => [
+      (line[at - 1][0] + line[at][0]) / 2,
+      (line[at - 1][1] + line[at][1]) / 2,
+    ];
+    context.beginPath();
+    context.moveTo(...(first > 1 ? middle(first - 1) : line[0]));
+    for (let at = first; at < line.length; at++) {
+      context.quadraticCurveTo(...line[at - 1], ...middle(at));
     }
+    const [x, y] = line[line.length - 1];
+    // A line with no length would not be painted, and a dot is one.
+    context.lineTo(x + 0.01, y);
+    context.stroke();
+  }
+
+  /** All that changes what is on the canvas or what is delivered of it. */
+  function source(): string {
+    const style = getComputedStyle(canvas);
+    return JSON.stringify([
+      typing,
+      typed,
+      // The width changes when the font of a typed name arrives.
+      typing && context.measureText(typed).width,
+      lines,
+      config.minLength,
+      config.lines,
+      style.color,
+      style.fontFamily,
+      style.getPropertyValue('--lu-signature-line-width'),
+    ]);
   }
 
   /** Makes the value of what is on the canvas. */
   function compose(): void {
+    composed = source();
     const name = typed.trim();
     made = null;
     if (typing ? !name : !longEnough()) return;
@@ -219,7 +246,8 @@ export function createSignatureInput(container: HTMLElement) {
     if (!address) picture.removeAttribute('src');
     else if (picture.getAttribute('src') !== address) picture.src = address;
     picture.hidden = !saved;
-    attribute(pad, 'data-hint', drawable() && !lines.length ? text.required : undefined);
+    const blank = drawable() && !lines.length && !stroke;
+    attribute(pad, 'data-hint', blank ? text.required : undefined);
 
     nameField.hidden = !typing;
     nameField.setAttribute('aria-label', text.type);
@@ -245,7 +273,7 @@ export function createSignatureInput(container: HTMLElement) {
   function set(value: unknown): void {
     const image = imageOf(value);
     report.forget();
-    told.clear();
+    told.length = 0;
     saved = image ? (value as Given) : null;
     lines = [];
     stroke = null;
@@ -263,7 +291,7 @@ export function createSignatureInput(container: HTMLElement) {
     paint();
     const after = imageOf(current());
     if (after === before) return;
-    told.add(after);
+    told.push(after || '');
     report.change(change());
   }
 
@@ -320,7 +348,8 @@ export function createSignatureInput(container: HTMLElement) {
     // A hidden area has no places to take points from.
     if (stroke?.pointer !== event.pointerId || !canvas.clientWidth) return;
     stroke.line.push(pointOf(event));
-    draw();
+    // Only the end of the line, as painting all of them again is slow.
+    trace(stroke.line, stroke.line.length - 1);
   });
   const finish = (event: PointerEvent) => {
     if (stroke?.pointer !== event.pointerId) return;
@@ -391,6 +420,8 @@ export function createSignatureInput(container: HTMLElement) {
   return {
     write(value: unknown): void {
       received = imageOf(value) || '';
+      // A reset of the form writes its default before the field resets itself.
+      initial = value;
       // The image on screen written back keeps its lines.
       if (!received || received !== imageOf(current())) set(value);
       draw();
@@ -404,8 +435,14 @@ export function createSignatureInput(container: HTMLElement) {
       const given = next.value === undefined ? undefined : imageOf(next.value) || '';
       if (given !== received) {
         received = given;
-        // Giving back what was received changes nothing, not even a line too short to count.
-        const news = given !== (imageOf(current()) || '') && !told.has(given);
+        // Giving back what was received changes nothing, not even a line too short to count. From
+        // outside the component, an empty value is the application clearing, not a late echo.
+        const root = container.getRootNode() as Document;
+        const at = told.indexOf(given!);
+        const echo = at >= 0 && (!!given || container.contains(root.activeElement));
+        // The older ones will not come anymore.
+        if (echo) told.splice(0, at + 1);
+        const news = !echo && given !== (imageOf(current()) || '');
         if (given !== undefined && news) set(next.value);
       }
       if (!drawable()) stroke = null;
@@ -413,7 +450,7 @@ export function createSignatureInput(container: HTMLElement) {
       draw();
       // The options may change what is a signature, and what is delivered of it.
       // A canvas that lost its content would give an empty image as the signature.
-      if (!saved && !stroke && !context.isContextLost?.()) compose();
+      if (!saved && !stroke && !context.isContextLost?.() && source() !== composed) compose();
       paint();
     },
     destroy(): void {

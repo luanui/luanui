@@ -1,7 +1,7 @@
-import { expect, test, vi } from 'vitest';
+import { expect, test, vi, describe } from 'vitest';
 import type { SearchQuery } from '../../src/core/lookup';
 import { subSearch, type SubSearchApi } from '../../src/lookup/sub-search';
-import { inSource, settle, type Person, type Screen } from './chooser-run';
+import { inSource, settle, type Person, type Screen, cities } from './chooser-run';
 
 const patients = [
   { id: 1, name: 'Ana', city: 'Recife', active: true },
@@ -502,5 +502,94 @@ inSource('sub-search of tags', 'TagInput', (open) => {
     await screen.click(screen.all('.lu-sub [role="option"]')[0]);
     await screen.click('.lu-sub__confirm');
     expect(screen.events.onChange).toHaveLength(1);
+  });
+});
+
+describe('a sub-search over a list that changes', () => {
+  const subField = (screen: Screen) => screen.find<HTMLInputElement>('.lu-sub .lu-lookup__search');
+  const many = Array.from({ length: 100 }, (_, at) => ({ id: at + 1, name: `Record ${at + 1}` }));
+  const activeText = (screen: Screen, input: HTMLElement) => {
+    const id = input.getAttribute('aria-activedescendant');
+    return id ? screen.find(`#${id}`).textContent : '';
+  };
+  inSource('a sub-search', 'Lookup', (open) => {
+    test('a sub-search with nothing to search in stays open through an update', async () => {
+      const screen = await open({ subSearch: subSearch() });
+      await screen.click('.lu-lookup__open-search');
+      await screen.set({ invalid: false });
+      expect(screen.find<HTMLDialogElement>('.lu-sub').open).toBe(true);
+    });
+
+    test('a message of the field is not searched by the sub-search', async () => {
+      const screen = await open({
+        options: cities,
+        value: 99,
+        mode: 'lookup',
+        subSearch: subSearch(),
+      });
+      await screen.click('.lu-lookup__open-search');
+      expect(subField(screen).value).toBe('');
+    });
+
+    test('the events of the sub-search fields do not reach the form of the application', async () => {
+      const screen = await open({
+        options: cities,
+        subSearch: subSearch({ filters: [{ name: 'uf', label: 'State' }] }),
+      });
+      const heard: string[] = [];
+      for (const type of ['input', 'change']) {
+        screen.form.addEventListener(type, (event) =>
+          heard.push(`${type} ${(event.target as Element).className || 'filter'}`),
+        );
+      }
+      await screen.click('.lu-lookup__open-search');
+      await screen.press('re{Tab}');
+      screen.find('.lu-sub__filter input').focus();
+      await screen.press('s{Tab}');
+      expect(heard).toEqual([]);
+    });
+
+    test('an open sub-search shows a list that arrives', async () => {
+      const screen = await open({ options: [], subSearch: subSearch() });
+      await screen.click('.lu-lookup__open-search');
+      await screen.set({ options: cities });
+      expect(screen.options('.lu-sub [role="option"]')).toHaveLength(4);
+    });
+
+    test('an open sub-search keeps the parts loaded when the list is given again', async () => {
+      const screen = await open({ options: many, subSearch: subSearch() });
+      await screen.click('.lu-lookup__open-search');
+      await screen.press('{End}');
+      expect(screen.options('.lu-sub [role="option"]')).toHaveLength(40);
+      await screen.set({ options: many.map((record) => ({ ...record })) });
+      expect(screen.options('.lu-sub [role="option"]')).toHaveLength(40);
+      expect(activeText(screen, subField(screen))).toBe('Record 20');
+    });
+
+    test('the sub-search ignores spaces around the text, as the list does', async () => {
+      const screen = await open({ options: cities, subSearch: subSearch() });
+      await screen.click('.lu-lookup__open-search');
+      await screen.press(' santos');
+      expect(screen.options('.lu-sub [role="option"]')).toEqual(['Santos']);
+    });
+
+    test('a choice of the sub-search lets the application move the focus', async () => {
+      const next = document.createElement('input');
+      const screen = await open({
+        options: cities,
+        subSearch: subSearch(),
+        onChange: () => next.focus(),
+      });
+      screen.form.append(next);
+      // The list allows it.
+      await screen.click(screen.field);
+      await screen.press('{ArrowDown}{Enter}');
+      expect(document.activeElement).toBe(next);
+      await screen.click('.lu-lookup__open-search');
+      // The field of the application is outside the window, so it can only take the focus after it.
+      await screen.press('{ArrowDown}{ArrowDown}{Enter}');
+      await settle();
+      expect(document.activeElement).toBe(next);
+    });
   });
 });

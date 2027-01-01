@@ -142,6 +142,8 @@ In Angular, import `ToastMessageTemplate`.
 
 - Messages are announced without taking the focus, and errors at once, even while they wait their turn.
 - Screen readers hear the title and the text. Without them, they hear what the template draws.
+- A message whose `renderMessage` throws shows its title and text, and the error is reported to the page.
+- When a message with the focus leaves, the focus goes to the close button of the next one, or back to where it was.
 - The time stops while the pointer or the focus is on a message. Clicking a message does not take the focus.
 - The same message again is shown once, with how many times it happened. A message with another `data` or another
   `action` (its `label` or its `run` function) is shown apart.

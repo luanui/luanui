@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import angularPlugin from '../../build/angular-plugin.cjs';
+import swap from '../../build/swap.cjs';
 import webComponentPlugin from '../../build/web-component-plugin.cjs';
 
 const generated = `
@@ -142,6 +143,59 @@ describe('Web Components plugin', () => {
     expect(drawn).toContain('const preValues');
   });
 
+  test('what is written again and again is written once', () => {
+    const listener = (number: number, event: string) => `
+    this.onInputDate${number}${event} = (event) => {
+      this.state.handle${event}(event);
+    };`;
+    const bound = (number: number) => `
+    this._root.querySelectorAll("[data-el='input-date-${number}']").forEach((el) => {
+      el.removeEventListener("input", this.onInputDate${number}Input);
+      el.addEventListener("input", this.onInputDate${number}Input);
+    });`;
+    const written = run(
+      generated
+        .replace(
+          'this.componentProps = ["value", "onValueChange"];',
+          `this.componentProps = ["value"];
+    this.updateDeps = [
+      [this.props.value],
+    ];
+    ${listener(1, 'Input')}${listener(2, 'Input')}`,
+        )
+        .replace(
+          'this._root.innerHTML = "";',
+          'this._root.innerHTML = `<input data-dom-state="a" data-el="input-date-1" />`;',
+        )
+        .replace(
+          'onUpdate() {\n    const',
+          `onUpdate() {
+    (function (__prev, __next) {
+      const __hasChange = __prev.find((val, index) => val !== __next[index]);
+      if (__hasChange !== undefined) {
+        self.state.text = written;
+        self.update();
+        self.state.reason = "";
+        self.update();
+        self.updateDeps[0] = __next;
+      }
+    })(self.updateDeps[0], [self.props.value]);
+    const`,
+        )
+        .replace('updateBindings() {', `updateBindings() {${bound(1)}${bound(2)}`),
+    );
+    expect(written).toMatch(/import \{ Base, define, setAttr, listen, each, changed \}/);
+    expect(written).toContain('this._0 = (event) => this.state.handleInput(event);');
+    // Both fields get the same listener.
+    expect(written).not.toContain('this._1');
+    expect(written.match(/listen\(el, "input", this\._0\);/g)).toHaveLength(2);
+    expect(written).toContain('each(this._root, "input-date-1", (el) => {');
+    expect(written).toContain('this.updateDeps = [this.deps0()];');
+    expect(written).toContain('if (changed(self.updateDeps, 0, self.deps0())) {');
+    expect(written.match(/self\.update\(\);/g)).toHaveLength(1);
+    expect(written).not.toContain('data-dom-state');
+  });
+
   test('a missing pattern stops the build', () => {
     expect(() => run(generated.replace('__prev.find(', '__prev.other('))).toThrow(
       /pattern not found/,
@@ -162,7 +216,22 @@ describe('Angular plugin', () => {
     expect(run('class Label {}')).toBe('class Label {}');
   });
 
+  test('an event says what the option of its name gives', () => {
+    const typed = run(`import type { DateInputChange, DateInputProps } from "./types";
+@Component({})
+export default class DateInput {
+  @Output() onOpen = new EventEmitter<any>();
+}`);
+    expect(typed).toContain('new EventEmitter<Payload<DateInputProps["onOpen"]>>()');
+    expect(typed).toMatch(/type Payload<Listener>[\s\S]*@Component\(/);
+  });
+
   test('a missing pattern stops the build', () => {
     expect(() => run('@ViewChild(field) field;')).toThrow(/pattern not found/);
+    expect(() => run('@Output() onOpen: EventEmitter;')).toThrow(/pattern not found/);
   });
+});
+
+test('a replacement that finds nothing stops the build', () => {
+  expect(() => swap('a', /b/, 'c')).toThrow(/pattern not found/);
 });

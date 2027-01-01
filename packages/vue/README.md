@@ -28,6 +28,13 @@ const picker = calendar();
 </template>
 ```
 
+## Server rendering
+
+A server does not know the language, region and time zone of the browser. Without `format` or `locale`, the format
+shown in an empty date or time field, its value and the names of its parts appear once the component is on the page.
+Give both options to have them in what the server renders. The value of a field with date and time also needs
+`displayZone`, and the names of the two fields of a period appear once on the page.
+
 ## Documentation
 
 Options, events, styles and keyboard use of every component: <https://github.com/luanui/luanui#components>

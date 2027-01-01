@@ -43,6 +43,10 @@ export function searchOf(config: ChooserConfig): Search {
   return (query) => searchList(config.options || [], matches, query);
 }
 
+/** Whether two lists have other records. */
+export const differs = (one: LookupRecord[], other: LookupRecord[]) =>
+  one.length !== other.length || one.some((it, at) => it !== other[at]);
+
 export function createPopup(host: PopupHost) {
   const { container, field } = host;
   const panel = element('dialog', { class: 'lu-lookup__panel' });
@@ -116,10 +120,7 @@ export function createPopup(host: PopupHost) {
     return {
       min: number(config.minChars, remote ? 2 : 1),
       delay: number(config.delay, remote ? 250 : 0),
-      initial:
-        config.showInitial === undefined
-          ? listed
-          : config.showInitial !== false && String(config.showInitial) !== 'false',
+      initial: config.showInitial === undefined ? listed : String(config.showInitial) !== 'false',
     };
   }
 
@@ -176,18 +177,15 @@ export function createPopup(host: PopupHost) {
     panel.style.setProperty('--lu-lookup-left', `${left}px`);
   }
 
-  function ask(text: string): void {
+  function ask(text: string, loaded?: number): void {
     searched = [...(host.config().options || [])];
-    query.search(text.trim(), rules());
+    query.search(text.trim(), rules(), loaded);
   }
 
   /** Whether the list of the application has other records now. */
   function replaced(): boolean {
     const { search: remote, options = [] } = host.config();
-    return (
-      !remote &&
-      (options.length !== searched.length || options.some((it, at) => it !== searched[at]))
-    );
+    return !remote && differs(options, searched);
   }
 
   function open(text = ''): void {
@@ -251,9 +249,12 @@ export function createPopup(host: PopupHost) {
     if (!shown || event.isComposing || event.keyCode === 229) return false;
     const { key: name } = event;
     if (name === 'Tab') {
-      // The list under the field keeps open to let its buttons be reached.
+      // The list stays open to let its buttons be reached.
       const first =
-        inline && !event.shiftKey && footer.querySelector<HTMLElement>('button:enabled');
+        !event.shiftKey &&
+        panel.querySelector<HTMLElement>(
+          '.lu-lookup__retry:not([hidden]), .lu-lookup__footer button:enabled',
+        );
       if (!first) {
         close();
         return false;
@@ -269,9 +270,9 @@ export function createPopup(host: PopupHost) {
 
   search.addEventListener('keydown', key);
   search.addEventListener('compositionstart', () => (composing = true));
-  search.addEventListener('compositionend', () => {
+  search.addEventListener('compositionend', ({ data }) => {
     composing = false;
-    ask(search.value);
+    if (!host.typed?.(data, search.value)) ask(search.value);
   });
   // The events of this field are not the ones of the input.
   search.addEventListener('input', (event) => {
@@ -282,8 +283,9 @@ export function createPopup(host: PopupHost) {
   search.addEventListener('change', (event) => event.stopPropagation());
   cancel.addEventListener('click', close);
   retry.addEventListener('click', () => {
-    query.retry();
+    // First, as the button is hidden while it searches.
     input().focus();
+    query.retry();
   });
   // The focus stays in the input while the list under it is pressed or scrolled.
   panel.addEventListener('mousedown', (event) => {
@@ -334,7 +336,8 @@ export function createPopup(host: PopupHost) {
     },
     /** Shows again what changed, such as which records are chosen. */
     redraw(): void {
-      if (shown && replaced()) ask(query.state.text);
+      // The parts already loaded are loaded again.
+      if (shown && replaced()) ask(query.state.text, query.state.records.length);
       else draw(query.state);
     },
     destroy(): void {

@@ -44,6 +44,22 @@ const itselfForTimeRange = /* @__PURE__ */ forwardRef(() => TimeRangeForms);
 // A text the input never holds, so the next value is always taken as new.
 const FORGOTTEN = '\u0000';
 
+/**
+ * Validates again when the reason changes without the form writing, as when a limit changes or a
+ * record is found missing.
+ */
+function watchReason(input: { reason: string }, revalidate: () => void): void {
+  let { reason } = input;
+  Object.defineProperty(input, 'reason', {
+    get: () => reason,
+    set: (next: string) => {
+      if (next === reason) return;
+      reason = next;
+      queueMicrotask(revalidate);
+    },
+  });
+}
+
 @Directive({
   selector: 'lu-date-input[ngModel], lu-date-input[formControl], lu-date-input[formControlName]',
   standalone: true,
@@ -60,7 +76,6 @@ export class DateInputForms implements ControlValueAccessor, Validator {
     inject(TimeSelect, { self: true, optional: true }) ??
     inject(DateRangeInput, { self: true });
   private readonly view = inject(ChangeDetectorRef);
-  private revalidate?: () => void;
 
   writeValue(value: unknown): void {
     // A form writes only what the application asks for, such as a reset over an unfinished date.
@@ -68,7 +83,9 @@ export class DateInputForms implements ControlValueAccessor, Validator {
     this.input.received = this.input.known = FORGOTTEN;
     this.input.value = value;
     this.refresh();
-    this.revalidate?.();
+    // The text the component made of it. A reset of the form goes back to it.
+    const { known, link } = this.input;
+    (link as { written?: unknown }).written = known;
   }
 
   registerOnChange(report: (value: unknown) => void): void {
@@ -80,7 +97,7 @@ export class DateInputForms implements ControlValueAccessor, Validator {
   }
 
   registerOnValidatorChange(revalidate: () => void): void {
-    this.revalidate = revalidate;
+    watchReason(this.input, revalidate);
   }
 
   setDisabledState(disabled: boolean): void {
@@ -195,16 +212,7 @@ export class LookupForms implements ControlValueAccessor, Validator {
   }
 
   registerOnValidatorChange(revalidate: () => void): void {
-    // A record may be found missing after the value was written.
-    let { reason } = this.input;
-    Object.defineProperty(this.input, 'reason', {
-      get: () => reason,
-      set: (next: string) => {
-        if (next === reason) return;
-        reason = next;
-        queueMicrotask(revalidate);
-      },
-    });
+    watchReason(this.input, revalidate);
   }
 
   setDisabledState(disabled: boolean): void {

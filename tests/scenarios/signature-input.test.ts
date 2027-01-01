@@ -639,3 +639,54 @@ describe.each(frameworks)('a signature input in %s', (_name, start) => {
     form.remove();
   });
 });
+
+describe('values of its own written back late, and options that arrive again', () => {
+  const told = (screen: Screen) =>
+    screen.events.onValueChange.mock.calls.map(([change]) => change.value);
+
+  test('keeps the new drawing when an earlier clear is written back', () => {
+    const screen = open({ value: null });
+    draw(screen, ...OTHER);
+    screen.clear.click();
+    draw(screen, ...LINE);
+    // A slow application gives back, in order, everything it was told.
+    told(screen).forEach((value) => screen.set({ value }));
+    expect(told(screen)[1]).toBeNull();
+    expect(screen.clear.disabled).toBe(false);
+    expect(screen.saved.hidden).toBe(true);
+  });
+
+  test('keeps the typed name when an earlier empty one is written back', async () => {
+    const screen = open({ value: null, allowTyping: true });
+    await userEvent.click(screen.toggle);
+    await userEvent.fill(screen.name, 'A');
+    await userEvent.fill(screen.name, '');
+    await userEvent.fill(screen.name, 'Bia');
+    const [first, cleared] = told(screen);
+    screen.set({ value: first });
+    screen.set({ value: cleared });
+    expect(screen.name.value).toBe('Bia');
+  });
+
+  test('is cleared by an empty value given from outside, after a clear of its own', () => {
+    const screen = open({ value: null });
+    draw(screen, ...OTHER);
+    screen.clear.click();
+    draw(screen, ...LINE);
+    (document.activeElement as HTMLElement).blur();
+    screen.set({ value: told(screen).at(-1) });
+    screen.set({ value: null });
+    expect(screen.clear.disabled).toBe(true);
+  });
+
+  test('does not show the invitation over the first line', () => {
+    const screen = open();
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {});
+    pointer(screen, 'pointerdown', LINE[0]);
+    pointer(screen, 'pointermove', LINE[2]);
+    expect(screen.hint()).toBeNull();
+    // As React does on each render of the parent, such as one caused by `onFocus`.
+    screen.set({ onFocus: () => {} });
+    expect(screen.hint()).toBeNull();
+  });
+});

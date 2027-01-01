@@ -41,6 +41,11 @@ The stylesheets are the ones of the [Date Input](date-input.md), and so are the 
 
 If `isUnavailable` throws, `onError` is told and the reason is `failed`.
 
+A function written in the markup is a new one at each update. A failure already told is not told again until the
+value changes.
+
+With a `step` above 1, a time with seconds is not one of the allowed ones.
+
 A `min` after the `max` crosses midnight: from `"22:00"` to `"06:00"` accepts the whole night.
 
 A pasted time may have seconds or not, and `AM` or `PM`, whatever the format. Of a pasted date with a time, only the
@@ -74,7 +79,8 @@ A format of your own is an object with `readTime(value)`, which gives `{ hour, m
 ## Keyboard
 
 With `arrowKeys()`, the up and down arrows change the hour, the minute, the second or AM and PM under the cursor, and go
-around midnight. In an empty field they start at the current time of the device.
+around midnight. With a `step` above 1,
+they go on to an allowed time. In an empty field they start at the current time of the device, rounded down to one.
 
 ## Not checked yet
 

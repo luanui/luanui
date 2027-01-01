@@ -12,6 +12,7 @@ import {
 import { dirname, resolve } from 'node:path';
 import ts from 'typescript';
 import { bundle, entries, root } from './bundle.mjs';
+import swap from './swap.cjs';
 
 const dist = (target) => `${root}packages/${target}/dist/`;
 
@@ -79,7 +80,7 @@ export type * from '../types/toaster/types';
 };
 
 const declarations = {
-  react: `import type { JSX, ReactNode } from 'react';
+  react: `import type { ReactElement, ReactNode } from 'react';
 import type { LookupRecord } from './types/core/lookup';
 import type { Attachment, AttachmentStatus } from './types/attachment-input/types';
 import type { ToastMessage } from './types/toaster/types';
@@ -114,7 +115,7 @@ export interface AttachmentTemplates {
 ${each(({ name }) => {
   const content = templated[name];
   const props = content ? `Omit<${name}Props, keyof ${content}> & ${content}` : `${name}Props`;
-  return `export declare function ${name}(props: ${props}): JSX.Element;\n`;
+  return `export declare function ${name}(props: ${props}): ReactElement;\n`;
 })}`,
   vue: `import type { DefineComponent } from 'vue';
 import type { AttachmentChange } from './types/attachment-input/types';
@@ -212,7 +213,11 @@ for (const target of Object.keys(entries)) {
 
 // Next.js needs the mark to accept components with state.
 writeFileSync(dist('react') + 'index.js', await bundle(entries.react, { banner: "'use client';" }));
-writeFileSync(dist('vue') + 'index.js', await bundle(entries.vue));
+// A component nobody imports must be dropped by the application, which keeps any unmarked call.
+writeFileSync(
+  dist('vue') + 'index.js',
+  swap(await bundle(entries.vue), /\bdefineComponent\(\{/g, '/*#__PURE__*/ $&'),
+);
 // Each element registers itself when its file runs, so an application can import only one of them.
 for (const { fileName, code } of await bundle(entries.webcomponent, {
   separate: `output/webcomponent/src`,

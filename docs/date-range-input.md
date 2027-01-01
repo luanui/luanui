@@ -63,6 +63,8 @@ The other options are those of the [Date Input](date-input.md), and with `withTi
   ends, because `isUnavailable` speaks of times.
 - If `isUnavailable` throws, `onError` is told and the reason is `failed`. A picker shows that day or time as
   unavailable.
+  A function written in the markup is a new one at each update. A failure already told is not told again until the
+  value changes.
 
 ## An end date as a moment
 
@@ -79,7 +81,8 @@ moments, and are not changed.
 
 ## Pickers
 
-Each field has its button. With dates, the calendar or the wheels choose the start and then the end, and the calendar
+Each field has its button, named after its side, such as "Choose a date: Start". The buttons of `clearButton()` are
+named the same way. With dates, the calendar or the wheels choose the start and then the end, and the calendar
 marks the days between. The button of the end keeps the start already filled and changes only the end. A date before the
 start begins again. With `withTime`, each button chooses the date and time of its own side, and
 [`timeSlots()`](date-time-input.md#times-from-a-list) offers those times as a list.

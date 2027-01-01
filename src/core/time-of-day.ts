@@ -2,7 +2,7 @@
 import { pad } from './calendar-date';
 import type { FormatContext, TimeCodec } from './codec';
 import { to24 } from './edit';
-import { type Field, splitText, writeFields } from './format';
+import { type Field, fieldAt, splitText, writeFields } from './format';
 import { languageOf } from './language';
 import type { Messages } from './messages';
 import type { Reason } from './reading';
@@ -70,7 +70,7 @@ export function writeTime(time: string, fields: Field[]): string {
   return writeFields({ H: hour, h: hour % 12 || 12, m: minute, s: second, a: half }, fields);
 }
 
-const secondsOf = (time: string): number => {
+export const secondsOf = (time: string): number => {
   const { hour, minute, second } = partsOfTime(time);
   return hour * 3600 + minute * 60 + second;
 };
@@ -86,7 +86,8 @@ export function checkTime(time: string, rules: TimeRules): Reason | null {
     if (early && late) return 'before-min';
   } else if (early) return 'before-min';
   else if (late) return 'after-max';
-  if (rules.step && Math.floor(secondsOf(time) / 60) % rules.step) return 'off-interval';
+  // A step of 1, the default, is no interval: any second is allowed.
+  if (rules.step! > 1 && secondsOf(time) % (rules.step! * 60)) return 'off-interval';
   return rules.isUnavailable?.(time) ? 'unavailable' : null;
 }
 
@@ -148,26 +149,21 @@ export function moveTime(
   const interval = step || 1;
   if (!time) {
     const now = new Date();
-    const minute = now.getMinutes() - (now.getMinutes() % interval);
-    return joinTime({ hour: now.getHours(), minute, second: 0 });
+    let minutes = now.getHours() * 60 + now.getMinutes();
+    minutes -= minutes % interval;
+    return joinTime({ hour: Math.floor(minutes / 60), minute: minutes % 60, second: 0 });
   }
-  const parts = splitText(text, fields);
-  let end = 0;
-  const index = fields.findIndex((field, at) => {
-    end += parts[at].length + field.after.length;
-    return caret < end;
-  });
-  const { kind } = fields[index < 0 ? fields.length - 1 : index];
-  let seconds = secondsOf(time);
-  if (kind === 'm') {
-    // A minute outside the interval goes to the next one that is inside it.
-    const off = Math.floor(seconds / 60) % interval;
-    const minutes = off && amount > 0 ? interval - off : off || interval;
-    seconds += amount * minutes * 60;
-  } else {
-    seconds += amount * ({ H: 3600, h: 3600, a: 43_200 }[kind as 'H'] || 1);
+  const { kind } = fieldAt(text, fields, caret);
+  const size = interval * 60;
+  const unit = { H: 3600, h: 3600, m: size, s: 1, a: 43_200 }[kind as 'H'];
+  let wrapped = (((secondsOf(time) + amount * unit) % DAY) + DAY) % DAY;
+  if (step > 1) {
+    // The new time goes on to an allowed one, counted from midnight. The minutes have moved by a
+    // whole interval, so they come back to it, and a time outside goes to the next one inside.
+    const up = amount > 0 !== (kind === 'm');
+    wrapped = (up ? Math.ceil(wrapped / size) : Math.floor(wrapped / size)) * size;
+    if (wrapped >= DAY) wrapped = 0;
   }
-  const wrapped = ((seconds % DAY) + DAY) % DAY;
   return joinTime({
     hour: Math.floor(wrapped / 3600),
     minute: Math.floor(wrapped / 60) % 60,

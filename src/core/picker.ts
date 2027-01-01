@@ -96,6 +96,8 @@ export interface PickerState {
   list?: TimeChoices;
   /** Given by an input with a start and an end, to choose both. */
   range?: RangePicking;
+  /** Name of the side of a period, which tells the buttons of one side from those of the other. */
+  side?: string;
   /** Given by an input of time alone, where values are `HH:mm:ss`. */
   move?: TimePicking['move'];
   /** Names of the clear button, from a field whose content is not a date or a time. */

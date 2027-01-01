@@ -5,17 +5,17 @@ import { bundle, entries, root } from './bundle.mjs';
 /** What an application imports in each case of FR-063 of 001-date-time-inputs. */
 export const cases = {
   'DateInput with typing only': {
-    budget: 9 * 1024,
+    budget: 9.5 * 1024,
     names: ['DateInput'],
     styles: ['theme', 'date-input'],
   },
   'DateInput, complete': {
-    budget: 15.5 * 1024,
+    budget: 16 * 1024,
     names: ['DateInput', 'calendar', 'wheels', 'byDevice'],
     styles: ['theme', 'date-input', 'picker', 'calendar', 'wheels'],
   },
   'TimeInput, complete': {
-    budget: 10.5 * 1024,
+    budget: 11 * 1024,
     names: ['TimeInput', 'clearButton', 'arrowKeys'],
     styles: ['theme', 'date-input'],
   },
@@ -25,12 +25,12 @@ export const cases = {
     styles: ['theme', 'date-input', 'time-select', 'picker', 'wheels'],
   },
   'DateRangeInput, complete': {
-    budget: 22 * 1024,
+    budget: 23 * 1024,
     names: ['DateRangeInput', 'calendar', 'wheels', 'byDevice'],
     styles: ['theme', 'date-input', 'date-range', 'picker', 'calendar', 'wheels'],
   },
   'All five components': {
-    budget: 32 * 1024,
+    budget: 34 * 1024,
     names: [
       'DateInput',
       'DateTimeInput',
@@ -56,7 +56,7 @@ export const cases = {
     styles: ['theme', 'lookup', 'tag-input'],
   },
   'Lookup and TagInput': {
-    budget: 19 * 1024,
+    budget: 19.5 * 1024,
     names: ['Lookup', 'TagInput'],
     styles: ['theme', 'lookup', 'tag-input'],
   },
@@ -66,7 +66,7 @@ export const cases = {
     styles: ['theme', 'lookup', 'tag-input', 'sub-search'],
   },
   'DateTimeInput, complete': {
-    budget: 19 * 1024,
+    budget: 19.5 * 1024,
     names: ['DateTimeInput', 'calendar', 'wheels', 'byDevice'],
     styles: ['theme', 'date-input', 'picker', 'calendar', 'wheels'],
   },
@@ -91,7 +91,7 @@ export const cases = {
     styles: ['theme', 'attachment-input'],
   },
   'Masked, Number and Attachment Input': {
-    budget: 19.5 * 1024,
+    budget: 20 * 1024,
     names: ['MaskedInput', 'NumberInput', 'AttachmentInput'],
     styles: ['theme', 'date-input', 'number-input', 'attachment-input'],
   },

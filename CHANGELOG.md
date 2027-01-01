@@ -2,6 +2,37 @@
 
 The packages are on npm as `@luanui/<framework>`.
 
+## 0.1.1 (2027-01-01)
+
+### Behavior changes
+
+- With `step` above 1, a time with seconds is refused as `off-interval` by the Time Input, the Time Range and the Time
+  Select.
+- Without `format` or `locale`, the hints, the values and the names that depend on the region of the device appear just
+  after the component is on the page, so that a page rendered on a server matches the browser.
+- Angular outputs are typed. An application with `strictTemplates` may now see type errors in its handlers.
+- Tab in a Lookup or Tag Input that works as a select goes to the buttons of the list before leaving it.
+- `onSearchClose` is called before the change that a choice in the sub-search makes.
+- The buttons of each side of a period are named after it, such as "Choose a date: Start", and `PickerState` has a new
+  optional `side` field with that name.
+
+### Fixed
+
+- A value written back late, as after a server, no longer replaces what was typed or chosen since.
+- A rule or format function written in the markup that fails no longer makes the component draw forever.
+- Dates and times: repeated and skipped hours of a clock change, limits, resets, pasted moments, two-digit years and
+  formats or options that change after mount.
+- Pickers: keyboard from right to left, focus and months of the calendar, its place in the window, periods chosen with
+  `closeOnSelect: false`, wheels whose times arrive late and `onClose` when a field is removed.
+- Lookup, Tag Input and sub-search: lists that arrive or change while open, the keyboard cursor, the focus, input
+  methods, dependent fields and events that reached the form of the application.
+- Attachment Input, Data Table, Schedule, Signature Input, Toast, Masked Input and Number Input: focus, disabled
+  `fieldset`, right-to-left pages and values that change from outside.
+- Angular forms: reset gives back the defaults of the controls, and validation follows limits that change.
+- React type declarations work with the first `@types/react` of React 18, and an application using Vue no longer keeps
+  the components it does not import.
+- The packages have keywords, a home page and a place to report bugs.
+
 ## 0.1.0
 
 ### Added

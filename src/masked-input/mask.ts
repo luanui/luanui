@@ -150,7 +150,9 @@ export function readSaved(
   if (plain.length === value.length) return plain;
   const raw = readRaw(value, shapes, rule, uppercase);
   const written = write(raw, shapeOf(raw, shapes, rule));
-  return written === (uppercase ? value.toUpperCase() : value) ? raw : null;
+  // With `uppercase`, neither side says much: the fixed letters of a shape may be lowercase.
+  const same = uppercase ? written.toUpperCase() === value.toUpperCase() : written === value;
+  return same ? raw : null;
 }
 
 export interface Change {
@@ -162,6 +164,8 @@ export interface Change {
   caret: number;
   /** The person erased what comes after the cursor. */
   forward: boolean;
+  /** How many characters the browser says were put in. */
+  typed?: number;
 }
 
 /** Formats the text after a change made by the user. */
@@ -175,7 +179,9 @@ export function edit(change: Change, shapes: Shape[], rule?: ShapeRule, uppercas
     end = text.length;
     caret = value.length;
   }
-  while (start < end && start < caret && text[start] === value[start]) start++;
+  // What was typed over the same characters is still what was typed.
+  const limit = caret - (change.typed || 0);
+  while (start < end && start < limit && text[start] === value[start]) start++;
   const added = value.slice(start, caret);
   const read = (given: string) => readRaw(given, shapes, rule, uppercase);
   // A saved text that no shape holds is edited from what can be read of it. A key that adds nothing

@@ -31,6 +31,8 @@ export interface DateTimeRules {
   /** Minutes between allowed times. */
   step?: number;
   repeatedTime?: 'first' | 'second';
+  /** A moment shown twice by the clock. A time typed next to it stays in the same occurrence. */
+  kept?: number;
   unavailableWeekdays?: number[];
   /** Receives the reading of the clock as `yyyy-MM-ddTHH:mm:ss`. */
   isUnavailable?: (value: string) => boolean;
@@ -76,7 +78,7 @@ export function wallOf(moment: number, zone: string): string {
 }
 
 export function writeDateTime(wall: string, fields: Field[]): string {
-  const [year, month, day, hour, minute, second] = wall.split(/\D/).map(Number);
+  const { year, month, day, hour, minute, second } = partsOf(wall);
   const half = hour < 12 ? 'AM' : 'PM';
   const twelve = hour % 12 || 12;
   return writeFields(
@@ -109,7 +111,12 @@ const reading = (moment: number | null, reason: Reason | null, ambiguous = false
 /** Says whether a limit is passed. `side` is -1 for the minimum and 1 for the maximum. */
 function passes(moment: number, wall: string, zone: string, limit: string, side: number): boolean {
   if (parseDate(limit)) return side < 0 ? wall < limit : wall.slice(0, 10) > limit;
-  const edge = momentOfText(limit, zone);
+  let edge = momentOfText(limit, zone);
+  // A time that the clock skips has no moment, and is compared as the clock shows it.
+  if (edge === null) {
+    edge = momentOfText(limit, 'UTC');
+    moment = momentOfText(wall, 'UTC')!;
+  }
   return edge !== null && (moment - edge) * side > 0;
 }
 
@@ -137,7 +144,9 @@ function applyRules(moment: number, rules: DateTimeRules, ambiguous: boolean): R
 export function dayOfLimit(limit: string | undefined, zone: string): string | undefined {
   if (!limit || parseDate(limit)) return limit || undefined;
   const moment = momentOfText(limit, zone);
-  return moment === null ? undefined : wallOf(moment, zone).slice(0, 10);
+  if (moment !== null) return wallOf(moment, zone).slice(0, 10);
+  // The day of a time that the clock skips.
+  return momentOfText(limit, 'UTC') === null ? undefined : limit.slice(0, 10);
 }
 
 /** Says why a picker cannot choose a date, or a date with its time. */
@@ -149,8 +158,7 @@ export function checkWall(value: string, rules: DateTimeRules): Reason | null {
     if (max && value > max) return 'after-max';
     return rules.unavailableWeekdays?.includes(new Date(value).getUTCDay()) ? 'unavailable' : null;
   }
-  const [year, month, day, hour, minute, second] = value.split(/\D/).map(Number);
-  const moments = momentsOf({ year, month, day, hour, minute, second }, rules.zone);
+  const moments = momentsOf(partsOf(value), rules.zone);
   if (!moments.length) return 'impossible';
   const later = moments.length > 1 && rules.repeatedTime === 'second';
   return applyRules(moments[later ? 1 : 0], rules, false).reason;
@@ -186,16 +194,32 @@ export function readDateTime(text: string, fields: Field[], rules: DateTimeRules
   const clock = { year: at.y, month: at.M, day: at.d, hour, minute: at.m, second: at.s };
   const moments = momentsOf(clock, rules.zone);
   if (!moments.length) return reading(null, 'impossible');
-  const second = moments.length > 1 && rules.repeatedTime === 'second';
-  return applyRules(moments[second ? 1 : 0], rules, moments.length > 1);
+  const twice = moments.length > 1;
+  let which = twice && rules.repeatedTime === 'second' ? 1 : 0;
+  const { kept, zone } = rules;
+  if (twice && kept !== undefined) {
+    const offset = offsetAt(kept, zone);
+    const same = moments.findIndex(
+      (moment) => Math.abs(moment - kept) < 3_600_000 && offsetAt(moment, zone) === offset,
+    );
+    if (same >= 0) which = same;
+  }
+  return applyRules(moments[which], rules, twice);
+}
+
+/** What `kept` becomes after a text is read. An incomplete or refused text keeps the last one. */
+export function keptMoment(
+  read: Pick<Reading, 'moment' | 'ambiguous'>,
+  text: string,
+  last?: number,
+): number | undefined {
+  if (read.ambiguous) return read.moment!;
+  return read.moment === null && text ? last : undefined;
 }
 
 /** Reads a moment received from the application, which is kept as it is. */
 export function readMoment(moment: number, rules: DateTimeRules): Reading {
-  const [year, month, day, hour, minute, second] = wallOf(moment, rules.zone)
-    .split(/\D/)
-    .map(Number);
-  const clock = { year, month, day, hour, minute, second };
+  const clock = wallClock(moment, rules.zone);
   return applyRules(moment, rules, momentsOf(clock, rules.zone).length > 1);
 }
 

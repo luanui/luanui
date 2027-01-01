@@ -1,4 +1,4 @@
-﻿import axe from 'axe-core';
+import axe from 'axe-core';
 import { describe, expect, test, vi } from 'vitest';
 import { clearButton, partStyles } from '../../src/addons/index';
 import type { SearchQuery } from '../../src/core/lookup';
@@ -797,4 +797,202 @@ test('Web Component: keep-details and allow-create written as attributes are on'
   await settle();
   expect(host.querySelector('[data-create]')).not.toBeNull();
   document.body.innerHTML = '';
+});
+
+// createSync ignores these in the Masked, Number and Time Range inputs.
+inSource('a value written back late to a Lookup', 'Lookup', (open) => {
+  const two = [
+    { id: 1, name: 'Santos' },
+    { id: 2, name: 'Recife' },
+  ];
+
+  test('does not replace the record chosen after it', async () => {
+    // Quiet: this application writes back only when told to, as one behind a server.
+    const screen = await open({ options: two, mode: 'lookup', quiet: true });
+    await screen.focus();
+    await screen.press('San');
+    await screen.press('{ArrowDown}{Enter}');
+    await screen.press('{Control>}a{/Control}Rec');
+    await screen.press('{ArrowDown}{Enter}');
+    expect(screen.field.value).toBe('Recife');
+    // The application, behind a server, now writes back the first change.
+    await screen.set({ value: 1 });
+    expect(screen.field.value).toBe('Recife');
+  });
+});
+
+describe('a list that changes under the person', () => {
+  const activeText = (screen: Screen, input: HTMLElement) => {
+    const id = input.getAttribute('aria-activedescendant');
+    return id ? screen.find(`#${id}`).textContent : '';
+  };
+
+  /** The list scrolls, as it does with the stylesheet of the library. */
+  function scrolling(screen: Screen) {
+    const list = screen.find('.lu-lookup__list');
+    list.style.height = '100px';
+    list.style.overflow = 'auto';
+    return list;
+  }
+
+  inSource('a lookup', 'Lookup', (open) => {
+    test('a record with the identifier 0 is marked as the chosen one', async () => {
+      const options = [
+        { id: 1, name: 'One' },
+        { id: 0, name: 'Zero' },
+      ];
+      const screen = await open({ options, value: 0 });
+      expect(screen.field.value).toBe('Zero');
+      await screen.click(screen.field);
+      expect(
+        screen.all('[role="option"]').map((node) => node.getAttribute('aria-selected')),
+      ).toEqual(['false', 'true']);
+      expect(activeText(screen, search(screen))).toBe('Zero');
+    });
+
+    test('loading the next part does not scroll back to the active option', async () => {
+      const screen = await open({ options: many, value: 2 });
+      await screen.click(screen.field);
+      const list = scrolling(screen);
+      list.scrollTop = list.scrollHeight;
+      const before = list.scrollTop;
+      list.dispatchEvent(new Event('scroll'));
+      await screen.settle();
+      expect(screen.options()).toHaveLength(40);
+      expect(list.scrollTop).toBeGreaterThanOrEqual(before);
+    });
+
+    test('a list renewed while open does not move the cursor to another record', async () => {
+      const screen = await open({ options: cities });
+      await screen.click(screen.field);
+      await screen.press('{ArrowDown}{ArrowDown}');
+      expect(activeText(screen, search(screen))).toBe('Santos');
+      await screen.set({ options: [{ id: 9, name: 'Aracaju' }, ...cities] });
+      await screen.press('{Enter}');
+      // Santos, or nothing, but never a record the person did not point at.
+      expect([undefined, 2]).toContain(screen.last()?.value);
+    });
+
+    test('a renewed list of records without identifiers keeps the cursor on its record', async () => {
+      const options = [{ name: 'One' }, { name: 'Two' }];
+      const screen = await open({ options });
+      await screen.click(screen.field);
+      await screen.press('{ArrowDown}{ArrowDown}');
+      await screen.set({ options: [{ name: 'Zero' }, ...options] });
+      expect(activeText(screen, search(screen))).toBe('Two');
+    });
+
+    test('a renewed list keeps the cursor on the option that creates', async () => {
+      const screen = await open({ options: cities, allowCreate: true });
+      await screen.click(screen.field);
+      await screen.press('zz{ArrowDown}');
+      await screen.set({ options: cities.slice(1) });
+      expect(activeText(screen, search(screen))).toContain('zz');
+    });
+
+    test('Tab reaches the buttons of the list in the select mode', async () => {
+      const screen = await open({
+        options: cities,
+        actions: [{ label: 'New city', places: ['list'], run: () => {} }],
+      });
+      await screen.click(screen.field);
+      await screen.press('{Tab}');
+      expect(document.activeElement).toBe(screen.find('.lu-lookup__footer button'));
+    });
+
+    test('checks the record again when the list of the new dependency arrives later', async () => {
+      const screen = await open({ options: cities, value: 1, dependsOn: 'SP' });
+      // The parent changes at once, and its list is fetched.
+      await screen.set({ dependsOn: 'PE' });
+      await screen.set({ options: cities.slice(2) });
+      expect(screen.last()).toMatchObject({ value: 1, reason: 'unavailable' });
+    });
+
+    test('a new name given in the options is shown with the list closed', async () => {
+      const screen = await open({ options: cities, value: 1 });
+      await screen.set({ options: [{ id: 1, name: 'Sampa' }, ...cities.slice(1)] });
+      expect(screen.field.value).toBe('Sampa');
+    });
+
+    test('a message of the field is not given to an action as the typed text', async () => {
+      const texts: string[] = [];
+      const screen = await open({
+        options: cities,
+        value: 99,
+        actions: [
+          { label: 'Register', run: (context: { text: string }) => texts.push(context.text) },
+        ],
+      });
+      expect(screen.field.value).toBe('This record is not available.');
+      await screen.click('.lu-lookup > .lu-lookup__action');
+      expect(texts).toEqual(['']);
+    });
+
+    test('clearing closes the list of the text that was cleared', async () => {
+      const screen = await open({ options: cities, mode: 'lookup' });
+      await screen.focus();
+      await screen.press('re');
+      await screen.click('.lu-lookup__clear');
+      expect(screen.field.value).toBe('');
+      // Closed, or showing what an empty field shows.
+      expect(!isOpen(screen) || screen.options().length === 4).toBe(true);
+    });
+
+    test('an update with equal records keeps the parts already loaded', async () => {
+      const screen = await open({ options: many });
+      await screen.click(screen.field);
+      await screen.press('{End}');
+      expect(screen.options()).toHaveLength(40);
+      // As `options={items.map(toOption)}` gives on each render.
+      await screen.set({ options: many.map((record) => ({ ...record })) });
+      expect(screen.options()).toHaveLength(40);
+    });
+
+    test('an update does not erase a character being composed', async () => {
+      const screen = await open({ options: cities, mode: 'lookup' });
+      await screen.focus();
+      screen.field.dispatchEvent(new CompositionEvent('compositionstart'));
+      screen.field.value = 's';
+      screen.field.dispatchEvent(new InputEvent('input', { isComposing: true, bubbles: true }));
+      await screen.set({ invalid: false });
+      expect(screen.field.value).toBe('s');
+    });
+
+    test('follows the class of the field, replaced or taken back', async () => {
+      const screen = await open({ options: cities, fieldClass: 'warning' });
+      await screen.set({ fieldClass: 'other' });
+      expect(screen.field.classList.contains('warning')).toBe(false);
+      await screen.set({ fieldClass: '' });
+      expect(screen.field.classList.contains('other')).toBe(false);
+      expect(screen.field.classList.contains('warning')).toBe(false);
+    });
+
+    test('a failed search in the select mode can be repeated with the keyboard', async () => {
+      const screen = await open({
+        search: () => Promise.reject(new Error('offline')),
+        delay: 0,
+      });
+      await screen.click(screen.field);
+      await screen.press('{Tab}');
+      expect(document.activeElement).toBe(screen.find('.lu-lookup__retry'));
+    });
+  });
+
+  inSource('a value written while a change is told', 'Lookup', (open) => {
+    test('takes a value the application writes while it is told of a change', async () => {
+      const screen: Screen = await open({
+        options: cities,
+        value: 1,
+        dependsOn: 'SP',
+        // The city of the other state is emptied as soon as it is reported.
+        onValueChange: (change: { reason: string | null }) => {
+          if (change.reason === 'unavailable') void screen.set({ value: '' });
+        },
+      });
+      await screen.set({ options: cities.slice(2), dependsOn: 'PE' });
+      await settle();
+      expect(screen.field.value).toBe('');
+      expect(screen.sent()).toEqual(['']);
+    });
+  });
 });

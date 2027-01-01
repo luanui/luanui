@@ -1,10 +1,15 @@
 import axe from 'axe-core';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { clearButton } from '../../src/addons/index';
 import { createNumberInput } from '../../src/number-input/number-field';
 import { inEveryTarget, inSource, settle } from './entry-run';
 import '../../src/styles/date-input.css';
 import '../../src/styles/number-input.css';
+import '@angular/compiler';
+import { createElement, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { userEvent } from 'vitest/browser';
+import * as library from '../../output/react/src/index';
 
 const weight = { locale: 'pt-BR', unit: 'kg', decimals: 1 };
 const price = { locale: 'pt-BR', currency: 'BRL' };
@@ -710,4 +715,55 @@ inSource('typing a number', 'NumberInput', (open) => {
     const rules = { rules: { region: { enabled: false } } };
     expect((await axe.run(screen.form, rules)).violations).toEqual([]);
   });
+});
+
+test('a render on focus keeps what Tab selected, so typing replaces it', async () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  // An application that shows a hint while the field is used.
+  function App() {
+    const [hint, setHint] = useState(false);
+    return createElement(library.NumberInput as (props: object) => never, {
+      locale: 'en-US',
+      thousands: true,
+      value: '1234567',
+      onFocus: () => setHint(true),
+      onBlur: () => setHint(false),
+      describedBy: hint ? 'hint' : undefined,
+    });
+  }
+  root.render(createElement(App));
+  await settle();
+  const field = host.querySelector<HTMLInputElement>('.lu-date-input__field')!;
+  await vi.waitFor(() => expect(field.value).toBe('1,234,567'));
+  // As Tab does: everything is selected when the field takes the focus.
+  field.select();
+  field.focus();
+  await settle();
+  await userEvent.keyboard('5');
+  await settle();
+  const shown = field.value;
+  root.unmount();
+  host.remove();
+  expect(shown).toBe('5');
+});
+
+test('an arrow that cannot move past a limit reports no change', async () => {
+  const root = document.body.appendChild(document.createElement('div'));
+  const field = root.appendChild(document.createElement('input'));
+  const controller = createNumberInput(root, field);
+  const changes: unknown[] = [];
+  const finished: unknown[] = [];
+  controller.update({
+    value: '6',
+    max: 6,
+    step: 1,
+    onValueChange: (change) => changes.push(change),
+    onChange: (change) => finished.push(change),
+  });
+  field.focus();
+  await userEvent.keyboard('{ArrowUp}{Enter}');
+  controller.destroy();
+  root.remove();
+  expect([changes, finished]).toEqual([[], []]);
 });

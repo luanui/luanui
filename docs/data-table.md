@@ -5,18 +5,20 @@ lets the person choose records.
 
 ## Use
 
-```jsx
-import { DataTable } from '@luanui/react';
+```tsx
+import { DataTable, type TableColumn } from '@luanui/react';
 import '@luanui/react/theme.css';
 import '@luanui/react/data-table.css';
 
-const columns = [
+type Customer = { id: number; name: string; phone: string; orders: number };
+
+const columns: TableColumn[] = [
   { key: 'name', title: 'Name', sortable: true },
   { key: 'phone', title: 'Phone' },
   { key: 'orders', title: 'Orders', align: 'end', width: 90, sortable: true },
 ];
 
-export function Customers({ onOpen }) {
+export function Customers({ onOpen }: { onOpen: (id: number) => void }) {
   return (
     <DataTable
       label="Customers"
@@ -28,11 +30,14 @@ export function Customers({ onOpen }) {
       }
       pageSizes={[10, 25, 50]}
       activatable
-      onRowActivate={(customer) => onOpen(customer.id)}
+      onRowActivate={(row) => onOpen((row as Customer).id)}
     />
   );
 }
 ```
+
+In TypeScript, a record reaches the callbacks and templates as `TableRow`, which is any object: say what it is, as
+above.
 
 `<lu-data-table>` is the Web Component. `columns`, `rows`, `load` and the other lists and functions are set as
 properties.
@@ -113,7 +118,14 @@ const open = (customer) => location.assign(`/customers/${customer.id}`);
 
 ```ts
 import { Component } from '@angular/core';
-import { DataTable, TableCellTemplate, type TableQuery, type TableResult } from '@luanui/angular';
+import {
+  DataTable,
+  TableCellTemplate,
+  type TableColumn,
+  type TableQuery,
+  type TableResult,
+  type TableRow,
+} from '@luanui/angular';
 
 @Component({
   selector: 'app-customers',
@@ -135,7 +147,7 @@ import { DataTable, TableCellTemplate, type TableQuery, type TableResult } from 
   </lu-data-table>`,
 })
 export class Customers {
-  columns = [
+  columns: TableColumn[] = [
     { key: 'name', title: 'Name', sortable: true },
     { key: 'phone', title: 'Phone' },
   ];
@@ -154,8 +166,8 @@ export class Customers {
     return answer.json();
   };
 
-  open(customer: { id: number }) {
-    location.assign(`/customers/${customer.id}`);
+  open(row: TableRow) {
+    location.assign(`/customers/${(row as { id: number }).id}`);
   }
 }
 ```
@@ -281,12 +293,12 @@ Cells, titles, the empty message and the failure can be drawn by the application
 
 In React they return React content. In Web Components they return a text or an element; a text is never read as HTML.
 
-```jsx
+```tsx
 <DataTable
   columns={columns}
   rows={customers}
   renderCell={(customer, { column, value }) =>
-    column.key === 'name' ? <a href={`/customers/${customer.id}`}>{value}</a> : value
+    column.key === 'name' ? <a href={`/customers/${(customer as Customer).id}`}>{String(value)}</a> : String(value ?? '')
   }
 />
 ```

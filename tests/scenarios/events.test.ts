@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { calendar } from '../../src/pickers/index';
+import { calendar, wheels } from '../../src/pickers/index';
 import { inEveryTarget, type Screen } from './run';
 
 const spies = () => ({
@@ -84,5 +84,20 @@ inEveryTarget('events', (open) => {
     screen.select(0);
     await screen.settle();
     expect(events.onFocus).toHaveBeenCalledTimes(2);
+  });
+});
+
+inEveryTarget('a field removed with its picker open', (start) => {
+  test('says once that it closed', async () => {
+    for (const picker of [calendar(), wheels()]) {
+      let closed = 0;
+      const screen = await start({ picker, onClose: () => closed++ });
+      await click(screen, '.lu-date-input__button');
+      screen.remove();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await screen.settle();
+      expect(closed).toBe(1);
+      screen.form.remove();
+    }
   });
 });

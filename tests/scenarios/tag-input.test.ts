@@ -1,8 +1,11 @@
-﻿import axe from 'axe-core';
-import { createApp, h, nextTick, reactive } from 'vue';
+﻿import { createApp, h, nextTick, reactive } from 'vue';
 import { expect, test, vi } from 'vitest';
 import { TagInput } from '../../output/vue/src/index';
 import { cities, inSource, settle, wait, type Person, type Screen } from './chooser-run';
+import axe from 'axe-core';
+import '../../src/styles/tag-input.css';
+import '../../src/styles/lookup.css';
+import '../../src/styles/theme.css';
 
 const allergies = [
   { id: 1, name: 'Penicillin' },
@@ -24,6 +27,21 @@ async function paste(screen: Screen, text: string, field = screen.field) {
   Object.defineProperty(event, 'clipboardData', { value: data });
   if (field.dispatchEvent(event)) document.execCommand('insertText', false, text);
   await screen.settle();
+}
+
+/**
+ * Keeps the highlight of a tag until it is ended here. It lasts little more than a second, which a
+ * loaded machine may take to get to it. The mocks are restored after each test.
+ */
+function holdHighlight(): () => void {
+  let end = () => {};
+  const later = window.setTimeout.bind(window);
+  vi.spyOn(window, 'setTimeout').mockImplementation(((handler: () => void, time?: number) => {
+    if (time !== 1200) return later(handler, time);
+    end = handler;
+    return 0;
+  }) as typeof window.setTimeout);
+  return () => end();
 }
 
 inSource('tag input', 'TagInput', (open) => {
@@ -150,11 +168,12 @@ inSource('tag input', 'TagInput', (open) => {
   test('does not repeat a value, and shows the one that is there', async () => {
     const screen = await open({ options: allergies, value: [1], allow: 'both' });
     await screen.focus();
+    const fade = holdHighlight();
     await screen.press('penicillin{Enter}');
     expect(tags(screen)).toEqual(['Penicillin']);
     expect(screen.events.onRefuse).toEqual([{ text: 'Penicillin', reason: 'duplicate' }]);
     expect(screen.find('.lu-tag').hasAttribute('data-flash')).toBe(true);
-    await wait(1300);
+    fade();
     expect(screen.find('.lu-tag').hasAttribute('data-flash')).toBe(false);
     await screen.press('{Control>}a{/Control}{Backspace}{ArrowDown}{Enter}');
     expect(screen.events.onRefuse).toHaveLength(2);
@@ -520,4 +539,203 @@ test('Vue: a tag pushed into the list of `v-model` is shown', async () => {
   app.unmount();
   host.remove();
   expect(shown).toEqual(['a', 'b']);
+});
+
+inSource('the class of the field', 'TagInput', (open) => {
+  test('is replaced when the application gives another one', async () => {
+    const screen = await open({ options: cities, fieldClass: 'first' });
+    await screen.set({ fieldClass: 'second' });
+    expect(screen.field.classList.contains('second')).toBe(true);
+    expect(screen.field.classList.contains('first')).toBe(false);
+  });
+});
+
+inSource('values, keys and updates of the tags', 'TagInput', (open) => {
+  test('takes a value that differs only by accents or case', async () => {
+    const screen = await open({ allow: 'words', value: ['avó'] });
+    await screen.set({ value: ['avô'] });
+    expect(tags(screen)).toEqual(['avô']);
+    expect(screen.sent()).toEqual(['avô']);
+    await screen.set({ value: ['AVÔ'] });
+    expect(tags(screen)).toEqual(['AVÔ']);
+  });
+
+  test('a held Backspace does not remove tags one after another', async () => {
+    const screen = await open({ options: allergies, value: [1, 2, 3] });
+    await screen.focus();
+    await screen.press('a');
+    // The key is held: erases the text, and goes on repeating.
+    await screen.press('{Backspace>5/}');
+    expect(tags(screen)).toEqual(['Penicillin', 'Dipyrone', 'Latex']);
+  });
+
+  test('moves to the tags with the arrow that points to them, right to left', async () => {
+    const screen = await open({ options: allergies, value: [1, 2] });
+    screen.form.dir = 'rtl';
+    await screen.focus();
+    // The tags are at the right of the field.
+    await screen.press('{ArrowRight}');
+    expect(document.activeElement!.textContent).toContain('Dipyrone');
+    await screen.press('{ArrowRight}');
+    expect(document.activeElement!.textContent).toContain('Penicillin');
+  });
+
+  test('leaves Alt and Left to the browser, which goes back with them', async () => {
+    const screen = await open({ options: allergies, value: [1] });
+    await screen.focus();
+    const event = new KeyboardEvent('keydown', {
+      key: 'ArrowLeft',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    screen.field.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  test('joins what was refused without separators other than lines', async () => {
+    const screen = await open({ allow: 'words', separators: [], accept: () => false });
+    await screen.focus();
+    await paste(screen, 'no\nnever');
+    expect(screen.field.value).not.toContain('undefined');
+  });
+
+  test('tells the application what was added when accept throws on a later word', async () => {
+    const silence = (event: ErrorEvent) => event.preventDefault();
+    window.addEventListener('error', silence);
+    const screen = await open({
+      allow: 'words',
+      accept: (text: string) => {
+        if (text === 'b') throw new Error('broken');
+        return true;
+      },
+    });
+    await screen.focus();
+    await paste(screen, 'a,b');
+    window.removeEventListener('error', silence);
+    // `a` is already a tag for the component, so it must be shown and reported.
+    expect(screen.last()?.value).toEqual(['a']);
+    expect(screen.sent()).toEqual(['a']);
+  });
+
+  test('does not read a new word with the functions that read records', async () => {
+    const records = [{ ref: { code: 1 }, name: 'Penicillin' }];
+    const screen = await open({
+      allow: 'both',
+      options: records,
+      fields: { id: (record: (typeof records)[0]) => record.ref.code },
+    });
+    await screen.set({ value: [{ new: 'dust' }] });
+    // The application renders again with the same value.
+    await expect(screen.set({ value: [{ new: 'dust' }] })).resolves.toBeUndefined();
+    expect(tags(screen)).toEqual(['dust']);
+  });
+
+  test('keeps showing the tag already there when other words of a list are added', async () => {
+    const screen = await open({ allow: 'words', value: ['a'] });
+    await screen.focus();
+    holdHighlight();
+    await paste(screen, 'a, b');
+    expect(screen.find('.lu-tag').hasAttribute('data-flash')).toBe(true);
+  });
+
+  test('keeps the open list under the box that grew with a new tag', async () => {
+    // An application that keeps no value, so nothing is drawn again after the choice.
+    const screen = await open({
+      options: allergies,
+      quiet: true,
+      mode: 'select',
+      rootStyle: 'width: 12em',
+    });
+    await screen.click(screen.field);
+    const before = screen.root.getBoundingClientRect().height;
+    await screen.press('pen{ArrowDown}{Enter}');
+    const box = screen.root.getBoundingClientRect();
+    expect(box.height).toBeGreaterThan(before);
+    const panel = screen.find('.lu-lookup__panel').getBoundingClientRect();
+    expect(panel.top).toBeGreaterThanOrEqual(box.bottom);
+  });
+
+  test('no longer marks in the open list a record whose tag was removed', async () => {
+    const screen = await open({ options: allergies, value: [1], quiet: true });
+    await screen.focus();
+    await screen.press('{ArrowDown}');
+    expect(screen.find('[role="option"]').getAttribute('aria-selected')).toBe('true');
+    await screen.click('.lu-tag__remove');
+    expect(tags(screen)).toEqual([]);
+    expect(screen.find('[role="option"]').getAttribute('aria-selected')).toBe('false');
+  });
+
+  test('is no longer marked as used after the form is reset', async () => {
+    const screen = await open({ options: allergies, required: true });
+    await screen.focus();
+    await screen.leave();
+    expect(screen.root.hasAttribute('data-invalid')).toBe(true);
+    screen.form.reset();
+    await wait(20);
+    await settle();
+    expect(screen.root.hasAttribute('data-invalid')).toBe(false);
+  });
+
+  test('has a list that holds only its items while tags are counted', async () => {
+    const screen = await open({
+      options: allergies,
+      value: [1, 2, 3],
+      maxVisible: 1,
+      inputId: 'allergies',
+    });
+    const label = document.createElement('label');
+    label.htmlFor = 'allergies';
+    label.textContent = 'Allergies';
+    screen.form.prepend(label);
+    const rules = { rules: { region: { enabled: false } } };
+    const { violations } = await axe.run(screen.form, rules);
+    expect(violations.map((violation) => violation.id)).toEqual([]);
+  });
+
+  test('says in the new language that a record is not available', async () => {
+    const screen = await open({ find: async () => [], value: [9] });
+    await settle();
+    await screen.set({ locale: 'pt-BR' });
+    expect(tags(screen)).toEqual([screen.field.validationMessage]);
+  });
+
+  test('ignores a value written back late, so a newer tag stays', async () => {
+    // Quiet: this application writes back only when told to, as one behind a server.
+    const screen = await open({ allow: 'words', quiet: true });
+    await screen.focus();
+    await screen.press('a{Enter}b{Enter}');
+    await screen.set({ value: ['a'] });
+    expect(tags(screen)).toEqual(['a', 'b']);
+    await screen.set({ value: ['a', 'b'] });
+    await screen.set({ value: ['c'] });
+    expect(tags(screen)).toEqual(['c']);
+  });
+
+  test('keeps the button of the hidden tags focused when it is drawn again', async () => {
+    const screen = await open({ options: allergies, value: [1, 2], maxVisible: 1 });
+    screen.find('.lu-tags__more').focus();
+    await screen.set({ invalid: true });
+    expect(document.activeElement).toBe(screen.field);
+  });
+
+  test('a held Delete removes only one tag', async () => {
+    const screen = await open({ options: allergies, value: [1, 2, 3] });
+    await screen.focus();
+    await screen.press('{ArrowLeft}{Home}{Delete>4/}');
+    expect(tags(screen)).toEqual(['Dipyrone', 'Latex']);
+  });
+
+  test('splits what an input method ends in the search of the panel', async () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+    const screen = await open({ allow: 'words', separators: ['、'] });
+    await screen.click(screen.field);
+    const search = screen.find<HTMLInputElement>('.lu-lookup__search');
+    search.dispatchEvent(new CompositionEvent('compositionstart'));
+    search.value = 'a、';
+    search.dispatchEvent(new InputEvent('input', { data: 'a、', isComposing: true }));
+    search.dispatchEvent(new CompositionEvent('compositionend', { data: 'a、' }));
+    await screen.settle();
+    expect(tags(screen)).toEqual(['a']);
+  });
 });

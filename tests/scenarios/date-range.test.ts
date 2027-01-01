@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { expect, test, vi } from 'vitest';
+import { expect, test, vi, describe } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { arrowKeys, clearButton } from '../../src/addons/index';
 import {
@@ -710,3 +710,236 @@ inReact(
   },
   'DateRangeInput',
 );
+
+describe('a period written back, typed again and shown anew', () => {
+  inReact(
+    'a date range',
+    (start) => {
+      const open = (more: Record<string, unknown> = {}) => start({ format: 'dd/MM/yyyy', ...more });
+
+      test('a "|" typed by mistake does not empty both dates', async () => {
+        const screen = await open({ value: january });
+        fields(screen)[0].focus();
+        fields(screen)[0].setSelectionRange(10, 10);
+        await userEvent.keyboard('|');
+        await screen.settle();
+        expect(values(screen)).toEqual(['10/01/2026', '20/01/2026']);
+      });
+
+      test('a new typing format does not turn a typed day into another one', async () => {
+        const screen = await open();
+        await type(screen, 0, '02012026');
+        await screen.set({ format: 'MM/dd/yyyy' });
+        expect(values(screen)[0]).toBe('01/02/2026');
+      });
+
+      test('a picker that stays open after a choice stays open for a period', async () => {
+        const screen = await open({ value: january, picker: calendar({ closeOnSelect: false }) });
+        await openPicker(screen);
+        await userEvent.click(day(screen, '2026-01-05'));
+        await userEvent.click(day(screen, '2026-01-08'));
+        await screen.settle();
+        expect(values(screen)).toEqual(['05/01/2026', '08/01/2026']);
+        expect(screen.root.querySelector('dialog')!.open).toBe(true);
+      });
+
+      test('a reset gives back the seconds of a time typed again', async () => {
+        const value = { start: '2026-01-10T10:00:30Z', end: '2026-01-11T10:00:00Z' };
+        const screen = await open({
+          withTime: true,
+          format: 'dd/MM/yyyy HH:mm',
+          displayZone: 'UTC',
+          value,
+        });
+        await type(screen, 0, '100120261000');
+        expect(hidden(screen)[0]).toBe('2026-01-10T10:00:00Z');
+        screen.form.reset();
+        await screen.settle();
+        expect(hidden(screen)[0]).toBe(value.start);
+      });
+
+      test('the wheels name the side with the label in use', async () => {
+        const screen = await open({ value: january, picker: wheels() });
+        await screen.set({ startLabel: 'Arrival' });
+        await openPicker(screen);
+        expect(screen.root.querySelector('.lu-wheels__title')!.textContent).toBe('Arrival');
+      });
+
+      test('each calendar button says which side it chooses', async () => {
+        const screen = await open({ picker: calendar() });
+        const names = [...screen.root.querySelectorAll('.lu-date-input__button')].map((button) =>
+          button.getAttribute('aria-label'),
+        );
+        expect(names).toEqual(['Choose a date: Start', 'Choose a date: End']);
+      });
+
+      test('the wheels of the end respond in 100 ms with a function of unavailable days', async () => {
+        const isUnavailable = vi.fn((date: string) => date === '2026-01-01');
+        const screen = await open({ value: january, picker: wheels(), isUnavailable });
+        await openPicker(screen, 1);
+        isUnavailable.mockClear();
+        const list = screen.root.querySelector<HTMLElement>('.lu-wheels__wheel--d')!;
+        const from = performance.now();
+        list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        const took = performance.now() - from;
+        expect(took).toBeLessThan(100);
+      });
+
+      test('a late write back of a period does not replace newer typing', async () => {
+        const screen = await open({ name: 'at', value: null, onValueChange: undefined });
+        await type(screen, 0, '10012026');
+        await type(screen, 1, '20012026');
+        const first = { start: '2026-01-10', end: '2026-01-20' };
+        await type(screen, 1, '2101202');
+        await userEvent.keyboard('6');
+        await screen.set({ value: first });
+        expect(values(screen)).toEqual(['10/01/2026', '21/01/2026']);
+        // Out of the component, the application chooses again.
+        fields(screen)[1].blur();
+        await screen.set({ value: { start: '2026-01-05', end: '2026-01-08' } });
+        await screen.set({ value: first });
+        expect(values(screen)).toEqual(['10/01/2026', '20/01/2026']);
+      });
+
+      test('after Enter, a value of the application is not taken for a late one', async () => {
+        const screen = await open({ value: null, onValueChange: undefined });
+        await type(screen, 0, '10012026');
+        await type(screen, 1, '20012026{Enter}');
+        await screen.set({ value: january });
+        await screen.set({ value: null });
+        expect(values(screen)).toEqual(['', '']);
+      });
+
+      test('a new typing format writes a refused day again, and keeps an incomplete one', async () => {
+        const screen = await open({ min: '2026-06-01' });
+        await type(screen, 0, '02012026');
+        await type(screen, 1, '0301');
+        await screen.set({ format: 'MM/dd/yyyy' });
+        expect(values(screen)).toEqual(['01/02/2026', '03/01']);
+      });
+
+      test('a new typing format writes a refused time again', async () => {
+        const screen = await open({
+          withTime: true,
+          format: 'dd/MM/yyyy HH:mm',
+          displayZone: 'UTC',
+          min: '2026-06-01',
+        });
+        await type(screen, 0, '020120261000');
+        await type(screen, 1, '03012026');
+        await screen.set({ format: 'MM/dd/yyyy HH:mm' });
+        expect(values(screen)).toEqual(['01/02/2026 10:00', '03/01/2026']);
+      });
+
+      test('typing in the second of a repeated hour stays in it', async () => {
+        const screen = await open({
+          withTime: true,
+          format: 'dd/MM/yyyy HH:mm',
+          displayZone: 'America/New_York',
+          value: { start: '2026-11-01T06:30:00Z', end: '2026-11-02T10:00:00Z' },
+        });
+        fields(screen)[0].focus();
+        fields(screen)[0].setSelectionRange(15, 16);
+        await userEvent.keyboard('{Backspace}');
+        await userEvent.keyboard('1');
+        await screen.settle();
+        expect(hidden(screen)[0]).toBe('2026-11-01T06:31:00Z');
+      });
+
+      test('a pasted moment written like the one shown is taken, and one out of the century is not', async () => {
+        const screen = await open({
+          withTime: true,
+          format: 'dd/MM/yy HH:mm',
+          resolveYear: (year: number) => 2000 + year,
+          displayZone: 'America/New_York',
+          value: { start: '2026-11-01T05:30:00Z', end: '2026-11-02T10:00:00Z' },
+        });
+        fields(screen)[0].focus();
+        fields(screen)[0].select();
+        document.execCommand('insertText', false, '2026-11-01T06:30:00Z');
+        await screen.settle();
+        expect(hidden(screen)[0]).toBe('2026-11-01T06:30:00Z');
+        fields(screen)[0].select();
+        document.execCommand('insertText', false, '1926-11-01T06:30:00Z');
+        await screen.settle();
+        expect(hidden(screen)[0]).toBe('');
+      });
+
+      test('a function of unavailable days is asked again after it changes its answer', async () => {
+        let closed = '2026-01-15';
+        const screen = await open({ isUnavailable: (date: string) => date === closed });
+        await type(screen, 0, '10012026');
+        await type(screen, 1, '20012026');
+        expect(screen.last()?.reason).toBe('unavailable');
+        closed = '';
+        await type(screen, 1, '21012026');
+        expect(screen.last()?.reason).toBeNull();
+      });
+
+      test('a reset gives back the seconds of the end alone', async () => {
+        const value = { start: '2026-01-10T10:00:00Z', end: '2026-01-11T10:00:30Z' };
+        const screen = await open({
+          withTime: true,
+          format: 'dd/MM/yyyy HH:mm',
+          displayZone: 'UTC',
+          value,
+        });
+        await type(screen, 1, '110120261000');
+        screen.form.reset();
+        await screen.settle();
+        expect(hidden(screen)[1]).toBe(value.end);
+      });
+
+      test('the latest onOpen and onClose are called', async () => {
+        const screen = await open({ picker: calendar(), onOpen: () => {}, onClose: () => {} });
+        const [onOpen, onClose] = [vi.fn(), vi.fn()];
+        await screen.set({ onOpen, onClose });
+        await openPicker(screen);
+        screen.root.querySelector('dialog')!.close();
+        await screen.settle();
+        expect([onOpen.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 1]);
+      });
+    },
+    'DateRangeInput',
+  );
+
+  inReact(
+    'date range, another century',
+    (start) => {
+      const choosers: ((value: string) => void)[] = [];
+      const picker = {
+        type: 'asking',
+        attach: ({ select }: { select(value: string): void }) => {
+          choosers.push(select);
+          return { update: () => {}, destroy: () => {} };
+        },
+      };
+      const open = async (more: Record<string, unknown>) => {
+        choosers.length = 0;
+        return start({ resolveYear: (year: number) => 2000 + year, picker, ...more });
+      };
+
+      test('a period chosen with the same two digits is taken', async () => {
+        const value = { start: '1920-05-01', end: '1920-05-03' };
+        const screen = await open({ format: 'dd/MM/yy', value });
+        choosers.at(-2)!('2020-05-01/2020-05-03');
+        await screen.settle();
+        expect(hidden(screen)).toEqual(['2020-05-01', '2020-05-03']);
+      });
+
+      test('one side chosen with the same two digits is taken', async () => {
+        const value = { start: '1920-05-01T10:00:00Z', end: '2020-06-01T10:00:00Z' };
+        const screen = await open({
+          format: 'dd/MM/yy HH:mm',
+          withTime: true,
+          displayZone: 'UTC',
+          value,
+        });
+        choosers.at(-2)!('2020-05-01T10:00:00');
+        await screen.settle();
+        expect(hidden(screen)).toEqual(['2020-05-01T10:00:00Z', '2020-06-01T10:00:00Z']);
+      });
+    },
+    'DateRangeInput',
+  );
+});

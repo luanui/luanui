@@ -3,6 +3,7 @@ import { parseDate, writeDate } from './calendar-date';
 import { type DateCodec, decode, encode, type FormatContext, type MomentCodec } from './codec';
 import {
   deliver,
+  keptMoment,
   momentOfText,
   parseDateTimeFormat,
   partsOf,
@@ -35,6 +36,9 @@ export interface RangeConfig {
   max?: string;
   step?: number;
   repeatedTime?: 'first' | 'second';
+  kept?: number;
+  /** Days found free after a start, until the current task ends. */
+  free?: { from: number; at: number; reason?: Reason | null };
   isUnavailable?: (value: string) => boolean;
   unavailableWeekdays?: number[];
   resolveYear?: ResolveYear;
@@ -190,18 +194,47 @@ export function judgeRange(start: string, end: string, config: RangeConfig): Rea
   // With time, the function of the application speaks of times, so only weekdays count in between.
   const refused = !withTime && isUnavailable;
   if (config.allowUnavailable || !(unavailableWeekdays?.length || refused)) return null;
-  for (let at = Date.parse(first) + DAY; at < Date.parse(last); at += DAY) {
-    const day = new Date(at).toISOString().slice(0, 10);
-    if (unavailableWeekdays?.includes(new Date(day).getUTCDay())) return 'unavailable';
-    const reason = guarded<Reason | null>(
-      () => (refused && refused(day) ? 'unavailable' : null),
+  // A picker asks about every day after the same start, so each day is looked at only once.
+  const from = Date.parse(first);
+  let free = config.free;
+  if (free?.from !== from) {
+    free = config.free = { from, at: from + DAY };
+    // The function of the application may answer otherwise later.
+    queueMicrotask(() => (config.free = undefined));
+  }
+  const stop = Date.parse(last);
+  while (!free.reason && free.at < stop) {
+    const day = new Date(free.at).toISOString().slice(0, 10);
+    free.reason = guarded<Reason | null>(
+      () =>
+        unavailableWeekdays?.includes(new Date(day).getUTCDay()) || (refused && refused(day))
+          ? 'unavailable'
+          : null,
       'failed',
       config.onError,
     );
-    if (reason) return reason;
+    if (!free.reason) free.at += DAY;
   }
-  return null;
+  return free.at < stop ? free.reason! : null;
 }
+
+/** The text of a side read before, written again with the settings in use. */
+export function rewriteSide(value: string, draft: string, text: string, config: RangeConfig) {
+  if (value) return writeSide(value, config);
+  // What is complete but refused. With time, a draft of only the date is not the whole text.
+  if (!draft || (config.withTime && draft.length === 10)) return text;
+  return config.withTime
+    ? writeDateTime(draft, parseDateTimeFormat(config.format, config.resolveYear))
+    : writeSide(draft, config);
+}
+
+/** See `keptMoment`. */
+export const keptSide = (side: Side, text: string, last?: number) =>
+  keptMoment(
+    { moment: side.value ? Date.parse(side.value) : null, ambiguous: side.ambiguous },
+    text,
+    last,
+  );
 
 export const partsOfSide = (value: string, config: RangeConfig) =>
   config.withTime ? partsOf(wallOf(Date.parse(value), config.zone)) : parseDate(value)!;
@@ -282,7 +315,10 @@ export function rangePicking(side: RangeSide): RangeChoosing {
         hovered = '';
         return '';
       }
-      return `${first}/${date}`;
+      const both = `${first}/${date}`;
+      // In a picker that stays open, the next date starts another period.
+      first = '';
+      return both;
     },
   };
 }

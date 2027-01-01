@@ -4,7 +4,7 @@ import { keyOf, type LookupRecord, type Search } from '../core/lookup';
 import { createQuery, type QueryState, type QueryStatus } from '../core/query';
 import { button, element } from '../pickers/dom';
 import { createList } from './list';
-import { accessOf } from './popup';
+import { accessOf, differs } from './popup';
 import { lookupTexts } from './texts';
 import type { SearchHost, SubSearch, SubSearchHandle } from './types';
 
@@ -114,14 +114,17 @@ function attach(options: SubSearchOptions, host: SearchHost): SubSearchHandle {
   let listeners: ((state: SubSearchState) => void)[] = [];
   // Set when it opens. Draws again after each change.
   let paint!: () => void;
-  let ask!: (text: string) => void;
+  let ask!: (text: string, loaded?: number) => void;
   let typed = '';
+  // The list of the application that was searched.
+  let searched: LookupRecord[] = [];
 
   const texts = () => lookupTexts(host.config().locale, host.config().texts);
   const idOf = (record: LookupRecord) => keyOf(accessOf(host.config()).id(record));
   const confirms = () => host.multiple || !!areas.details;
 
   const searchNow = () => steps[path.length]?.search || options.search || host.search;
+  const remote = () => !!(host.config().search || options.search || steps.length);
   const query = createQuery(
     (text, page, signal) =>
       searchNow()({
@@ -153,8 +156,9 @@ function attach(options: SubSearchOptions, host: SearchHost): SubSearchHandle {
   }
 
   function deliver(records: LookupRecord[]): void {
-    host.choose(records);
+    // Closed first, so the application can move the focus when it is told.
     close();
+    host.choose(records);
   }
 
   function open(text?: string): void {
@@ -211,16 +215,20 @@ function attach(options: SubSearchOptions, host: SearchHost): SubSearchHandle {
 
     let input: HTMLInputElement | undefined;
     let chips = () => {};
-    ask = (next) => {
+    ask = (next, loaded) => {
       typed = next;
       const current = host.config();
-      const remote = !!(current.search || options.search || steps.length);
-      query.search(next, {
-        // A filter is enough to search by.
-        min: Object.keys(filters).length ? 0 : Number(current.minChars ?? (remote ? 2 : 1)),
-        delay: Number(current.delay ?? (remote ? 250 : 0)),
-        initial: true,
-      });
+      searched = [...(current.options || [])];
+      query.search(
+        next.trim(),
+        {
+          // A filter is enough to search by.
+          min: Object.keys(filters).length ? 0 : Number(current.minChars ?? (remote() ? 2 : 1)),
+          delay: Number(current.delay ?? (remote() ? 250 : 0)),
+          initial: true,
+        },
+        loaded,
+      );
     };
 
     function activeRecord(): LookupRecord | null {
@@ -436,10 +444,7 @@ function attach(options: SubSearchOptions, host: SearchHost): SubSearchHandle {
         else return;
         keyed.preventDefault();
       });
-      search.addEventListener('input', (typedIn) => {
-        typedIn.stopPropagation();
-        ask(search.value);
-      });
+      search.addEventListener('input', () => ask(search.value));
       retry.addEventListener('click', () => query.retry());
       chips();
     }
@@ -461,6 +466,10 @@ function attach(options: SubSearchOptions, host: SearchHost): SubSearchHandle {
     // The window may be inside a form, which Enter in a filter must not submit.
     if (event.key === 'Enter' && isField(event.target)) event.preventDefault();
   });
+  // What is typed and chosen here is not a change of the form of the application.
+  for (const type of ['input', 'change']) {
+    box.addEventListener(type, (event) => event.stopPropagation());
+  }
   // Escape closes only this window, not one of the application around it.
   box.addEventListener('cancel', (event) => {
     event.preventDefault();
@@ -488,6 +497,9 @@ function attach(options: SubSearchOptions, host: SearchHost): SubSearchHandle {
       opener.disabled = !!config.disabled || !!config.readOnly;
       // An attribute of a Web Component is a text.
       opener.hidden = String(config.searchButton) === 'false';
+      if (box.open && !remote() && differs(config.options || [], searched)) {
+        ask(typed, query.state.records.length);
+      }
     },
     destroy() {
       close(false);

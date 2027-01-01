@@ -104,8 +104,7 @@ export function timeList(): Picker {
       }
 
       function close(): void {
-        if (!isOpen()) return;
-        box.hidePopover();
+        if (isOpen()) box.hidePopover();
         closed();
       }
 
@@ -146,7 +145,9 @@ export function timeList(): Picker {
 
       const onKey = (event: KeyboardEvent) => {
         const { key } = event;
-        if (event.ctrlKey || event.metaKey) return;
+        // A component may keep a key for the field, as the Time Range does with what is typed.
+        const { inField } = event as KeyboardEvent & { inField?: boolean };
+        if (inField || event.ctrlKey || event.metaKey) return;
         const finds = /^[\dap]$/i.test(key);
         const chooses = key === 'Enter' || key === ' ' || (key === 'ArrowUp' && event.altKey);
         // Leaving chooses nothing, so a time that is not in the list is never replaced by itself.

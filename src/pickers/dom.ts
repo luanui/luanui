@@ -14,6 +14,9 @@ export function element<Tag extends keyof HTMLElementTagNameMap>(
 export const button = (name: string, label: string, ...children: (Node | string)[]) =>
   element('button', { type: 'button', class: name, 'aria-label': label }, ...children);
 
+/** The name of a button, with the side of a period it belongs to. */
+export const sided = (name: string, side?: string) => (side ? `${name}: ${side}` : name);
+
 /** A date in UTC, which keeps calendar arithmetic away from time zones. Months start at 1. */
 export function utcDate(year: number, month: number, day: number): Date {
   const date = new Date(0);

@@ -39,3 +39,11 @@ describe('applyStyle', () => {
     expect(() => applyStyle(undefined, 'color: red')).not.toThrow();
   });
 });
+
+// partStyles accepts `!important` in an object of declarations. rootStyle and fieldStyle drop it.
+test('a declaration with !important in a style object is applied', () => {
+  const element = document.createElement('div');
+  applyStyle(element, { color: 'red !important' });
+  expect(element.style.getPropertyValue('color')).toBe('red');
+  expect(element.style.getPropertyPriority('color')).toBe('important');
+});

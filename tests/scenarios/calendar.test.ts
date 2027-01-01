@@ -3,6 +3,10 @@ import { userEvent } from 'vitest/browser';
 import type { Picker, PickerParts, PickerState } from '../../src/core/picker';
 import { byDevice, calendar, dayShortcuts, wheels } from '../../src/pickers/index';
 import { inReact, type Screen } from './run';
+import '../../src/styles/theme.css';
+import '../../src/styles/date-input.css';
+import '../../src/styles/picker.css';
+import '../../src/styles/calendar.css';
 
 const find = <Type extends HTMLElement>(screen: Screen, selector: string) =>
   screen.root.querySelector<Type>(selector)!;
@@ -353,5 +357,139 @@ inReact('wheels', (start) => {
     expect(chosen(screen, 'y')).toBe(String(new Date().getFullYear()));
     list(screen, 'd').dispatchEvent(new Event('scroll'));
     screen.remove();
+  });
+});
+
+inReact('the calendar, its focus and its views', (start) => {
+  const options = { locale: 'en-US', value: '2026-12-24' };
+
+  test('the latest onOpen and onClose are called', async () => {
+    const screen = await start({ ...options, picker: calendar(), onOpen: () => {} });
+    let calls = 0;
+    await screen.set({ onOpen: () => calls++, onClose: () => calls++ });
+    await open(screen);
+    find<HTMLDialogElement>(screen, 'dialog').close();
+    await screen.settle();
+    expect(calls).toBe(2);
+  });
+
+  test('the arrows move from the day that has the focus', async () => {
+    const screen = await start({ ...options, max: '2026-12-28', picker: calendar() });
+    await open(screen);
+    // A day that cannot be chosen takes the focus when clicked, and stays open.
+    const refused = find(screen, '[data-date="2026-12-30"]');
+    refused.focus();
+    await screen.settle();
+    expect(focused()).toBe('2026-12-30');
+    await keys(screen, '{ArrowLeft}');
+    expect(focused()).toBe('2026-12-29');
+  });
+
+  test('in a right-to-left page, the left arrow goes to the day on the left', async () => {
+    const screen = await start({ ...options, value: '2026-12-23', picker: calendar() });
+    screen.form.dir = 'rtl';
+    await open(screen);
+    const from = (document.activeElement as HTMLElement).getBoundingClientRect().left;
+    await keys(screen, '{ArrowLeft}');
+    const to = (document.activeElement as HTMLElement).getBoundingClientRect().left;
+    expect(to).toBeLessThan(from);
+  });
+
+  test('a longer month does not leave the calendar below the window', async () => {
+    // April 2027 has five weeks and May six.
+    const screen = await start({ ...options, value: '2027-04-15', picker: calendar() });
+    await open(screen);
+    const box = find<HTMLDialogElement>(screen, 'dialog');
+    const height = box.offsetHeight;
+    box.close();
+    await screen.settle();
+    // The calendar just fits below the field.
+    screen.form.style.cssText = `position:fixed;left:0;margin:0;top:${
+      innerHeight - height - screen.field.offsetHeight - 10
+    }px`;
+    await open(screen);
+    expect(box.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+    await click(screen, '.lu-calendar__next');
+    expect(box.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+  });
+
+  test('choosing a day of the second month keeps the months on screen', async () => {
+    const screen = await start({
+      ...options,
+      picker: calendar({ months: 2, closeOnSelect: false }),
+    });
+    await open(screen);
+    const title = () => find(screen, '.lu-calendar__grid caption').textContent;
+    expect(title()).toBe('December 2026');
+    await click(screen, '[data-date="2027-01-05"]');
+    expect(title()).toBe('December 2026');
+  });
+
+  test('an empty field opens on a month with days that can be chosen', async () => {
+    const title = async (limits: Record<string, string>) => {
+      const screen = await start({ locale: 'en-US', picker: calendar(), ...limits });
+      await open(screen);
+      const text = find(screen, '.lu-calendar__grid caption').textContent;
+      screen.remove();
+      screen.form.remove();
+      return text;
+    };
+    expect(await title({ min: '2099-03-10' })).toBe('March 2099');
+    expect(await title({ max: '2001-05-20' })).toBe('May 2001');
+  });
+
+  test('with two months, the view moves only when the day leaves it', async () => {
+    let show: (date: string) => void;
+    let first = '';
+    const screen = await start({
+      ...options,
+      picker: calendar({
+        months: 2,
+        renderFooter: (actions) => {
+          show = actions.show;
+          first = actions.shown;
+          return document.createElement('div');
+        },
+      }),
+    });
+    await open(screen);
+    const titles = () =>
+      [...screen.root.querySelectorAll('.lu-calendar__grid caption')].map((it) => it.textContent);
+    const both = ['December 2026', 'January 2027'];
+    // Into the second month and back, then before the first one.
+    await keys(screen, '{PageDown}');
+    expect(titles()).toEqual(both);
+    expect(first.slice(0, 7)).toBe('2026-12');
+    expect(find<HTMLSelectElement>(screen, '.lu-calendar__month').value).toBe('12');
+    await keys(screen, '{PageDown}');
+    expect(titles()).toEqual(['January 2027', 'February 2027']);
+    await keys(screen, '{PageUp}{PageUp}');
+    expect(titles()).toEqual(both);
+    await click(screen, '.lu-calendar__next');
+    expect(titles()).toEqual(['January 2027', 'February 2027']);
+    show!('2027-06-10');
+    await screen.settle();
+    expect(titles()).toEqual(['June 2027', 'July 2027']);
+  });
+
+  test('a date chosen with the same two digits of another century is taken', async () => {
+    const screen = await start({
+      format: 'dd/MM/yy',
+      resolveYear: (year: number) => 2000 + year,
+      value: '1920-05-01',
+      name: 'day',
+      picker: calendar({
+        renderFooter: ({ select }) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'choose';
+          button.addEventListener('click', () => select('2020-05-01'));
+          return button;
+        },
+      }),
+    });
+    await open(screen);
+    await click(screen, '.choose');
+    expect(new FormData(screen.form).get('day')).toBe('2020-05-01');
   });
 });

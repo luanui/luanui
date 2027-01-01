@@ -1,6 +1,7 @@
 import type { Picker, PickerState, TimeSlots } from '../core/picker';
 import { dialog, type DialogOptions } from './dialog';
 import { textsFor } from './texts';
+import { parseDate } from '../core/calendar-date';
 import { button, element, nameOf, today, toIso, utcDate, yearRange } from './dom';
 
 export interface CalendarDay {
@@ -58,6 +59,8 @@ const addMonths = (date: Date, amount: number) => {
 
 const addDays = (date: Date, amount: number) => new Date(date.getTime() + amount * 86_400_000);
 
+const monthOf = (date: Date) => date.getUTCFullYear() * 12 + date.getUTCMonth();
+
 export function calendar(options: CalendarOptions = {}): Picker {
   return {
     type: 'calendar',
@@ -66,6 +69,8 @@ export function calendar(options: CalendarOptions = {}): Picker {
       let state: PickerState;
       let config = options;
       let focused = new Date(0);
+      // Which of the months on screen has the focused day.
+      let lead = 0;
       // With time: the row below the days, and a time chosen before any day.
       let row: HTMLElement | undefined;
       let slots: ReturnType<TimeSlots['list']> | undefined;
@@ -74,7 +79,11 @@ export function calendar(options: CalendarOptions = {}): Picker {
       const timeOf = () => state.value.slice(11) || pending;
       const now = () => today(config.zone || state.time?.zone);
       const popup = dialog(parts, 'calendar', () => {
-        focused = new Date(dayOf() || now());
+        // Without a value, today, or the limit that leaves today out.
+        const day = now();
+        const limit = state.min! > day ? state.min! : state.max! < day ? state.max! : '';
+        focused = new Date(dayOf() || (parseDate(limit) ? limit : day));
+        lead = 0;
         pending = '';
         box.replaceChildren();
         state.range?.reset();
@@ -109,9 +118,11 @@ export function calendar(options: CalendarOptions = {}): Picker {
         if (state.check(date)) return;
         if (state.range) {
           const both = state.range.pick(date);
-          if (!both) return show(date, true);
-          parts.select(both);
-          return popup.close();
+          if (both) {
+            parts.select(both);
+            if (config.closeOnSelect !== false) return popup.close();
+          }
+          return go(date);
         }
         if (state.time) {
           // The time already there is kept. The picker stays open for it.
@@ -125,28 +136,36 @@ export function calendar(options: CalendarOptions = {}): Picker {
           }
           parts.select(time ? `${date}T${time}` : date, true);
           if (config.closeOnSelect && time && !refused) popup.close();
-          else show(date, true);
+          else go(date);
           return;
         }
         parts.select(date);
         if (config.closeOnSelect === false) {
           state.value = date;
-          show(date, true);
+          go(date);
         } else popup.close();
       };
-      const show = (date: string | Date, focusDay = false) => {
+      /** Shows the month of a date, at the same place among the months on screen unless told. */
+      const show = (date: string | Date, focusDay = false, place = lead) => {
         const next = new Date(date);
         if (next.getUTCFullYear() < 1 || next.getUTCFullYear() > 9999) return;
         focused = next;
+        lead = place;
         render(focusDay);
       };
+      /** Focuses a day. The months stay while it is in one of them. */
+      const go = (date: string | Date) => {
+        const place = lead + monthOf(new Date(date)) - monthOf(focused);
+        show(date, true, Math.max(0, Math.min((config.months || 1) - 1, place)));
+      };
+      const shown = () => addMonths(focused, -lead);
       const actions = (): CalendarActions => ({
         value: state.value,
-        shown: toIso(focused),
+        shown: toIso(shown()),
         locale: state.locale,
         check: state.check,
         select,
-        show: (date) => show(date, true),
+        show: (date) => show(date, true, 0),
         close: popup.close,
       });
 
@@ -171,9 +190,10 @@ export function calendar(options: CalendarOptions = {}): Picker {
         for (let index = 1; index <= 12; index++) {
           month.append(new Option(monthName(utcDate(2000, index, 1)), String(index)));
         }
-        month.value = String(focused.getUTCMonth() + 1);
+        const first = shown();
+        month.value = String(first.getUTCMonth() + 1);
 
-        const current = focused.getUTCFullYear();
+        const current = first.getUTCFullYear();
         const year = element('select', {
           class: 'lu-calendar__year',
           'aria-label': texts.year,
@@ -192,7 +212,7 @@ export function calendar(options: CalendarOptions = {}): Picker {
             show(
               addMonths(
                 focused,
-                (+year.value - current) * 12 + +month.value - focused.getUTCMonth() - 1,
+                (+year.value - current) * 12 + +month.value - first.getUTCMonth() - 1,
               ),
             );
             box.querySelector<HTMLElement>(`.lu-calendar__${name}`)!.focus();
@@ -272,14 +292,15 @@ export function calendar(options: CalendarOptions = {}): Picker {
         box.setAttribute('aria-label', texts.open);
         content.append(config.renderHeader ? config.renderHeader(actions()) : header());
         const months = element('div', { class: 'lu-calendar__months' });
-        const start = utcDate(focused.getUTCFullYear(), focused.getUTCMonth() + 1, 1);
-        for (let index = 0; index < (config.months || 1); index++)
-          months.append(grid(addMonths(start, index)));
+        const count = config.months || 1;
+        lead = Math.min(lead, count - 1);
+        const start = utcDate(focused.getUTCFullYear(), focused.getUTCMonth() + 1 - lead, 1);
+        for (let index = 0; index < count; index++) months.append(grid(addMonths(start, index)));
         content.append(months);
         if (config.renderFooter) content.append(config.renderFooter(actions()));
         else {
           const goToday = button('lu-calendar__today', texts.today, texts.today);
-          goToday.addEventListener('click', () => show(now(), true));
+          goToday.addEventListener('click', () => go(now()));
           content.append(element('div', { class: 'lu-calendar__footer' }, goToday));
         }
         // Replacing the content must not take the focus away from a day.
@@ -294,6 +315,8 @@ export function calendar(options: CalendarOptions = {}): Picker {
           box.querySelector<HTMLElement>('.lu-calendar__day[tabindex="0"]')!.focus();
         else content.querySelectorAll<HTMLElement>('*')[at]?.focus();
         drawSlots();
+        // A longer month must not go below the window.
+        popup.fit();
       }
 
       // The period follows the pointer and the focus before the end is chosen.
@@ -305,23 +328,28 @@ export function calendar(options: CalendarOptions = {}): Picker {
       box.addEventListener('focusin', preview);
 
       box.addEventListener('keydown', (event) => {
-        if (!(event.target as HTMLElement).classList.contains('lu-calendar__day')) return;
+        const target = event.target as HTMLElement;
+        if (!target.classList.contains('lu-calendar__day')) return;
+        // A day that cannot be chosen takes the focus too.
+        const from = new Date(target.dataset.date!);
+        // In a right-to-left page the next day is on the left.
+        const next = getComputedStyle(target).direction === 'rtl' ? -1 : 1;
         const first = config.firstDay ?? firstDayOf(state.locale || navigator.language);
-        const weekday = (focused.getUTCDay() - first + 7) % 7;
+        const weekday = (from.getUTCDay() - first + 7) % 7;
         const moves: Record<string, () => Date> = {
-          ArrowLeft: () => addDays(focused, -1),
-          ArrowRight: () => addDays(focused, 1),
-          ArrowUp: () => addDays(focused, -7),
-          ArrowDown: () => addDays(focused, 7),
-          Home: () => addDays(focused, -weekday),
-          End: () => addDays(focused, 6 - weekday),
-          PageUp: () => addMonths(focused, event.shiftKey ? -12 : -1),
-          PageDown: () => addMonths(focused, event.shiftKey ? 12 : 1),
+          ArrowLeft: () => addDays(from, -next),
+          ArrowRight: () => addDays(from, next),
+          ArrowUp: () => addDays(from, -7),
+          ArrowDown: () => addDays(from, 7),
+          Home: () => addDays(from, -weekday),
+          End: () => addDays(from, 6 - weekday),
+          PageUp: () => addMonths(from, event.shiftKey ? -12 : -1),
+          PageDown: () => addMonths(from, event.shiftKey ? 12 : 1),
         };
         const move = moves[event.key];
         if (!move) return;
         event.preventDefault();
-        show(move(), true);
+        go(move());
       });
 
       return {

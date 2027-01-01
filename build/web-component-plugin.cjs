@@ -41,6 +41,64 @@ module.exports = () => ({
       // A change from an undefined value was not noticed.
       fix(/__prev\.find\(/g, '__prev.some(');
       fix(/__hasChange !== undefined/g, '__hasChange');
+      // Of assignments in a row, only the last one needs to show the state. Each one drew the element.
+      code = code.replace(
+        /\n *self\.update\(\);(?=\n *self\.state\.\w+ = (?:(?!;\n)[\s\S])*;\n *self\.update\(\);)/g,
+        '',
+      );
+      // Only used to restore the previous text, which is not done.
+      if (typed) code = code.replace(/\s+data-dom-state="[^"]*"/g, '');
+      // The names of the listeners are long, and a minifier keeps the names of properties.
+      const listeners = new Map();
+      code = code.replace(/\bthis\.(on[A-Z]\w*\d+\w+)/g, (_, name) => {
+        if (!listeners.has(name)) listeners.set(name, `_${listeners.size}`);
+        return `this.${listeners.get(name)}`;
+      });
+      // The options that each update hook watches were written twice.
+      const watched = [];
+      code = code.replace(/\}\)\(self\.updateDeps\[(\d+)\], (\[[\s\S]*?\])\);/g, (_, at, list) => {
+        watched[at] = list;
+        return `})(self.updateDeps[${at}], self.deps${at}());`;
+      });
+      if (watched.length) {
+        const calls = watched.map((_, at) => `this.deps${at}()`);
+        const methods = watched.map(
+          (list, at) => `\n  deps${at}() {\n    const self = this;\n    return ${list};\n  }\n`,
+        );
+        fix(/this\.updateDeps = \[[\s\S]*?\n {4}\];/, () => `this.updateDeps = [${calls}];`);
+        fix(/\n {2}connectedCallback\(\) \{/, (found) => methods.join('') + found);
+      }
+      // What is written again for each node, listener and hook is kept in one place.
+      code = code
+        .replace(
+          /el\.removeEventListener\("(\w+)", (this\.\w+)\);\s*el\.addEventListener\("\1", \2\);/g,
+          'listen(el, "$1", $2);',
+        )
+        .replace(
+          /this\._root\s*\.querySelectorAll\("\[data-el='([\w-]+)'\]"\)\s*\.forEach\(\(el\) => \{/g,
+          'each(this._root, "$1", (el) => {',
+        )
+        .replace(
+          /\(function \(__prev, __next\) \{\s*const __hasChange = __prev\.some\(\(val, index\) => val !== __next\[index\]\);\s*if \(__hasChange\) \{([\s\S]*?)self\.updateDeps\[(\d+)\] = __next;\s*\}\s*\}\)\(self\.updateDeps\[\d+\], (self\.deps\d+\(\))\);/g,
+          'if (changed(self.updateDeps, $2, $3)) {$1}',
+        );
+      // Fields alike, as the two of a period, get one listener of each event between them.
+      const first = new Map();
+      const alias = new Map();
+      code = code.replace(
+        /this\._(\d+) = \(event\) => \{\s*this\.state\.(\w+)\(event\);\s*\};/g,
+        (_, at, name) => {
+          if (first.has(name)) {
+            alias.set(at, first.get(name));
+            return '';
+          }
+          first.set(name, at);
+          return `this._${at} = (event) => this.state.${name}(event);`;
+        },
+      );
+      code = code.replace(/\bthis\._(\d+)\b/g, (found, at) =>
+        alias.has(at) ? `this._${alias.get(at)}` : found,
+      );
       // Changes made by update hooks were not shown.
       fix(/this\.onUpdate\(\);/, 'this.onUpdate();\n    this.render();');
       // The generated index imports the element, which was not exported.
@@ -51,7 +109,9 @@ module.exports = () => ({
         /customElements\.define\("([^"]+)", (\w+)\);/,
         (_, name, type) => `define("lu-${name}", ${type}, ${options.replace(/\s+/g, ' ')});`,
       );
-      return 'import { Base, define, setAttr } from "../core/element";\n' + code;
+      const helpers = ['listen', 'each', 'changed'].filter((name) => code.includes(`${name}(`));
+      const imports = ['Base', 'define', 'setAttr', ...helpers].join(', ');
+      return `import { ${imports} } from "../core/element";\n` + code;
     },
   },
 });

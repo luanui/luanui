@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { define, setAttr } from '../../src/core/element';
+import { changed, define, each, listen, setAttr } from '../../src/core/element';
 
 const options = ['value', 'readOnly', 'onValueChange'];
 
@@ -9,6 +9,35 @@ class Sample extends HTMLElement {
   connectedCallback() {}
   disconnectedCallback() {}
 }
+
+describe('what the generated elements share', () => {
+  test('a listener added again is heard once, after the others', () => {
+    const field = document.createElement('input');
+    const heard: string[] = [];
+    const own = () => heard.push('own');
+    listen(field, 'input', own);
+    field.addEventListener('input', () => heard.push('other'));
+    listen(field, 'input', own);
+    field.dispatchEvent(new Event('input'));
+    expect(heard).toEqual(['other', 'own']);
+  });
+
+  test('each element of a name is found', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<i data-el="a"></i><i data-el="b"></i><i data-el="a"></i>';
+    const run = vi.fn();
+    each(root, 'a', run);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  test('a change of what a hook watches is said once', () => {
+    const all = [[1, 2]];
+    expect(changed(all, 0, [1, 2])).toBe(false);
+    expect(changed(all, 0, [1, 3])).toBe(true);
+    expect(all[0]).toEqual([1, 3]);
+    expect(changed(all, 0, [1, 3])).toBe(false);
+  });
+});
 
 describe('setAttr', () => {
   const element = document.createElement('input');
@@ -202,4 +231,31 @@ test('notes what is told to the application, to know it when it is written back'
   expect(told.owed).toEqual([]);
   told.onValueChange = undefined;
   expect(told.onValueChange).toBeUndefined();
+});
+
+describe('a fieldRef', () => {
+  class Drawn extends HTMLElement {
+    props: Record<string, unknown> = {};
+    update = vi.fn();
+    connectedCallback() {
+      this.innerHTML = '<input data-ref="Drawn-field" />';
+    }
+    disconnectedCallback() {}
+  }
+  define('lu-drawn', Drawn, ['fieldRef']);
+
+  test('that arrives late is given the field once, and one taken away is not called', () => {
+    const element = document.body.appendChild(document.createElement('lu-drawn'));
+    const first = vi.fn();
+    const next = vi.fn();
+    Object.assign(element, { fieldRef: undefined });
+    Object.assign(element, { fieldRef: first });
+    Object.assign(element, { fieldRef: next });
+    expect(first).toHaveBeenCalledExactlyOnceWith(element.querySelector('input'));
+    expect(next).not.toHaveBeenCalled();
+    element.remove();
+    // Not built yet, so there is no field to give.
+    Object.assign(document.createElement('lu-drawn'), { fieldRef: next });
+    expect(next).not.toHaveBeenCalled();
+  });
 });

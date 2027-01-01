@@ -9,9 +9,11 @@ import {
   mountMaskedInput,
   unmountMaskedInput,
   updateMaskedInput,
+  createMaskedInput,
 } from '../../src/masked-input/masked-field';
 import { MaskedInput } from '../../output/react/src/index';
 import { inEveryTarget, inSource, settle } from './entry-run';
+import '@angular/compiler';
 
 const cpf = '000.000.000-00';
 const phone = ['(00) 0000-0000', '(00) 00000-0000'];
@@ -393,4 +395,66 @@ test('values written back late do not overwrite what was typed since', async () 
   expect(field.value).toBe('(11) 9876-5432');
   root.unmount();
   host.remove();
+});
+
+inSource('shapes and saved values', 'MaskedInput', (open) => {
+  test('a digit typed over itself and the separator after it is not erased', async () => {
+    const screen = await open({ mask: '000.000.000-00', value: '52998224725' });
+    // The "9." of "529.982.247-25" is selected and "9" is typed.
+    screen.select(2, 4);
+    await screen.press('9');
+    expect(screen.field.value).toBe('529.982.247-25');
+  });
+
+  test('a saved value with other fixed digits is not read as this shape', async () => {
+    const screen = await open({ mask: '+55 00', value: '+44 12' });
+    expect(screen.field.validationMessage).toBe('The saved value could not be read.');
+  });
+
+  test('an empty list of shapes, such as one still loading, is waited for', async () => {
+    const screen = await open({});
+    let failure: unknown;
+    try {
+      await screen.set({ mask: [] });
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toBeUndefined();
+  });
+
+  test('a masked value with fixed lowercase letters is read back in uppercase', async () => {
+    const options = { mask: '00x00', uppercase: true, deliver: 'masked' };
+    const screen = await open(options);
+    await screen.press('1234');
+    const saved = screen.last().value;
+    expect(saved).toBe('12x34');
+    await screen.leave();
+    await screen.set({ value: null });
+    await screen.set({ value: saved });
+    expect(screen.field.validationMessage).toBe('');
+  });
+});
+
+// An application that only listens, without writing the value back.
+test('a reset tells of the change after the form already holds it', async () => {
+  const form = document.body.appendChild(document.createElement('form'));
+  const root = form.appendChild(document.createElement('div'));
+  const field = root.appendChild(document.createElement('input'));
+  const controller = createMaskedInput(root, field);
+  const seen: unknown[] = [];
+  controller.update({
+    mask: '000',
+    value: '123',
+    name: 'code',
+    onValueChange: () => seen.push([new FormData(form).get('code'), field.value]),
+  });
+  field.select();
+  await userEvent.keyboard('456');
+  seen.length = 0;
+  form.reset();
+  await new Promise((resolve) => setTimeout(resolve));
+  await settle();
+  controller.destroy();
+  form.remove();
+  expect(seen).toEqual([['123', '123']]);
 });

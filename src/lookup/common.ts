@@ -21,6 +21,8 @@ export interface ChooserHost<Config extends ChooserConfig> {
   focus(): void;
   leave(): void;
   reset(): void;
+  /** What the person typed, when the field may show a text of the component. */
+  written?(): string;
 }
 
 /** The text the person typed: an option of a frame, such as `required=""`, is on. */
@@ -41,11 +43,15 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
   let sub: SubSearchHandle | undefined;
   let subOwner: Config['subSearch'];
   let buttons: HTMLElement[] = [];
+  let classes: string[] = [];
+  // Delivered to the application and not written back by it, from the oldest.
+  let owed: string[] = [];
+  const written = () => host.written?.() ?? field.value;
 
   type Own = () => Pick<ActionContext, 'text' | 'search' | 'close'>;
   const own: Own = () => ({
-    text: popup.text() || field.value,
-    search: (text) => popup.open(text ?? field.value),
+    text: popup.text() || written(),
+    search: (text) => popup.open(text ?? written()),
     close: popup.close,
   });
 
@@ -86,6 +92,13 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
     },
   });
 
+  const onReset = (event: Event) => {
+    if (event.target !== field.form) return;
+    // The browser resets its own fields after this event, unless the application prevents it.
+    setTimeout(() => {
+      if (!event.defaultPrevented && container.isConnected) host.reset();
+    });
+  };
   const onFocusIn = (event: FocusEvent) => {
     if (inside) return;
     inside = true;
@@ -101,13 +114,6 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
     host.leave();
     host.config().onBlur?.(event);
   };
-  const onReset = (event: Event) => {
-    if (event.target !== field.form) return;
-    // The browser resets its own fields after this event, unless the application prevents it.
-    setTimeout(() => {
-      if (!event.defaultPrevented && container.isConnected) host.reset();
-    });
-  };
   container.addEventListener('focusin', onFocusIn);
   container.addEventListener('focusout', onFocusOut);
   const deaf = hearReset(container, onReset);
@@ -116,12 +122,30 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
     popup,
     isInside: () => inside,
     accessOf: () => accessOf(host.config()),
+    /** Called before the application is told of a value. */
+    told(key: string, received?: string): void {
+      if (key !== (owed.length ? owed[owed.length - 1] : received)) owed.push(key);
+    },
+    /**
+     * Says whether a value of the application is an old one written back late, by the rule of
+     * `createSync`. Without a value, forgets what was delivered.
+     */
+    late(key?: string): boolean {
+      const inside = container.contains((container.getRootNode() as Document).activeElement);
+      const at = inside ? owed.indexOf(key!) : -1;
+      owed = at < 0 ? [] : owed.slice(at + 1);
+      return !!owed.length;
+    },
     texts: () => lookupTexts(host.config().locale, host.config().texts),
     /** Looks for the records of identifiers, first among the ones given. */
     known(ids: unknown[]): (LookupRecord | undefined)[] {
       const access = accessOf(host.config());
       const options = host.config().options || [];
-      return ids.map((id) => options.find((record) => keyOf(access.id(record)) === keyOf(id)));
+      // Of two records with an identifier, the first one counts.
+      const byId = new Map(
+        options.map((record) => [keyOf(access.id(record)), record] as const).reverse(),
+      );
+      return ids.map((id) => byId.get(keyOf(id)));
     },
     /** Applies the options to the field and to what the component adds around it. */
     apply(describedBy: string, placeholder: string): void {
@@ -142,9 +166,11 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
       container.toggleAttribute('data-readonly', config.readOnly!);
       applyStyle(container, config.rootStyle);
       applyStyle(field, config.fieldStyle);
-      for (const name of (config.fieldClass || '').split(/\s+/).filter(Boolean)) {
-        field.classList.add(name);
-      }
+      field.classList.remove(...classes);
+      classes = (config.fieldClass || '')
+        .split(/\s+/)
+        .filter((name) => name && !field.classList.contains(name));
+      field.classList.add(...classes);
       if (config.subSearch !== subOwner) {
         sub?.destroy();
         subOwner = config.subSearch;
@@ -154,7 +180,7 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
           multiple: host.multiple,
           config: host.config,
           search: (query) => searchOf(host.config())(query),
-          text: () => popup.text() || (config.mode === 'lookup' ? field.value : ''),
+          text: () => popup.text() || (config.mode === 'lookup' ? written() : ''),
           choose: host.take,
           actions: (act) => actionButtons('search', act),
           opening: popup.close,

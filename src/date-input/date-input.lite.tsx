@@ -1,6 +1,7 @@
 import { onMount, onUnMount, onUpdate, useMetadata, useRef, useStore } from '@builder.io/mitosis';
 import { parseDate } from '../core/calendar-date';
 import { decode, encode, formText, valueKey } from '../core/codec';
+import { forgetSent, isLate, noteSent } from '../core/echo';
 import { editText, isoDate } from '../core/edit';
 import {
   browserEvent,
@@ -57,6 +58,11 @@ export default function DateInput(props: DateInputProps) {
     pickerLink: {} as PickerLink,
     addonsLink: {} as AddonsLink,
     focused: false,
+    // A server has another language and region, so what comes from them waits for the page.
+    ready: false,
+    get hint(): string {
+      return state.ready || props.format || props.locale ? state.pattern : '';
+    },
     get pattern(): string {
       return props.format || regionalFormat(props.locale);
     },
@@ -93,6 +99,7 @@ export default function DateInput(props: DateInputProps) {
       return joinClasses('lu-date-input__field', props.fieldClass);
     },
     get shown(): string {
+      if (!state.hint) return '';
       const date = !state.focused && !state.reason && parseDate(state.known);
       if (!date || !props.displayFormat) return state.text;
       try {
@@ -156,6 +163,7 @@ export default function DateInput(props: DateInputProps) {
       state.submitted = formText(output, iso);
       state.known = iso;
       state.sent = valueKey(output);
+      noteSent(state.link, output, props.value);
       state.typing = true;
       const change = { value: output, reason: problem, text: written };
       noteChange(state.link, change);
@@ -167,7 +175,9 @@ export default function DateInput(props: DateInputProps) {
       const caret = input.selectionStart || 0;
       const forward = erasesForward(event);
       const edit = editText(state.text, input.value, caret, fields, forward, isoDate);
-      const changed = edit.text !== state.text;
+      // A year of two digits writes dates of two centuries alike.
+      const other = !!parseDate(input.value) && input.value !== state.known;
+      const changed = other || edit.text !== state.text;
       // Without a change, as after a reset, the field may still have to show the display format.
       input.value = changed ? edit.text : state.shown;
       input.setSelectionRange(edit.caret, edit.caret);
@@ -192,7 +202,9 @@ export default function DateInput(props: DateInputProps) {
       if (change && props.onChange) props.onChange(change);
     },
     handleKey(event: KeyboardEvent) {
-      if (event.key === 'Enter') state.handleCommit();
+      if (event.key !== 'Enter') return;
+      state.handleCommit();
+      forgetSent(state.link);
     },
     handleBlur(event: FocusEvent) {
       if (!hasLeft(container, event.relatedTarget) || !focusMoved(state.link, false)) return;
@@ -204,6 +216,7 @@ export default function DateInput(props: DateInputProps) {
   });
 
   onMount(() => {
+    state.ready = true;
     // A reset gives the initial value back as standard text, which the input accepts like a paste.
     let initial = '';
     try {
@@ -233,7 +246,8 @@ export default function DateInput(props: DateInputProps) {
     let incoming = '';
     try {
       // The application giving back what it has just received changes nothing.
-      const echo = !!state.sent && valueKey(props.value) === state.sent;
+      const late = isLate(state.link, props.value, state.known, container);
+      const echo = late || (!!state.sent && valueKey(props.value) === state.sent);
       incoming = echo
         ? state.known
         : decode(props.value, props.valueFormat, props.valueZone, state.formatting);
@@ -249,6 +263,9 @@ export default function DateInput(props: DateInputProps) {
       let value = '';
       let problem: Reason | null = 'failed';
       let output: unknown = null;
+      // A rule written in the markup is new at each update. Telling its failure again would never
+      // end, when the application draws again because of it.
+      const quiet = state.reason === 'failed' && current === state.known;
       try {
         const reading = readValue(current, state.rules);
         output = encode(
@@ -260,7 +277,7 @@ export default function DateInput(props: DateInputProps) {
         problem = reading.reason;
         if (!problem) value = reading.value || '';
       } catch (error) {
-        if (props.onError) props.onError(error);
+        if (props.onError && !quiet) props.onError(error);
       }
       const written = date ? writeText(date, fields) : '';
       state.text = written;
@@ -293,7 +310,9 @@ export default function DateInput(props: DateInputProps) {
     state.refreshPicker();
   }, [
     props.value,
+    props.valueFormat,
     props.valueZone,
+    props.outputFormat,
     props.outputZone,
     props.format,
     props.locale,
@@ -301,6 +320,7 @@ export default function DateInput(props: DateInputProps) {
     props.max,
     props.unavailableWeekdays,
     props.isUnavailable,
+    props.resolveYear,
     props.messages,
   ]);
 
@@ -325,6 +345,8 @@ export default function DateInput(props: DateInputProps) {
     props.readOnly,
     props.isUnavailable,
     props.unavailableWeekdays,
+    props.onOpen,
+    props.onClose,
   ]);
 
   return (
@@ -344,7 +366,7 @@ export default function DateInput(props: DateInputProps) {
         ref={field}
         id={props.inputId}
         value={state.shown}
-        placeholder={props.placeholder || state.pattern}
+        placeholder={props.placeholder || state.hint}
         disabled={state.isDisabled}
         readOnly={state.isReadOnly}
         required={state.isRequired}

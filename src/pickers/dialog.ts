@@ -1,5 +1,5 @@
 import type { PickerParts, PickerState } from '../core/picker';
-import { button, element } from './dom';
+import { button, element, sided } from './dom';
 import { textsFor, type PickerTexts } from './texts';
 
 export interface DialogOptions {
@@ -25,6 +25,11 @@ export function dialog(
   let locked = false;
   let events: PickerState;
 
+  /** Puts the top of the dialog where asked, or leaves it where it is, inside the window. */
+  const fit = (top = box.offsetTop) => {
+    const lowest = innerHeight - box.offsetHeight - 4;
+    box.style.setProperty('--lu-picker-top', `${Math.max(4, Math.min(top, lowest))}px`);
+  };
   const place = () => {
     const at = field.getBoundingClientRect();
     const height = box.offsetHeight;
@@ -32,11 +37,8 @@ export function dialog(
     const top =
       below + height > innerHeight && at.top - height - 4 >= 0 ? at.top - height - 4 : below;
     const left = Math.max(4, Math.min(at.left, innerWidth - box.offsetWidth - 4));
-    box.style.setProperty(
-      '--lu-picker-top',
-      `${Math.max(4, Math.min(top, innerHeight - height - 4))}px`,
-    );
     box.style.setProperty('--lu-picker-left', `${left}px`);
+    fit(top);
   };
   const open = () => {
     if (locked || box.open) return;
@@ -83,17 +85,21 @@ export function dialog(
   return {
     box,
     close,
+    fit,
     update(state: PickerState, options: DialogOptions) {
       events = state;
       typing = !state.list && options.typing !== false;
       locked = state.disabled || state.readOnly;
       trigger.disabled = locked;
-      const label = state.list?.label || textsFor(state.locale, options.texts).open;
+      const label =
+        state.list?.label || sided(textsFor(state.locale, options.texts).open, state.side);
       trigger.setAttribute('aria-label', label);
       field.inputMode = typing ? mode : 'none';
       if (locked && box.open) close();
     },
     destroy() {
+      // The browser does not tell of a dialog that is removed while open.
+      if (box.open) events.onClose?.();
       field.removeEventListener('beforeinput', block);
       field.removeEventListener('click', openByPointer);
       field.removeEventListener('keydown', onKey);

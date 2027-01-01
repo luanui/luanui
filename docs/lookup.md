@@ -92,6 +92,9 @@ On phones the search takes the whole screen. `fullScreen={false}` turns that off
 
 `reason` is `unchosen`, `unavailable` (the record was not found, and its identifier is kept) or `failed`.
 
+A value you write back late, as after a server, does not replace a newer choice: while the person is in the component,
+a value that it delivered and has not had back yet is ignored.
+
 ## Templates
 
 Five parts can be drawn by the application, with any content: images, several lines, icons and its own components. They
@@ -213,7 +216,7 @@ actions={[
 | Enter | Chooses. With the list closed, sends the form in the `lookup` mode |
 | Escape | Closes and keeps what there was |
 | Delete, Backspace | Clears an optional select |
-| Tab | Closes. In the `lookup` mode, first goes to the buttons of the list, when it has any |
+| Tab | Goes to the buttons of the list, the one to try again included. Closes when there are none |
 | F4 | Opens the sub-search |
 
 ## Styles

@@ -118,8 +118,7 @@
   .lu-lookup__clear[hidden] {
     display: none;
   }
-  .lu-lookup:not([data-mode='select']) > .lu-lookup__clear,
-  .lu-lookup[data-mode='select'] > .lu-lookup__clear {
+  .lu-lookup > .lu-lookup__clear {
     margin-inline-start: -2.25em;
   }
   .lu-lookup[data-mode='select'] > .lu-lookup__clear {

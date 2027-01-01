@@ -28,6 +28,7 @@ import {
   readTime,
   receiveTime,
   regionalTimeFormat,
+  secondsOf,
   timeMessages,
   timeText,
   wholeTime,
@@ -59,11 +60,6 @@ interface Side {
 }
 
 const DAY = 86_400;
-
-const secondsOf = (time: string): number => {
-  const { hour, minute, second } = partsOfTime(time);
-  return hour * 3600 + minute * 60 + second;
-};
 
 function attribute(element: Element, name: string, value: string | undefined): void {
   if (value) element.setAttribute(name, value);
@@ -120,6 +116,7 @@ export function createTimeRange(container: HTMLElement) {
   let received = '';
   // The options that change how the content is judged.
   let judged = '';
+  let rule: TimeRangeConfig['isUnavailable'];
   let autoFocused = false;
   let referenced = false;
 
@@ -163,11 +160,11 @@ export function createTimeRange(container: HTMLElement) {
     }
   }
 
-  /** Judges what is on screen. */
-  function judge(): void {
+  /** Judges what is on screen. A failure of the application that is not `told` is only marked. */
+  function judge(told = true): void {
     output = null;
     // Both again: a rule of the application may answer otherwise than when a side was written.
-    for (const side of sides) if (side.time) side.reason = check(side.time);
+    for (const side of sides) if (side.time) side.reason = check(side.time, limits(), told);
     at = start.reason ? 'start' : end.reason ? 'end' : '';
     problem = unreadable ? 'unreadable' : start.reason || end.reason || '';
     if (problem || (!start.text && !end.text)) return;
@@ -184,7 +181,7 @@ export function createTimeRange(container: HTMLElement) {
       output = { start: deliver(start), end: deliver(end) };
     } catch (error) {
       problem = 'failed';
-      config.onError?.(error);
+      if (told) config.onError?.(error);
     }
   }
 
@@ -274,6 +271,7 @@ export function createTimeRange(container: HTMLElement) {
       locale: config.locale,
       disabled: isOn(config.disabled),
       readOnly: isOn(config.readOnly),
+      side: name,
       check: (value) => check(value),
       move: (value, text, caret, amount) =>
         moveTime(value, text, fields(), caret, amount, limits().step),
@@ -357,11 +355,13 @@ export function createTimeRange(container: HTMLElement) {
     const { field } = side;
     const caret = field.selectionStart || 0;
     const forward = erasesForward(event);
-    const edit = editText(side.text, field.value, caret, fields(), forward, wholeTime);
+    // As in the Time Input, a text that arrives at once is read whole.
+    const { data, inputType } = event as InputEvent;
+    const pasted = data?.length !== 1 && inputType?.[0] !== 'd';
+    const edit = editText(side.text, field.value, caret, fields(), forward, wholeTime, pasted);
     const changed = edit.text !== side.text;
     field.value = edit.text;
     field.setSelectionRange(edit.caret, edit.caret);
-    const { inputType } = event as InputEvent;
     // A list left open would replace, on Enter, what was just written.
     if (inputType) close(side);
     if (!changed) return;
@@ -395,8 +395,9 @@ export function createTimeRange(container: HTMLElement) {
     const writes = /^[\dap]$/i.test(event.key);
     // With the list closed, these keys do in the field what they do without a list.
     if (!writes && (open || !['Enter', 'Home', 'End'].includes(event.key))) return;
-    // What writes closes the list once it is in the field.
-    event.stopImmediatePropagation();
+    // Marked for the list to leave it alone: the page still hears it. What writes closes the list once
+    // it is in the field.
+    Object.assign(event, { inField: true });
   }
 
   const removed = new AbortController();
@@ -466,17 +467,21 @@ export function createTimeRange(container: HTMLElement) {
       ]);
       const changed = key !== judged;
       judged = key;
+      const ruled = next.isUnavailable !== rule;
+      rule = next.isUnavailable;
       const before = problem;
       const delivered = output;
-      if (changed) {
+      if (changed || ruled) {
         // Unfinished text stays as written: another format could complete it by itself.
         for (const side of sides) if (side.time) side.text = writeTime(side.time, fields());
-        judge();
+        // A function written in the markup is new at each update. Telling its failure again would
+        // never end, when the application draws again because of it.
+        judge(changed || problem !== 'failed');
       }
       sync.update(next.value);
       paint();
       // What the person wrote and was refused may be judged differently by new options.
-      if (changed && own && !delivered && problem !== before) {
+      if ((changed || ruled) && own && !delivered && problem !== before) {
         report.change(change());
         report.commit();
       }

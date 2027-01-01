@@ -1,8 +1,10 @@
-import { type Messages, messageFor } from './messages';
+﻿import { type Messages, messageFor } from './messages';
 import type { Reason } from './reading';
 
 /** Holds what must be undone when a component leaves the page. */
 export interface Link {
+  /** The value an Angular form wrote last, which a reset of the form goes back to. */
+  written?: string;
   stop?: () => void;
   /** A change of the user that was not yet reported as finished. */
   pending?: unknown;
@@ -14,6 +16,13 @@ export interface Link {
   moment?: string;
   /** Whether the focus is somewhere in the component. */
   inside?: boolean;
+  /** What was delivered to the application and it has not written back, from the oldest. */
+  owed?: string[];
+  /** The last value of the application, and whether it came back late. */
+  heard?: string;
+  late?: boolean;
+  /** The last moment the clock showed twice, whose occurrence typing keeps. */
+  kept?: number;
 }
 
 export function noteShown(link: Link, date: string, text: string, moment?: string): void {
@@ -22,6 +31,11 @@ export function noteShown(link: Link, date: string, text: string, moment?: strin
   link.filled = !!text;
 }
 
+export function noteKept(link: Link, moment: number | undefined): void {
+  link.kept = moment;
+}
+
+export const keptOf = (link: Link): number | undefined => link.kept;
 export const dateOf = (link: Link): string => link.date || '';
 export const momentOf = (link: Link): string | undefined => link.moment;
 export const isFilled = (link: Link): boolean => !!link.filled;
@@ -137,7 +151,8 @@ export function followReset(link: Link, field: HTMLInputElement, initial: string
     // The browser resets its own fields after this event, unless the application prevents it.
     setTimeout(() => {
       if (event.defaultPrevented || !link.stop) return;
-      field.value = initial;
+      // What a form of Angular wrote last is its default, and may arrive after the field.
+      field.value = link.written ?? initial;
       // Marked, so that what the text does not show of the initial value can be kept.
       field.dispatchEvent(Object.assign(new Event('input', { bubbles: true }), { reset: true }));
     });

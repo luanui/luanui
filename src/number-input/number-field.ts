@@ -64,6 +64,9 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
   // The last text written by hand, and its characters as typed: a "." may be shown as ",".
   let typedText = '';
   let typedRaw = '';
+  // Whether the field shows the text to be edited. Only once the focus has settled, or a drawing
+  // before that would move what the browser selected.
+  let editing = false;
 
   const report = createReport<NumberInputChange>(() => config);
 
@@ -116,7 +119,7 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
   }
 
   function shown(): string {
-    const rest = entry.isInside() || plain === null || smallest() || !thousands();
+    const rest = editing || plain === null || smallest() || !thousands();
     if (rest || unread()) return text;
     return grouped(plain!, config.locale, regionOf(config.locale));
   }
@@ -185,7 +188,8 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
       // After the browser has placed the cursor, which it does once the field has the focus.
       setTimeout(() => {
         const before = field.value;
-        if (!entry.isInside() || before === text) return;
+        editing = entry.isInside();
+        if (!editing || before === text) return;
         // The separators of thousands leave while typing, and the cursor stays between the digits.
         const { group } = regionOf(config.locale);
         const at = (index: number | null) => before.slice(0, index!).split(group).join('').length;
@@ -196,6 +200,7 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
       });
     },
     leave() {
+      editing = false;
       // "07" and "12," are written as the numbers they are.
       if (plain !== null) {
         text = written(plain);
@@ -375,6 +380,9 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
     if (min !== null && compare(next, min) < 0) next = min;
     if (max !== null && compare(next, max) > 0) next = max;
     if (next.startsWith('-') && !negatives()) next = '0';
+    // At a limit, an arrow changes nothing.
+    if (next === plain) return;
+    editing = true;
     sync.edited();
     hold(next);
     paint();
@@ -404,6 +412,8 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
       }
       field.value = text;
       field.setSelectionRange(caret ?? text.length, caret ?? text.length);
+      // Also what an extra gives while the person is elsewhere, which is shown as at rest.
+      editing = entry.isInside();
       paint();
       if (JSON.stringify([plain, text, reason]) === before) return;
       report.change(change());

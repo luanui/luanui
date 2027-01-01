@@ -54,6 +54,9 @@ opens and closes.
 If `isUnavailable` throws, the list shows that time as unavailable. For the value, `onError` is also told and the
 reason is `failed`.
 
+A function written in the markup is a new one at each update. A failure already told is not told again until the
+value changes.
+
 A value that is not in the list is shown as it is, with the reason `off-interval`. No nearby time is chosen for it,
 and the list opens with nothing highlighted, so Enter keeps it.
 
@@ -72,7 +75,8 @@ import '@luanui/react/wheels.css';
 The wheel shows the text of each time. `renderTime` applies to the list, which is drawn again with each new function.
 
 When the times change while the list or the wheel is open, the highlighted time stays the same one. If it is no longer
-there, the list highlights nothing and the wheel closes without choosing.
+there, the list highlights nothing and the wheel closes without choosing. A
+wheel opened without any time shows the times when they arrive.
 
 ## Keyboard
 

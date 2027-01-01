@@ -155,12 +155,13 @@ test.each([
   expect(select).not.toHaveBeenCalled();
 });
 
-test('wheels of a list without times stay, and close when times arrive', () => {
+test('wheels of a list without times stay, and show the times that arrive', () => {
   const { box, update } = openWheels({ value: '', list: listOf([]) });
   update();
   expect(box.open).toBe(true);
   update({ list: listOf([15]) });
-  expect(box.open).toBe(false);
+  expect(box.open).toBe(true);
+  expect(box.querySelector('[aria-selected="true"]')!.textContent).toContain('15');
 });
 
 test('wheels do not close for what was on screen the time before', () => {

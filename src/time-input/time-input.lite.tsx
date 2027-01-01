@@ -1,5 +1,6 @@
 import { onMount, onUnMount, onUpdate, useMetadata, useRef, useStore } from '@builder.io/mitosis';
 import { formText, valueKey } from '../core/codec';
+import { forgetSent, isLate, noteSent } from '../core/echo';
 import { editText } from '../core/edit';
 import {
   browserEvent,
@@ -69,6 +70,11 @@ export default function TimeInput(props: TimeInputProps) {
     link: {} as Link,
     addonsLink: {} as AddonsLink,
     focused: false,
+    // A server has another language and region, so what comes from them waits for the page.
+    ready: false,
+    get hint(): string {
+      return state.ready || props.format || props.locale ? state.pattern : '';
+    },
     get pattern(): string {
       return props.format || regionalTimeFormat(props.locale);
     },
@@ -92,7 +98,7 @@ export default function TimeInput(props: TimeInputProps) {
     },
     get keyboard(): 'text' | 'numeric' {
       // The half of the day needs letters.
-      return state.pattern.includes('a') ? 'text' : 'numeric';
+      return state.hint.includes('a') ? 'text' : 'numeric';
     },
     get isDisabled(): boolean {
       return isOn(props.disabled);
@@ -114,6 +120,7 @@ export default function TimeInput(props: TimeInputProps) {
       return joinClasses('lu-date-input__field', props.fieldClass);
     },
     get shown(): string {
+      if (!state.hint) return '';
       const show = !state.focused && !state.reason && state.known && props.displayFormat;
       if (!show) return state.text;
       try {
@@ -164,6 +171,7 @@ export default function TimeInput(props: TimeInputProps) {
       state.submitted = formText(output, time && timeText(time, state.withSeconds));
       state.known = time;
       state.sent = valueKey(output);
+      noteSent(state.link, output, props.value);
       state.typing = true;
       const change = { value: output, reason: problem, text: written };
       noteChange(state.link, change);
@@ -180,7 +188,7 @@ export default function TimeInput(props: TimeInputProps) {
       const edit = editText(state.text, input.value, caret, fields, forward, wholeTime, pasted);
       const { reset } = browserEvent(event) as Event & { reset?: boolean };
       const kept = reset ? input.value : '';
-      const changed = reset ? !!kept && kept !== state.known : edit.text !== state.text;
+      const changed = kept ? kept !== state.known : edit.text !== state.text;
       input.value = changed ? edit.text : state.shown;
       input.setSelectionRange(edit.caret, edit.caret);
       if (changed) {
@@ -205,7 +213,9 @@ export default function TimeInput(props: TimeInputProps) {
       if (change && props.onChange) props.onChange(change);
     },
     handleKey(event: KeyboardEvent) {
-      if (event.key === 'Enter') state.handleCommit();
+      if (event.key !== 'Enter') return;
+      state.handleCommit();
+      forgetSent(state.link);
     },
     handleBlur(event: FocusEvent) {
       if (!hasLeft(container, event.relatedTarget) || !focusMoved(state.link, false)) return;
@@ -217,6 +227,7 @@ export default function TimeInput(props: TimeInputProps) {
   });
 
   onMount(() => {
+    state.ready = true;
     // A reset gives the initial value back as standard text, which the input accepts like a paste.
     let initial = '';
     try {
@@ -251,19 +262,23 @@ export default function TimeInput(props: TimeInputProps) {
       incoming = '?';
       if (props.onError) props.onError(error);
     }
-    const isNew = incoming !== state.received && incoming !== state.known;
+    const late = isLate(state.link, props.value, state.known, container);
+    const isNew = !late && incoming !== state.received && incoming !== state.known;
     const current = isNew ? incoming : state.known;
     const fields = parseTimeFormat(state.pattern);
     if (isNew || current) {
       const time = current === '?' ? '' : current;
       let problem: Reason | null;
       let output: unknown = null;
+      // A rule written in the markup is new at each update. Telling its failure again would never
+      // end, when the application draws again because of it.
+      const quiet = state.reason === 'failed' && current === state.known;
       try {
         problem = time ? checkTime(time, state.rules) : current ? 'unreadable' : null;
         output = deliverTime(problem ? null : time, state.withSeconds, props.outputFormat);
       } catch (error) {
         problem = 'failed';
-        if (props.onError) props.onError(error);
+        if (props.onError && !quiet) props.onError(error);
       }
       // Kept in a variable, because React would still give the previous text here
       const written = time ? writeTime(time, fields) : '';
@@ -297,6 +312,8 @@ export default function TimeInput(props: TimeInputProps) {
     state.refreshExtras();
   }, [
     props.value,
+    props.valueFormat,
+    props.outputFormat,
     props.format,
     props.locale,
     props.min,
@@ -345,7 +362,7 @@ export default function TimeInput(props: TimeInputProps) {
         ref={field}
         id={props.inputId}
         value={state.shown}
-        placeholder={props.placeholder || state.pattern}
+        placeholder={props.placeholder || state.hint}
         disabled={state.isDisabled}
         readOnly={state.isReadOnly}
         required={state.isRequired}

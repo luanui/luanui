@@ -43,7 +43,8 @@ The data, the search, the sub-search, the buttons of the application and the app
 
 A new word is `text` with `allow="words"` and `{ new: text }` with `allow="both"`. Its tag has a dashed border. With
 `both`, the full name of a record in `options` or in the open list, written in any case and with or without accents,
-adds the record. What was refused stays in the field, to be corrected.
+adds the record. What was refused stays in the field, to be corrected. If `accept` throws, `onError` is told and the
+word is refused.
 
 ## Templates
 
@@ -70,8 +71,8 @@ together after each addition or removal. Also:
 |-----|--------|
 | Enter | Chooses the option, or adds the word |
 | Backspace, Left in an empty field | Selects the last tag |
-| Left, Right, Home, End | Moves between tags |
-| Delete, Backspace on a tag | Removes it |
+| Left, Right, Home, End | Moves between tags. From right to left, Right goes from the field to them |
+| Delete, Backspace on a tag | Removes it. A held key removes only one |
 | Escape | Closes the list, or goes back from a tag to the field |
 
 ## Not checked yet

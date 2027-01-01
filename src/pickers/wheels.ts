@@ -34,8 +34,7 @@ export function wheels(options: WheelsOptions = {}): Picker {
         Object.keys(timers).forEach(rest);
         state.range?.reset();
         if (state.list) {
-          const at = state.list.choices.findIndex((item) => item.value === state.value);
-          choice = { t: Math.max(0, at) };
+          choice = { t: startOfList() };
           return show(box);
         }
         const day =
@@ -48,6 +47,14 @@ export function wheels(options: WheelsOptions = {}): Picker {
         show(box);
       });
       const { box } = popup;
+      /** The chosen time, or without one the first that can be chosen. */
+      const startOfList = () =>
+        Math.max(
+          0,
+          state.list!.choices.findIndex((item) =>
+            state.value ? item.value === state.value : !item.disabled,
+          ),
+        );
       function show(box: HTMLElement): void {
         box.replaceChildren(build());
         refresh();
@@ -270,7 +277,12 @@ export function wheels(options: WheelsOptions = {}): Picker {
           // A time of a list keeps its value, not its position.
           if (state.list) choice.t = state.list.choices.findIndex((item) => item.value === kept);
           // Wheels that are not there, as with another clock, cannot be updated.
-          if (columns().some(({ name }) => !box.contains(lists[name]))) return popup.close();
+          if (columns().some(({ name }) => !box.contains(lists[name]))) {
+            if (!state.list) return popup.close();
+            // The first times arrived.
+            choice.t = startOfList();
+            return show(box);
+          }
           refresh();
           // The time on screen is no longer offered: nothing takes its place.
           if (kept && kept !== shown) popup.close();

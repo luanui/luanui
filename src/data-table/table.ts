@@ -182,6 +182,12 @@ export function createDataTable(container: HTMLElement) {
     twins.forEach((key) => marked.has(key) && marked.set(key, undefined));
   }
 
+  /** What may have the focus in a row: the controls, and the elements of the application. */
+  const focusables = (row: Element) =>
+    Array.from(row.querySelectorAll<HTMLElement>('*')).filter(
+      (node) => node.localName.includes('-') || node.matches(CONTROLS),
+    );
+
   /** Whether the application gave something else than the last time. */
   function changed(name: string, value: unknown): boolean {
     if (value === undefined) return false;
@@ -375,11 +381,14 @@ export function createDataTable(container: HTMLElement) {
       const label = element('label', {}, box);
       node.append(element('td', { role: 'cell', class: 'lu-data-table__select' }, label));
     }
-    for (const column of columns) {
+    for (const [index, column] of columns.entries()) {
       const value = valueOf(row, column.key);
+      // Another column of the same property has cells of its own.
+      const repeated = columns.findIndex((one) => one.key === column.key) < index;
+      const cellName = repeated ? `${column.key}/${index}` : column.key;
       const content = element('div', { class: 'lu-data-table__value' });
       // Tells the templates of a framework that it is the same cell, also with another record.
-      const given = { column, value, spot: unique ? `${column.key}/${id}` : undefined };
+      const given = { column, value, spot: unique ? `${cellName}/${id}` : undefined };
       let own = config.renderCell && custom(() => config.renderCell!(row, given));
       // The template may be what hides the value, so a failed one never gives way to it.
       const failed = config.renderCell && own === undefined;
@@ -428,7 +437,7 @@ export function createDataTable(container: HTMLElement) {
     const rows = Array.from(body.children);
     const had = focused();
     const at = rowOf(had!);
-    const within = at < 0 ? -1 : Array.from(rows[at].querySelectorAll(CONTROLS)).indexOf(had!);
+    const within = at < 0 ? -1 : focusables(rows[at]).indexOf(had!);
     const held = Array.from(drawn.keys())[at];
 
     const next = new Map<string, Drawn>();
@@ -439,7 +448,9 @@ export function createDataTable(container: HTMLElement) {
       if (next.has(id)) id = `${index}/${id}`;
       let data: unknown = row;
       try {
-        data = JSON.stringify([row, columns.map((column) => valueOf(row, column.key))]);
+        // Also as text, which is what is shown: JSON writes many objects as `{}`.
+        const values = columns.map((column) => valueOf(row, column.key));
+        data = JSON.stringify([row, values, values.map(asText)]);
       } catch {
         // A record that points to itself is only the same while it is the same object.
       }
@@ -474,9 +485,10 @@ export function createDataTable(container: HTMLElement) {
     const same = next.get(held);
     const node = same?.node || nodes[Math.min(at, nodes.length - 1)];
     // A control of another record is never focused: a key meant for one would act on the other.
-    const target =
-      within < 0 ? node : same?.known && node.querySelectorAll<HTMLElement>(CONTROLS)[within];
+    const target = within < 0 ? node : same?.known && focusables(node)[within];
     (target || frame).focus();
+    // An element of the application may not take the focus yet.
+    if (!container.contains(focused())) frame.focus();
   }
 
   function drawNote(state: string, text: TableTexts): void {
@@ -671,7 +683,9 @@ export function createDataTable(container: HTMLElement) {
   body.addEventListener('change', (event) => {
     const target = event.target as HTMLInputElement;
     const at = rowOf(target);
-    if (target.matches('.lu-data-table__select input')) mark([shown[at]], target.checked);
+    // A table inside a cell has checkboxes of its own.
+    if (target.matches('.lu-data-table__select input') && target.closest('tbody') === body)
+      mark([shown[at]], target.checked);
   });
   body.addEventListener('click', (event) => {
     const target = event.target as Element;
@@ -711,7 +725,9 @@ export function createDataTable(container: HTMLElement) {
   body.addEventListener('keydown', (event) => {
     // Only the keys of the row itself, not of what is inside it.
     const at = Array.from(body.children).indexOf(event.target as Element);
-    if (at < 0 || !isOn(config.activatable)) return;
+    // With a modifier, the key belongs to the browser.
+    if (at < 0 || !isOn(config.activatable) || event.altKey || event.ctrlKey || event.metaKey)
+      return;
     const row = shown[at];
     const places: Record<string, number> = {
       ArrowUp: at - 1,
@@ -722,8 +738,11 @@ export function createDataTable(container: HTMLElement) {
     if (event.key in places) {
       (body.children[places[event.key]] as HTMLElement | undefined)?.focus();
     } else if (event.key === 'Enter') activate(row);
-    else if (event.key === ' ' && isOn(config.selectable)) mark([row], !marked.has(idOf(row)!));
-    else return;
+    else if (event.key === ' ' && isOn(config.selectable)) {
+      // Disabled also by a fieldset around the table.
+      const box = body.children[at].querySelector('input')!;
+      if (!box.matches(':disabled')) mark([row], !marked.has(idOf(row)!));
+    } else return;
     event.preventDefault();
   });
 
@@ -761,7 +780,8 @@ export function createDataTable(container: HTMLElement) {
 
   return {
     update(next: DataTableConfig): void {
-      config = next;
+      // `null`, as of a removed attribute, and an empty text are refused by `Intl`.
+      config = { ...next, locale: next.locale || undefined };
       const wanted = next.pageSize ?? next.pageSizes?.[0];
       if (changed('size', wanted)) size = Math.max(1, Math.floor(Number(wanted)) || 10);
       if (changed('page', next.page)) page = Math.max(1, Math.floor(Number(next.page)) || 1);

@@ -64,6 +64,8 @@ function textOf(value: unknown): string {
       // Which one it is, so that changing to another one seen before is still a change.
       if (seen.has(part)) return `#${seen.get(part)}`;
       seen.set(part, seen.size);
+      // Which JSON writes as empty, whatever they hold.
+      if (part instanceof Map || part instanceof Set) return [...part];
     }
     return part;
   });
@@ -77,6 +79,9 @@ const between = (value: number, least: number, most: number) =>
 const write = (node: HTMLElement, text: string) => {
   if (node.textContent !== text) node.textContent = text;
 };
+
+// A function, so that a `$` in a title is not read as part of a pattern.
+const titled = (text: string, title: string) => text.replace('{title}', () => title);
 
 let instances = 0;
 
@@ -347,12 +352,12 @@ export function createSchedule(container: HTMLElement) {
     return column.contains(found!) ? found! : column.querySelector('.lu-schedule__slot')!;
   }
 
-  function focus(target: HTMLElement): void {
+  function focus(target: HTMLElement, options?: FocusOptions): void {
     setColumn(columnNodes().findIndex((node) => node.contains(target)));
-    target.focus();
+    target.focus(options);
   }
 
-  const focusKey = (key: string) => focus(find(key) || tabStop());
+  const focusKey = (key: string, options?: FocusOptions) => focus(find(key) || tabStop(), options);
 
   /** A template that fails leaves the plain text, so that the rest is still drawn. */
   function content(
@@ -651,7 +656,7 @@ export function createSchedule(container: HTMLElement) {
     write(retry, labels.retry);
     retry.setAttribute('aria-label', labels.retry);
     banner.hidden = !moving;
-    write(prompt, moving ? labels.moving.replace('{title}', moving.shown.title) : '');
+    write(prompt, moving ? titled(labels.moving, moving.shown.title) : '');
     write(busy, state === 'loading' ? labels.loading : '');
     container.toggleAttribute('data-moving', !!moving);
     grid.setAttribute('aria-busy', String(state === 'loading'));
@@ -673,7 +678,7 @@ export function createSchedule(container: HTMLElement) {
       else {
         release();
         dragged = true;
-        if (drag.on) announce(texts().refused.replace('{title}', drag.item.shown.title));
+        if (drag.on) announce(titled(texts().refused, drag.item.shown.title));
       }
     }
     if (!moving) return;
@@ -683,14 +688,14 @@ export function createSchedule(container: HTMLElement) {
       // Another period may be on screen, which says nothing about the appointment.
       const days = shownDays();
       const list = (config.load ? loaded : config.appointments) || [];
+      // The application may also give only the appointments of the days shown.
       const covered =
-        !config.load ||
-        (state === 'idle' &&
-          moving.start >= startOf(days[0]) &&
-          moving.start < startOf(shiftDay(days[days.length - 1], 1)));
+        (!config.load || state === 'idle') &&
+        moving.start >= startOf(days[0]) &&
+        moving.start < startOf(shiftDay(days[days.length - 1], 1));
       const id = String(moving.given.id);
       if (!item && (!covered || list.some((other) => String(other.id) === id))) return;
-      announce(texts().refused.replace('{title}', moving.shown.title));
+      announce(titled(texts().refused, moving.shown.title));
       moving = undefined;
     }
   }
@@ -738,8 +743,10 @@ export function createSchedule(container: HTMLElement) {
     rove(tabStop());
     // What had the focus was drawn again or left.
     if (!active || (root.activeElement === active && !active.closest('[hidden]'))) return;
-    if (active.isConnected && !active.closest('[hidden]')) active.focus();
-    else focusKey(held || current.key);
+    // The person may be reading somewhere else, so nothing scrolls back to the focus.
+    const still = { preventScroll: true };
+    if (active.isConnected && !active.closest('[hidden]')) active.focus(still);
+    else focusKey(held || current.key, still);
   }
 
   const showDate = () =>
@@ -811,7 +818,7 @@ export function createSchedule(container: HTMLElement) {
     const key = `s${visible.from + Math.floor((minute - visible.from) / interval) * interval}`;
     paint();
     focusKey(key);
-    announce(texts().moving.replace('{title}', item.shown.title));
+    announce(titled(texts().moving, item.shown.title));
   }
 
   function commit(item: Item, start: number | null, resource: Appointment['resource']): void {
@@ -852,7 +859,7 @@ export function createSchedule(container: HTMLElement) {
         else moves.delete(id);
       }
       const labels = texts();
-      announce((accepted ? labels.moved : labels.refused).replace('{title}', item.given.title));
+      announce(titled(accepted ? labels.moved : labels.refused, item.given.title));
       paint();
       if (accepted) config.onMove?.(asked);
     };
@@ -1061,11 +1068,13 @@ export function createSchedule(container: HTMLElement) {
         (node.className === from.className ? 0 : 1);
       return listOf(other).sort((a, b) => distance(a) - distance(b))[0];
     };
+    // The first column is on the right in a right-to-left page.
+    const right = getComputedStyle(grid).direction === 'rtl' ? -1 : 1;
     const keys: Record<string, () => HTMLElement | undefined> = {
       ArrowUp: () => list[Math.max(0, at - 1)],
       ArrowDown: () => list[Math.min(list.length - 1, at + 1)],
-      ArrowLeft: () => beside(-1),
-      ArrowRight: () => beside(1),
+      ArrowLeft: () => beside(-right),
+      ArrowRight: () => beside(right),
       Home: () => list[0],
       End: () => list[list.length - 1],
     };
@@ -1086,7 +1095,8 @@ export function createSchedule(container: HTMLElement) {
         drawn.clear();
         painted = '';
       }
-      config = options;
+      // `null`, as of a removed attribute, and an empty text are refused by `Intl`.
+      config = { ...options, locale: options.locale || undefined };
       applyStyle(container, config.rootStyle);
       zone = config.displayZone || 'local';
       clock = clockOf(zone);

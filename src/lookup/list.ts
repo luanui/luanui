@@ -1,6 +1,6 @@
 // The options of a search, following the listbox pattern of WAI-ARIA. The focus stays in the text
 // field, which says which option is active.
-import { matchRange, type Accessors, type LookupRecord } from '../core/lookup';
+import { keyOf, matchRange, type Accessors, type LookupRecord } from '../core/lookup';
 import { element } from '../pickers/dom';
 import type { ChooserConfig, ListView } from './types';
 
@@ -123,9 +123,15 @@ export function createList(
   return {
     id,
     draw(next: ListContent): void {
-      // The same place stays active while more parts arrive.
-      const kept = content?.text === next.text ? active : -1;
-      const top = content?.text === next.text ? box.scrollTop : 0;
+      const same = content?.text === next.text;
+      // What an option stands for: its record, by the identifier when it has one, or the creation.
+      const stands = (node: HTMLElement, records: LookupRecord[]) => {
+        const record = records[Number(node.dataset.index)];
+        return record === undefined ? null : keyOf(next.access.id(record)) || record;
+      };
+      // The same option stays active, wherever it is now.
+      const held = same && nodes[active] ? stands(nodes[active], content!.records) : undefined;
+      const top = same ? box.scrollTop : 0;
       content = next;
       const children = build();
       if (next.create) {
@@ -134,6 +140,8 @@ export function createList(
       }
       box.replaceChildren(...children);
       nodes = Array.from(box.querySelectorAll<HTMLElement>('[data-index], [data-create]'));
+      const kept =
+        held === undefined ? -1 : nodes.findIndex((node) => stands(node, next.records) === held);
       nodes.forEach((node, at) => {
         const record = next.records[Number(node.dataset.index)];
         const real = node.dataset.index !== undefined;
@@ -144,8 +152,9 @@ export function createList(
         node.setAttribute('aria-posinset', String(at + 1));
         node.setAttribute('aria-setsize', String(next.more ? -1 : nodes.length));
       });
-      box.scrollTop = top;
       activate(kept);
+      // After it, so the list does not go back to the active option.
+      box.scrollTop = top;
     },
     /** Makes the chosen option active, to start from it. */
     start(): void {

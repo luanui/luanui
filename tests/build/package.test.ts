@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import ts from 'typescript';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { bundle, entries, root } from '../../build/bundle.mjs';
@@ -332,6 +333,67 @@ export const used = [${missing}];`;
     expect(usable).toEqual([]);
   },
   60_000,
+);
+
+// The built file is one module, so what an application does not use must be dropped from inside it.
+// Angular is finished by its own CLI before that, and the Web Components register every element.
+test.each(['react', 'vue', 'svelte'])(
+  'an application that imports one component of the %s package ships only that one',
+  async (target) => {
+    const entry = `output/size/one-${target}.js`;
+    mkdirSync(`${root}output/size`, { recursive: true });
+    writeFileSync(
+      root + entry,
+      `export { DateInput } from '../../packages/${target}/dist/index.js';`,
+    );
+    const code = await bundle(entry, { minify: true });
+    expect(code).toContain('lu-date-input');
+    for (const other of ['lu-lookup', 'lu-schedule', 'lu-data-table', 'lu-attachment-input']) {
+      expect(code).not.toContain(other);
+    }
+    expect(gzipSync(code).length).toBeLessThan(10 * 1024);
+  },
+  60_000,
+);
+
+test('the types of the React package use what its first version of 18 has', () => {
+  // `@types/react` 18.0 has no `JSX` to import.
+  expect(read('react/dist/index.d.ts')).not.toMatch(/\bJSX\b/);
+});
+
+test('the events of the Angular package say what they give', () => {
+  const text = `import type { EventEmitter } from '@angular/core';
+import { DataTable, DateInput, type DateInputChange, type TableRow } from './dist/index.js';
+type Given<Event> = Event extends EventEmitter<infer Value> ? Value : never;
+type Is<Value, Expected> = 0 extends 1 & Value ? false : [Value, Expected] extends [Expected, Value] ? true : false;
+export const right: [
+  Is<Given<DateInput['onValueChange']>, DateInputChange>,
+  Is<Given<DateInput['onOpen']>, void>,
+  Is<Given<DateInput['onFocus']>, FocusEvent>,
+  Is<Given<DateInput['fieldRef']>, HTMLInputElement | null>,
+  Is<Given<DataTable['onRowActivate']>, TableRow>,
+] = [true, true, true, true, true];`;
+  expect(problemsOf('angular', text, 'Bundler')).toEqual([]);
+  expect(code('angular')).not.toContain('EventEmitter<any>');
+  const types = `${root}packages/angular/dist/types`;
+  const declared = readdirSync(types, { recursive: true })
+    .map(String)
+    .filter((file) => file.endsWith('.d.ts'))
+    .map((file) => read(`angular/dist/types/${file}`));
+  expect(declared.join()).not.toContain('EventEmitter<any>');
+}, 60_000);
+
+test.each(['angular', 'react', 'svelte', 'vue', 'webcomponent'])(
+  'the %s package says where to find the project and report a problem',
+  (target) => {
+    const made = JSON.parse(read(`${target}/package.json`));
+    expect(made).toMatchObject({
+      author: 'LuanUI',
+      homepage: 'https://luanui.github.io/',
+      bugs: { url: 'https://github.com/luanui/luanui/issues' },
+    });
+    expect(made.keywords).toContain('luanui');
+  },
 );
 
 // A call made when the package is loaded keeps what it refers to, so an application that imports one

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import {
   deliverSide,
   judgeRange,
@@ -13,8 +13,13 @@ import {
   shownContext,
   standardSide,
   writeSide,
+  keptSide,
+  rewriteSide,
 } from '../../src/core/range';
 import { aspNetDateTime, dateParts, isoDate, jsDate, timestamp } from '../../src/formats/index';
+import '../../src/styles/theme.css';
+import '../../src/styles/date-input.css';
+import '../../src/styles/date-range.css';
 
 const dates: RangeConfig = { withTime: false, format: 'dd/MM/yyyy', zone: 'UTC' };
 const times: RangeConfig = {
@@ -258,4 +263,31 @@ describe('choosing both dates', () => {
     expect(marked(box, '[data-between]')).toEqual([]);
     expect(marked(box, '[aria-selected="true"]')).toEqual([]);
   });
+});
+
+test('the days found free are remembered until the task ends', async () => {
+  const isUnavailable = vi.fn((date: string) => date === '2026-01-05');
+  const config: RangeConfig = { withTime: false, format: 'dd/MM/yyyy', zone: 'UTC', isUnavailable };
+  expect(judgeRange('2026-01-01', '2026-01-04', config)).toBeNull();
+  expect(judgeRange('2026-01-01', '2026-01-09', config)).toBe('unavailable');
+  expect(judgeRange('2026-01-01', '2026-01-05', config)).toBeNull();
+  expect(judgeRange('2026-01-01', '2026-01-03', config)).toBeNull();
+  // The 2nd to the 5th, each asked once.
+  expect(isUnavailable).toHaveBeenCalledTimes(4);
+  expect(judgeRange('2026-01-06', '2026-01-08', config)).toBeNull();
+  await Promise.resolve();
+  expect(config.free).toBeUndefined();
+});
+
+test('a side read before is written again in another format', () => {
+  const config: RangeConfig = { withTime: true, format: 'MM/dd/yyyy HH:mm', zone: 'UTC' };
+  const days = { ...config, withTime: false, format: 'MM/dd/yyyy' };
+  expect(rewriteSide('', '2026-01-02', '02/01/2026', days)).toBe('01/02/2026');
+  expect(rewriteSide('', '', '02/01', days)).toBe('02/01');
+  expect(rewriteSide('', '2026-01-02', '02/01/2026', config)).toBe('02/01/2026');
+  expect(rewriteSide('', '2026-01-02T10:00:00', '', config)).toBe('01/02/2026 10:00');
+  expect(rewriteSide('2026-01-02T10:00:00.000Z', '', '', config)).toBe('01/02/2026 10:00');
+  const side = { value: '', reason: null, draft: '', ambiguous: false };
+  expect(keptSide(side, 'text', 1)).toBe(1);
+  expect(keptSide({ ...side, value: '2026-01-02T10:00:00.000Z' }, 'text', 1)).toBeUndefined();
 });

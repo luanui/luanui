@@ -5,22 +5,28 @@ import type { CalendarDate } from './calendar-date';
 const utc = (year: number, month: number, day: number, hour = 0, minute = 0, second = 0) =>
   new Date(Date.UTC(2000, 0, 1, hour, minute, second)).setUTCFullYear(year, month - 1, day);
 
+// Making one is slow. The zone of the device may change while the page is open, so it is not kept.
+const formats: Record<string, Intl.DateTimeFormat> = {};
+
 /** What the clock of the zone shows at a moment. */
 export function wallClock(moment: number, zone: string) {
   const parts: Record<string, string> = {};
-  new Intl.DateTimeFormat('en-US', {
-    timeZone: zone === 'local' ? undefined : zone,
-    hourCycle: 'h23',
-    era: 'short',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-  })
-    .formatToParts(moment)
-    .forEach((part) => (parts[part.type] = part.value));
+  let format = formats[zone];
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone === 'local' ? undefined : zone,
+      hourCycle: 'h23',
+      era: 'short',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    });
+    if (zone !== 'local') formats[zone] = format;
+  }
+  format.formatToParts(moment).forEach((part) => (parts[part.type] = part.value));
   return {
     year: parts.era === 'BC' ? 1 - +parts.year : +parts.year,
     month: +parts.month,

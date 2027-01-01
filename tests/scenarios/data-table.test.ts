@@ -13,6 +13,10 @@ import {
   type DataTableLink,
 } from '../../src/data-table/table';
 import type { TableQuery, TableResult, TableRow } from '../../src/data-table/types';
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { DataTable } from '../../packages/react/src/index';
 
 interface Patient {
   id: number;
@@ -1166,5 +1170,205 @@ describe.each(frameworks)('a data table in %s', (_name, start) => {
     await settle();
     expect(rows()).toHaveLength(2);
     app.remove();
+  });
+});
+
+describe('a table inside a page of the application', () => {
+  const columns = [
+    { key: 'name', title: 'Name' },
+    { key: 'price', title: 'Price' },
+  ];
+
+  function mount(given: DataTableConfig, parent: HTMLElement = document.body) {
+    const root = parent.appendChild(document.createElement('div'));
+    root.className = 'lu-data-table';
+    const link: DataTableLink = {};
+    links.push(link);
+    mountDataTable(link, root);
+    let config: DataTableConfig = { locale: 'en-US', ...given };
+    updateDataTable(link, config);
+    return {
+      root,
+      set(next: DataTableConfig) {
+        config = { ...config, ...next };
+        updateDataTable(link, config);
+      },
+      rows: () => Array.from(root.querySelectorAll<HTMLElement>(':scope > div table > tbody > tr')),
+    };
+  }
+
+  test('a checkbox of a table inside a cell does not mark a record of the outer table', async () => {
+    const onSelectionChange = vi.fn();
+    mount({
+      columns,
+      rows: [{ id: 1, name: 'Outer', price: 1 }],
+      selectable: true,
+      onSelectionChange,
+      // A master and its details: a second table drawn in a cell.
+      renderCell: (_row, { column }) => {
+        if (column.key !== 'name') return '';
+        const holder = document.createElement('div');
+        mount({ columns, rows: [{ id: 50, name: 'Detail', price: 2 }], selectable: true }, holder);
+        return holder;
+      },
+    });
+    const inner = document.querySelector<HTMLInputElement>(
+      '.lu-data-table .lu-data-table tbody input',
+    )!;
+    await userEvent.click(inner);
+    await settle();
+    expect(onSelectionChange).not.toHaveBeenCalled();
+  });
+
+  test('Space on a row marks nothing inside a disabled fieldset', async () => {
+    const onSelectionChange = vi.fn();
+    const fieldset = document.body.appendChild(document.createElement('fieldset'));
+    fieldset.disabled = true;
+    const table = mount(
+      {
+        columns,
+        rows: [{ id: 1, name: 'Ana', price: 1 }],
+        selectable: true,
+        activatable: true,
+        onSelectionChange,
+      },
+      fieldset,
+    );
+    expect(table.root.querySelector('tbody input')!.matches(':disabled')).toBe(true);
+    table.rows()[0].focus();
+    await userEvent.keyboard(' ');
+    expect(onSelectionChange).not.toHaveBeenCalled();
+  });
+
+  test('keys with Alt, Ctrl or Meta on a row are left to the browser', () => {
+    const table = mount({
+      columns,
+      rows: [
+        { id: 1, name: 'Ana', price: 1 },
+        { id: 2, name: 'Bia', price: 2 },
+      ],
+      activatable: true,
+    });
+    const row = table.rows()[0];
+    row.focus();
+    const taken = (
+      [
+        ['Home', { altKey: true }],
+        ['End', { ctrlKey: true }],
+        ['ArrowDown', { metaKey: true }],
+      ] as const
+    ).filter(([key, modifier]) => {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        ...modifier,
+        bubbles: true,
+        cancelable: true,
+      });
+      row.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    expect(taken).toEqual([]);
+  });
+
+  test('a new value that JSON cannot tell apart is shown', () => {
+    class Money {
+      #cents: number;
+      constructor(cents: number) {
+        this.#cents = cents;
+      }
+      toString() {
+        return `$${(this.#cents / 100).toFixed(2)}`;
+      }
+    }
+    const table = mount({ columns, rows: [{ id: 1, name: 'Ana', price: new Money(100) }] });
+    const price = () => table.rows()[0].querySelectorAll('.lu-data-table__value')[1].textContent;
+    expect(price()).toBe('$1.00');
+    table.set({ rows: [{ id: 1, name: 'Ana', price: new Money(999) }] });
+    expect(price()).toBe('$9.99');
+  });
+
+  test('keeps the focus in the table when a focused custom element is drawn again', () => {
+    if (!customElements.get('app-action')) {
+      customElements.define(
+        'app-action',
+        class extends HTMLElement {
+          constructor() {
+            super();
+            this.attachShadow({ mode: 'open', delegatesFocus: true }).innerHTML =
+              '<button>edit</button>';
+          }
+        },
+      );
+    }
+    const table = mount({
+      columns,
+      rows: [{ id: 1, name: 'Ana', price: 1 }],
+      renderCell: () => document.createElement('app-action'),
+    });
+    table.root.querySelector('app-action')!.shadowRoot!.querySelector('button')!.focus();
+    expect(document.activeElement!.localName).toBe('app-action');
+    table.set({ rows: [{ id: 1, name: 'Ana', price: 2 }] });
+    expect(table.root.contains(document.activeElement)).toBe(true);
+  });
+
+  test('keeps the focus in the table when the new element cannot take it yet', () => {
+    const rows = (price: number) => [{ id: 1, name: 'Ana', price }];
+    const table = mount({
+      columns,
+      rows: rows(1),
+      // Only the first one is ready when it is drawn, as a component that draws itself later.
+      renderCell: (row, { column }) => {
+        if (column.key !== 'name') return '';
+        const node = document.createElement('app-later');
+        if ((row as { price: number }).price === 1) node.tabIndex = 0;
+        return node;
+      },
+    });
+    table.root.querySelector<HTMLElement>('app-later')!.focus();
+    table.set({ rows: rows(2) });
+    expect(table.root.contains(document.activeElement)).toBe(true);
+  });
+
+  test('a locale of null, as of a removed attribute, is the one of the browser', () => {
+    const table = mount({ columns, rows: [{ id: 1, name: 'Ana', price: 1 }] });
+    expect(() => table.set({ locale: null as unknown as string })).not.toThrow();
+  });
+
+  test('two columns of the same property have cells of their own', () => {
+    const spots: unknown[] = [];
+    mount({
+      columns: [
+        { key: 'id', title: 'Code' },
+        { key: 'id', title: 'Actions' },
+      ],
+      rows: [{ id: 7 }],
+      renderCell: (_row, cell) => {
+        spots.push((cell as { spot?: string }).spot);
+        return '';
+      },
+    });
+    expect(new Set(spots).size).toBe(2);
+  });
+
+  test('two columns of the same property both keep their template content in React', async () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(container);
+    flushSync(() =>
+      root.render(
+        createElement(DataTable, {
+          columns: [
+            { key: 'id', title: 'Code' },
+            { key: 'id', title: 'Actions' },
+          ],
+          rows: [{ id: 7 }],
+          renderCell: (_row: object, { column }: { column: { title: string } }) =>
+            createElement('em', null, column.title),
+        }),
+      ),
+    );
+    await settle();
+    const shown = Array.from(container.querySelectorAll('tbody td'), (cell) => cell.textContent);
+    root.unmount();
+    expect(shown).toEqual(['Code', 'Actions']);
   });
 });

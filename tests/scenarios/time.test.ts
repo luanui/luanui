@@ -1,5 +1,5 @@
 import axe from 'axe-core';
-import { expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { arrowKeys, clearButton } from '../../src/addons/index';
 import {
@@ -351,3 +351,143 @@ inReact(
   },
   'TimeInput',
 );
+
+describe('intervals, resets and values written back', () => {
+  const sent = (screen: Screen) => new FormData(screen.form).get('at');
+
+  inReact(
+    'a reset of a time that started empty',
+    (start) => {
+      test('a reset empties the field and what the form sends', async () => {
+        const screen = await start({ format: 'HH:mm', name: 'at' });
+        await screen.press('1430');
+        screen.form.reset();
+        await screen.settle();
+        expect(screen.field.value).toBe('');
+        expect(sent(screen)).toBe('');
+        expect(screen.last()).toEqual({ value: null, reason: null, text: '' });
+      });
+    },
+    'TimeInput',
+  );
+
+  inReact(
+    'the arrow keys with an interval',
+    (start) => {
+      afterEach(() => void vi.useRealTimers());
+
+      test('start an empty field on an allowed time with a step that does not divide the hour', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2027, 0, 1, 13, 10));
+        const screen = await start({ format: 'HH:mm', step: 120, addons: [arrowKeys()] });
+        await screen.press('{ArrowUp}');
+        expect(screen.field.value).toBe('12:00');
+      });
+
+      test('move the hour to another allowed time with a step that does not divide it', async () => {
+        const screen = await start({
+          format: 'HH:mm',
+          step: 120,
+          value: '10:00',
+          addons: [arrowKeys()],
+        });
+        screen.select(0);
+        await screen.press('{ArrowUp}');
+        expect(screen.field.value).toBe('12:00');
+      });
+
+      test('a rule that fails is not thrown out of the key', async () => {
+        const thrown: string[] = [];
+        const hear = (event: ErrorEvent) => {
+          event.preventDefault();
+          thrown.push(event.message);
+        };
+        window.addEventListener('error', hear);
+        const onError = vi.fn();
+        const screen = await start({
+          onError,
+          format: 'HH:mm',
+          value: '10:00',
+          addons: [arrowKeys()],
+          isUnavailable: () => {
+            throw new Error('hours not loaded');
+          },
+        });
+        screen.select(0);
+        await screen.press('{ArrowUp}');
+        window.removeEventListener('error', hear);
+        expect(thrown).toEqual([]);
+        expect(onError).toHaveBeenCalled();
+      });
+    },
+    'TimeInput',
+  );
+
+  inReact(
+    'rules and options',
+    (start) => {
+      test('a time with seconds is not one of the allowed ones of an interval', async () => {
+        const screen = await start({ format: 'HH:mm:ss', step: 15 });
+        await screen.press('141530');
+        expect(screen.last()?.reason).toBe('off-interval');
+      });
+
+      test('what the form sends follows a new output format', async () => {
+        const screen = await start({ format: 'HH:mm', value: '14:30', name: 'at' });
+        await screen.set({ outputFormat: aspNetTimeOnly });
+        expect(sent(screen)).toBe('14:30:00');
+      });
+    },
+    'TimeInput',
+  );
+
+  inReact(
+    'values written back late',
+    (start) => {
+      // Without a listener of its own, the application of the test writes nothing back by itself.
+      const late = { format: 'HH:mm', onValueChange: undefined };
+
+      test('an older value does not replace what was typed after it', async () => {
+        const screen = await start(late);
+        await screen.press('1030');
+        screen.select(0, 5);
+        await screen.press('1145');
+        await screen.set({ value: '10:30' });
+        expect(screen.field.value).toBe('11:45');
+        await screen.set({ value: '11:45' });
+        await screen.set({ value: '09:00' });
+        expect(screen.field.value).toBe('09:00');
+      });
+
+      test('from outside the field every value is taken', async () => {
+        const screen = await start(late);
+        await screen.press('1030');
+        screen.select(0, 5);
+        await screen.press('1145');
+        await screen.leave();
+        await screen.set({ value: '10:30' });
+        expect(screen.field.value).toBe('10:30');
+      });
+    },
+    'TimeInput',
+  );
+
+  inReact(
+    'the arrow keys around midnight',
+    (start) => {
+      test.each([
+        ['22:00', 120, '{ArrowUp}', 0, '00:00'],
+        ['00:00', 420, '{ArrowDown}', 3, '21:00'],
+        ['21:00', 420, '{ArrowUp}', 3, '00:00'],
+        ['14:07', 15, '{ArrowDown}', 3, '14:00'],
+      ])('from %s with a step of %i, %s goes to an allowed time', async (...given) => {
+        const [value, step, key, caret, expected] = given;
+        const screen = await start({ format: 'HH:mm', value, step, addons: [arrowKeys()] });
+        screen.select(caret);
+        await screen.press(key);
+        expect(screen.field.value).toBe(expected);
+      });
+    },
+    'TimeInput',
+  );
+});

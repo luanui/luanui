@@ -1,7 +1,7 @@
 // Before the library of Angular, which is compiled when the test runs.
 import '@angular/compiler';
 import axe from 'axe-core';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi, onTestFinished } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import * as angularLibrary from '../../output/angular-compiled/packages/angular/src/index.js';
 import * as reactLibrary from '../../output/react/src/index';
@@ -465,5 +465,118 @@ describe('messages', () => {
     await Promise.all(document.getAnimations().map((animation) => animation.finished));
     const rules = { rules: { region: { enabled: false } } };
     expect((await axe.run(document.body, rules)).violations).toEqual([]);
+  });
+});
+
+describe('messages and what surrounds them', () => {
+  const links: ToasterLink[] = [];
+  function mount(config: ToasterProps = {}) {
+    const link: ToasterLink = {};
+    links.push(link);
+    mountToaster(link, document.body.appendChild(document.createElement('div')));
+    updateToaster(link, config);
+    return link;
+  }
+
+  beforeEach(rest);
+  afterEach(() => {
+    empty();
+    links.splice(0).forEach(unmountToaster);
+    // A message left in the queue by a failing test is drawn again here, to be closed.
+    mount({ limit: 99 });
+    empty();
+    links.splice(0).forEach(unmountToaster);
+    document.body.replaceChildren();
+  });
+
+  test('a second Enter on the close button does not run the action of the next message', async () => {
+    mount();
+    const run = vi.fn();
+    toast('Saved');
+    toast({ text: 'Appointment removed', action: { label: 'Undo', run } });
+    find('.lu-toaster__close').focus();
+    await userEvent.keyboard('{Enter}');
+    await settle();
+    await userEvent.keyboard('{Enter}');
+    await settle();
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  test('the focus goes back to a field inside a shadow root', async () => {
+    mount();
+    const host = document.body.appendChild(document.createElement('div'));
+    const shadow = host.attachShadow({ mode: 'open' });
+    const field = shadow.appendChild(document.createElement('input'));
+    toast('Saved');
+    field.focus();
+    find('.lu-toaster__close').focus();
+    await userEvent.keyboard('{Escape}');
+    await settle();
+    expect(shadow.activeElement).toBe(field);
+  });
+
+  test('messages go over a modal window of a shadow root that opens after them', async () => {
+    mount();
+    const host = document.body.appendChild(document.createElement('div'));
+    const dialog = host
+      .attachShadow({ mode: 'open' })
+      .appendChild(document.createElement('dialog'));
+    dialog.append(document.createElement('input'));
+    toast('shown before', { duration: 0 });
+    const region = find('.lu-toaster__region');
+    dialog.showModal();
+    await settle();
+    await settle();
+    expect(region.parentElement).toBe(dialog);
+    dialog.close();
+    await settle();
+  });
+
+  test('messages go over the modal window of a component added after them', async () => {
+    mount();
+    toast('shown before', { duration: 0 });
+    const region = find('.lu-toaster__region');
+    const host = document.createElement('div');
+    const dialog = host
+      .attachShadow({ mode: 'open' })
+      .appendChild(document.createElement('dialog'));
+    document.body.append(host);
+    dialog.showModal();
+    await settle();
+    await settle();
+    expect(region.parentElement).toBe(dialog);
+    dialog.close();
+    await settle();
+  });
+
+  test('an update with an undefined text does not write "undefined"', () => {
+    mount();
+    const saving = toast('Saving', { duration: 0 });
+    saving.update({ title: 'Done', text: undefined, kind: undefined });
+    expect(find('.lu-toaster__content').textContent).not.toContain('undefined');
+  });
+
+  test('a template that throws for one message does not stop the others', () => {
+    mount({
+      renderMessage: (message) => (message.data as { name: string }).name,
+    });
+    let thrown: unknown;
+    // The failure of the template is reported to the page, which must not fail the run.
+    const reported = (event: Event) => event.preventDefault();
+    window.addEventListener('error', reported);
+    onTestFinished(() => window.removeEventListener('error', reported));
+    try {
+      // Such as one sent by a part of the application that knows nothing of the template.
+      toast.error('No data here');
+    } catch (error) {
+      thrown = error;
+    }
+    try {
+      toast({ data: { name: 'Ana' } });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(texts()).toContain('Ana');
+    expect(thrown).toBeUndefined();
   });
 });

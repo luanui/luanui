@@ -136,7 +136,7 @@ While a line is drawn, another finger or the palm is ignored and the buttons do 
 finger that was already down, which may be the palm.
 
 A saved signature is given back as `value`, as the same object or as the address of its image. It is shown as it is and
-is not drawn over: **Clear** removes it, and then a new one can be made. A form reset brings it back when it is the value the component started with. One given later, such as by a request that had not answered yet, is cleared by the reset, as in the other components.
+is not drawn over: **Clear** removes it, and then a new one can be made. A form reset brings it back when it is the value the component started with. One given later, such as by a request that had not answered yet, is cleared by the reset, as in the other components. With Angular forms, the reset leaves what the form gives.
 
 Give `null` to empty the input: `undefined` changes nothing. An image delivered by the component and given back after a
 newer one is ignored, so a slow application does not undo what was drawn. Use one component for each record, such as with

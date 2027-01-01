@@ -6,16 +6,17 @@ export const joinClasses = (own: string, added?: string): string =>
 
 /** Applied through the element, because each framework writes styles in its own way. */
 export function applyStyle(element: HTMLElement | null | undefined, style?: Style): void {
-  if (!element) return;
-  const { style: target } = element;
+  const target = element?.style;
+  if (!target) return;
   target.cssText = typeof style === 'string' ? style : '';
   if (typeof style !== 'object') return;
   for (const [key, value] of Object.entries(style)) {
     const name = key.startsWith('--') ? key : key.replace(/[A-Z]/g, '-$&').toLowerCase();
-    target.setProperty(name, String(value));
+    // Read as a style sheet would, so that `!important` is understood.
+    target.cssText += `;${name}:${value}`;
     // The browser refuses a number without a unit where a length is expected.
-    if (typeof value === 'number' && !target.getPropertyValue(name)) {
-      target.setProperty(name, `${value}px`);
+    if (value === +value && !target.getPropertyValue(name)) {
+      target.setProperty(name, value + 'px');
     }
   }
 }

@@ -58,6 +58,17 @@ export function splitText(text: string, fields: Field[]): string[] {
   });
 }
 
+/** The field the cursor is in, from the parts of the text. */
+export function fieldAt(text: string, fields: Field[], caret: number): Field {
+  const parts = splitText(text, fields);
+  let end = 0;
+  const found = fields.find((field, at) => {
+    end += parts[at].length + field.after.length;
+    return caret < end;
+  });
+  return found || fields[fields.length - 1];
+}
+
 export function writeFields(values: Record<string, number | string>, fields: Field[]): string {
   return fields
     .map(({ kind, size, after }) => {

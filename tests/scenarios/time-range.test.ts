@@ -514,7 +514,7 @@ describe('a time range', () => {
     expect(screen.values()).toEqual(['08:00', '18:00']);
     const clear = screen.root.querySelectorAll<HTMLButtonElement>('.lu-date-input__clear');
     expect(clear).toHaveLength(2);
-    expect(clear[0].getAttribute('aria-label')).toBe('Clear time');
+    expect(clear[0].getAttribute('aria-label')).toBe('Clear time: Start');
     await userEvent.click(clear[0]);
     expect(screen.values()).toEqual(['', '18:00']);
     expect(screen.last()).toMatchObject({ reason: 'incomplete', field: 'start' });
@@ -649,5 +649,106 @@ inEveryTarget('a time range on a page', 'TimeRange', (open) => {
     expect(screen.last().value).toEqual({ start: '09:00', end: '17:30' });
     expect(screen.sent()).toEqual(['09:00', '17:30']);
     expect(screen.events.onChange).toHaveLength(1);
+  });
+});
+
+describe('a time range with lists, wheels and rules that fail', () => {
+  const value = { start: '08:00', end: '17:00' };
+  const twelve = { format: 'hh:mm:ss a', value };
+  const shown = ['08:00:00 AM', '05:00:00 PM'];
+
+  afterEach(() => {
+    mounted.splice(0).forEach(unmountTimeRange);
+    document.body.innerHTML = '';
+  });
+
+  describe('choosing a time', () => {
+    test('keeps AM when the time already there is chosen from the list, with seconds', async () => {
+      const screen = open({ ...twelve, picker: timeList() });
+      expect(screen.values()).toEqual(shown);
+      await userEvent.click(screen.start);
+      await userEvent.keyboard('{Enter}');
+      expect(screen.values()).toEqual(shown);
+      expect(screen.sent()).toEqual(['08:00:00', '17:00:00']);
+    });
+
+    test('keeps AM when the wheels are confirmed without a change, with seconds', async () => {
+      const screen = open({ ...twelve, picker: wheels() });
+      await userEvent.click(screen.root.querySelector('.lu-date-input__button')!);
+      await userEvent.click(screen.root.querySelector('.lu-wheels__confirm')!);
+      expect(screen.values()).toEqual(shown);
+    });
+
+    test('goes from PM to AM with the arrow keys, with seconds', async () => {
+      const screen = open({ ...twelve, addons: [arrowKeys()] });
+      screen.end.focus();
+      screen.end.setSelectionRange(10, 10);
+      await userEvent.keyboard('{ArrowUp}');
+      expect(screen.end.value).toBe('05:00:00 AM');
+    });
+
+    test('completes a pasted time that starts as the one it replaces, as the Time Input does', () => {
+      const screen = open({ format: 'hh:mm a', value });
+      screen.start.focus();
+      screen.start.select();
+      document.execCommand('insertText', false, '08:00');
+      expect(screen.start.value).toBe('08:00 AM');
+    });
+
+    test('judges the value again when isUnavailable changes, as the Time Input does', () => {
+      const screen = open({ value });
+      // Booked times that arrive after the value, as from a server.
+      screen.set({ isUnavailable: (time) => time === '08:00:00' });
+      expect(screen.start.validationMessage).toBe('This time is not available.');
+      expect(screen.sent()).toEqual(['', '']);
+    });
+
+    test('lets Enter and digits reach the page when there is a list, as without one', async () => {
+      const screen = open({ picker: timeList() });
+      const heard: string[] = [];
+      screen.form.addEventListener('keydown', (event) => heard.push(event.key));
+      screen.start.focus();
+      await userEvent.keyboard('1{Enter}');
+      expect(heard).toEqual(['1', 'Enter']);
+    });
+  });
+
+  describe('rules that fail', () => {
+    test('are told once by a function that is new at each update', async () => {
+      // As an application that draws again because of the error, with the function in the markup.
+      const onError = vi.fn(() => {
+        // Later, as a framework draws again.
+        if (onError.mock.calls.length < 20)
+          queueMicrotask(() => screen.set({ isUnavailable: rule() }));
+      });
+      const rule = () => () => {
+        throw new Error('hours not loaded');
+      };
+      const screen = open({ value, onError });
+      screen.set({ isUnavailable: rule() });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      // Once for each of the two times.
+      expect(onError).toHaveBeenCalledTimes(2);
+      expect(screen.sent()).toEqual(['', '']);
+    });
+
+    test('are told once when what fails is the output format', () => {
+      const onError = vi.fn(() => {
+        if (onError.mock.calls.length < 20) screen.set({ isUnavailable: () => false });
+      });
+      const outputFormat = {
+        readTime: () => ({ hour: 8, minute: 0, second: 0 }),
+        writeTime: () => {
+          throw new Error('no zone');
+        },
+      };
+      const screen = open({ value: { start: '08:00', end: '17:00' }, onError });
+      screen.set({ value: undefined });
+      screen.start.focus();
+      screen.start.select();
+      document.execCommand('insertText', false, '09:00');
+      screen.set({ outputFormat });
+      expect(onError).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -16,6 +16,8 @@ export interface TagLink {
 interface Item extends Tag {
   key: string;
   id: unknown;
+  /** Its record was not found. */
+  lost?: boolean;
 }
 
 /** A word given as `{ new: text }`. */
@@ -41,6 +43,11 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
   let failed: TagReason | '' = '';
   let expanded = false;
   let touched = false;
+  // The tag that shows what was typed again.
+  let flashed: Item | undefined;
+  let fading: ReturnType<typeof setTimeout> | undefined;
+  // The button that counts the hidden tags, outside the list, which holds only tags.
+  let more: HTMLElement | undefined;
 
   const list = element('span', { class: 'lu-tags', role: 'list' });
   const values = element('span', { class: 'lu-tags__values' });
@@ -93,6 +100,7 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
       paint();
     },
     reset() {
+      touched = false;
       set(initial);
       report();
     },
@@ -156,7 +164,7 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
         ((item.isNew || other.isNew) && fold(other.label) === fold(item.label)),
     );
     if (there >= 0) {
-      flash(there);
+      flash(items[there]);
       return refuse(item.label, 'duplicate');
     }
     if (config.max && items.length >= Number(config.max)) return refuse(item.label, 'too-many');
@@ -169,16 +177,16 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
   const add = (record: LookupRecord) => push(recordItem(record));
 
   /** Takes one part of a list, which is already trimmed. */
-  function word(clean: string): boolean {
+  function word(clean: string, records: LookupRecord[], names: string[]): boolean {
     // The name of a record, written in full, is the record.
-    if (config.allow === 'both') {
-      const access = chooser.accessOf();
-      const record = [...chooser.popup.found(), ...(config.options || [])].find(
-        (other) => !access.disabled(other) && fold(access.label(other)) === fold(clean),
-      );
-      if (record !== undefined) return add(record);
+    const at = names.indexOf(fold(clean));
+    if (at >= 0) return add(records[at]);
+    try {
+      if (config.accept && !config.accept(clean)) return refuse(clean, 'refused');
+    } catch (error) {
+      config.onError?.(error);
+      return refuse(clean, 'refused');
     }
-    if (config.accept && !config.accept(clean)) return refuse(clean, 'refused');
     return push(wordItem(clean));
   }
 
@@ -186,10 +194,17 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
   function addWords(parts: string[]): void {
     const before = items.length;
     refusal = '';
-    const left = parts.filter((part) => !word(part));
+    const access = chooser.accessOf();
+    // Read once for the whole list, which may be long.
+    const records =
+      config.allow === 'both'
+        ? [...chooser.popup.found(), ...(config.options || [])].filter((it) => !access.disabled(it))
+        : [];
+    const names = records.map((record) => fold(access.label(record)));
+    const left = parts.filter((part) => !word(part, records, names));
     // What was refused is said after what was added.
     if (refusal) announce(refusal);
-    const rest = left.join(`${marks()[0]} `);
+    const rest = left.join(`${marks()[0] || ''} `);
     // The panel stays open for more.
     if (chooser.popup.isOpen() && !chooser.popup.isInline()) chooser.popup.empty(rest);
     // A refused Enter changes nothing, so the list under the field stays.
@@ -208,13 +223,16 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
     else chooser.popup.redraw();
   }
 
-  /** Shows which tag already has what was typed. */
-  function flash(index: number): void {
+  /** Shows which tag already has what was typed, also when drawn again. */
+  function flash(item: Item): void {
+    flashed = item;
     expanded = true;
     paint();
-    const node = list.children[index] as HTMLElement;
-    node.setAttribute('data-flash', '');
-    setTimeout(() => node.removeAttribute('data-flash'), 1200);
+    clearTimeout(fading);
+    fading = setTimeout(() => {
+      flashed = undefined;
+      list.querySelector('[data-flash]')?.removeAttribute('data-flash');
+    }, 1200);
   }
 
   function reason(): TagReason | '' {
@@ -238,6 +256,7 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
         'data-index': index,
       });
       if (item.isNew) node.setAttribute('data-new', '');
+      if (item === flashed) node.setAttribute('data-flash', '');
       const content = element('span', { class: 'lu-tag__label' });
       // A record not known yet is not given to the application as if it were its name.
       const given = item.isNew ? item.label : item.record;
@@ -258,27 +277,31 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
       }
       return node;
     });
-    if (shown.length < items.length) {
-      const amount = items.length - shown.length;
-      const more = button('lu-tags__more', texts.hidden(amount), texts.hidden(amount));
-      more.addEventListener('mousedown', (event) => event.preventDefault());
-      more.addEventListener('click', () => {
-        expanded = true;
-        paint();
-        field.focus();
-      });
-      nodes.push(more);
-    }
     list.setAttribute('aria-label', texts.selected);
     list.hidden = !items.length;
     // Removing the focused tag would leave the component, so the field holds the focus meanwhile.
-    if (at >= 0) field.focus();
+    if (at >= 0 || (more && document.activeElement === more)) field.focus();
     list.replaceChildren(...nodes);
     if (at >= 0) (nodes[at] || field).focus();
+    more?.remove();
+    more = undefined;
+    if (shown.length < items.length) {
+      const amount = texts.hidden(items.length - shown.length);
+      more = button('lu-tags__more', amount, amount);
+      more.addEventListener('mousedown', (event) => event.preventDefault());
+      more.addEventListener('click', () => {
+        field.focus();
+        expanded = true;
+        paint();
+      });
+      list.after(more);
+    }
   }
 
   function paint(): void {
     const texts = chooser.texts();
+    // Written again, as the language may be another one.
+    for (const item of items) if (item.lost && !item.record) item.label = texts.unavailable;
     draw();
     values.replaceChildren(
       ...items.map((item) => {
@@ -316,6 +339,9 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
       reason: reason() || null,
       text: field.value,
     };
+    // The open list marks what is chosen, and stays under a box that may have grown.
+    chooser.popup.redraw();
+    chooser.told(keysOf(change.value), received);
     config.onValueChange?.(change);
     config.onChange?.(change);
   }
@@ -336,10 +362,11 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
     else field.focus();
   }
 
+  // Words are compared as written: another case or accent is another value.
   const keyFor = (value: unknown): string => {
-    if (isWord(value)) return wordKey(value.new);
+    if (isWord(value)) return `w:${value.new}`;
     if (typeof value === 'object' && value !== null) return recordKey(value);
-    return config.allow === 'words' ? wordKey(String(value)) : `r:${keyOf(value)}`;
+    return `${config.allow === 'words' ? 'w' : 'r'}:${keyOf(value)}`;
   };
   const keysOf = (all: unknown[]) => JSON.stringify(all.map(keyFor));
 
@@ -349,7 +376,8 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
     const waiting = !failed && items.some((item) => !item.isNew && item.record === null);
     if (!recheck || waiting) return;
     recheck = false;
-    if (failed === 'unavailable') report();
+    // Later, as a value written back while the component is updated would be lost.
+    if (failed === 'unavailable') queueMicrotask(() => failed === 'unavailable' && report());
   }
 
   /** Asks the application for the records of the identifiers not yet known. */
@@ -387,7 +415,7 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
           const record = records.find((other) => recordKey(other) === item.key);
           if (record === undefined) {
             failed = 'unavailable';
-            item.label = chooser.texts().unavailable;
+            item.lost = true;
           } else Object.assign(item, recordItem(record));
         }
         verdict();
@@ -409,6 +437,7 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
 
   /** A value of the application. */
   function set(value: unknown[] | undefined): void {
+    chooser.late();
     recheck = false;
     items = (Array.isArray(value) ? value : []).map((each: unknown) => {
       if (isWord(each)) return wordItem(each.new);
@@ -428,6 +457,8 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
     resolve();
   }
 
+  /** The arrow that points to the tags, which come before the field. */
+  const back = () => (getComputedStyle(container).direction === 'rtl' ? 'ArrowRight' : 'ArrowLeft');
   const select = () => config.mode === 'select';
   const marks = () => config.separators || [','];
   const separates = (text: string) =>
@@ -494,7 +525,9 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
       if (event.ctrlKey || event.metaKey || config.disabled) return;
       // The Enter that ends a composition is not one of the component.
       if (event.isComposing || event.keyCode === 229) return;
-      const atStart = !field.value && (key === 'Backspace' || key === 'ArrowLeft');
+      // A held Backspace stops at the text, and Alt with an arrow is of the browser.
+      const atStart =
+        !field.value && !event.altKey && (key === 'Backspace' ? !event.repeat : key === back());
       if (atStart && items.length) {
         event.preventDefault();
         chooser.popup.close();
@@ -519,19 +552,24 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
     const target = event.target as Element;
     const node = target.closest<HTMLElement>('.lu-tag');
     // A field or a button of the content of a tag keeps its keys.
-    if (!node || (target.closest('.lu-tag__label') && target.matches(CONTROLS))) return;
+    if (!node || event.altKey || (target.closest('.lu-tag__label') && target.matches(CONTROLS)))
+      return;
     const index = Number(node.dataset.index);
+    const previous = back();
     const moves: Record<string, number> = {
-      ArrowLeft: Math.max(0, index - 1),
-      ArrowRight: index + 1,
+      [previous]: Math.max(0, index - 1),
+      [previous === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft']: index + 1,
       Home: 0,
       End: items.length - 1,
       Enter: -1,
       Escape: -1,
     };
     if (event.key === 'Delete' || event.key === 'Backspace') {
-      drop(index);
-      focusTag(Math.min(index, items.length - 1));
+      // One tag for each press of the key.
+      if (!event.repeat) {
+        drop(index);
+        focusTag(Math.min(index, items.length - 1));
+      }
     } else if (event.key in moves) focusTag(moves[event.key]);
     else return;
     event.preventDefault();
@@ -552,7 +590,8 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
     /** A value of a form, which wins over what the person chose. */
     write(value: unknown[] | null): void {
       received = keysOf(value || []);
-      set(value || []);
+      // A reset of the form writes its default before the field resets itself.
+      set((initial = value || []));
     },
     update(next: TagConfig): void {
       config = normalize({ ...next, mode: next.mode || 'lookup' });
@@ -568,15 +607,20 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
       // A copy: the application may change its own list in place.
       if (!started) initial = next.value?.slice();
       started = true;
-      for (const each of next.value || []) if (each && typeof each === 'object') rename(each);
+      for (const each of next.value || []) {
+        if (each && typeof each === 'object' && !isWord(each)) rename(each);
+      }
       if (incoming !== received) {
         received = incoming;
         // The application giving back what it received changes nothing.
-        if (incoming !== undefined && incoming !== keysOf(delivered())) set(next.value);
+        if (!chooser.late(incoming) && incoming !== undefined && incoming !== keysOf(delivered()))
+          set(next.value);
         else paint();
         // A search alone cannot check records again, as in the Lookup.
       } else if (renewed && items.length && (config.find || config.options || !config.search)) {
-        for (const item of items) if (!item.isNew) item.record = null;
+        for (const item of items) {
+          if (!item.isNew) item.record = null;
+        }
         recheck = true;
         resolve();
       } else if (!finding && canResolve(before)) resolve();
@@ -588,6 +632,8 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
       removed.abort();
       chooser.destroy();
       list.remove();
+      more?.remove();
+      clearTimeout(fading);
       values.remove();
       live.remove();
       items = [];

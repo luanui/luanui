@@ -60,6 +60,9 @@ display zone.
 A time the clock skips is `impossible`, also when a picker or a paste gives it: it is shown as given. A time the clock shows twice uses the first one, or the second with
 `repeatedTime="second"`, and `ambiguous` is true.
 
+Editing the time of a moment that is on screen stays in the same occurrence of a repeated hour, whatever
+`repeatedTime` says. A `min` or `max` without offset that the clock skips still limits, as the clock would show it.
+
 ## Options
 
 Every option of the [Date Input](date-input.md) applies, with these differences:
@@ -76,6 +79,9 @@ Every option of the [Date Input](date-input.md) applies, with these differences:
 A date without a time is `incomplete`. Midnight is never assumed.
 
 If `isUnavailable` throws, `onError` is told and the reason is `failed`. A picker shows that time as unavailable.
+
+A function written in the markup is a new one at each update. A failure already told is not told again until the
+value changes.
 
 ## Formats
 

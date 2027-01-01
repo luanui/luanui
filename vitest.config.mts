@@ -1,4 +1,4 @@
-import { svelte } from '@sveltejs/vite-plugin-svelte';
+﻿import { svelte } from '@sveltejs/vite-plugin-svelte';
 import vue from '@vitejs/plugin-vue';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
@@ -28,7 +28,7 @@ export default defineConfig(({ mode }) => ({
       { test: { name: 'build', environment: 'node', include: ['tests/build/**/*.test.ts'] } },
       {
         // Found only by the tests of the adapter, which would reload the page in the middle of a run.
-        optimizeDeps: { include: ['@angular/forms'] },
+        optimizeDeps: { include: ['@angular/forms', 'react-dom/server', 'vue/server-renderer'] },
         plugins: [vue(), svelte({ configFile: false })],
         test: {
           name: 'browser',

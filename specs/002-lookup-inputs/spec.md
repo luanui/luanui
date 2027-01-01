@@ -310,7 +310,7 @@ by the developer. In each one, filter, choose, cancel and check the value delive
   |---------------------------|--------|
   | Lookup | 15 KB |
   | Tag Input | 17 KB |
-  | Both components | 19 KB |
+  | Both components | 19.5 KB |
   | Sub-search, in addition to the above | 4 KB |
 
 #### Sub-search
