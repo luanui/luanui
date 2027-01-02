@@ -37,15 +37,15 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The site is published at the root by luanui/luanui.github.io. Here is only the way to it.
       - run: |
           mkdir -p dist/moved/date-input dist/moved/date-time-input
           for page in index 404 date-input/index date-time-input/index; do
             cp playground/moved/index.html "dist/moved/$page.html"
           done
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist/moved
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
