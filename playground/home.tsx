@@ -4,7 +4,7 @@ import { calendar, clearButton, DateInput, dayShortcuts } from '../output/react/
 import { categories } from './components';
 import { Theming } from './docs';
 import { pathOf } from './paths';
-import { GettingStarted } from './start';
+import { BrowserSupport, GettingStarted } from './start';
 
 const principles = [
   ['One source', 'The same options, events and behavior in every framework.'],
@@ -67,6 +67,7 @@ export function Home() {
       </div>
 
       <GettingStarted />
+      <BrowserSupport />
 
       <section id="components">
         <h2>Components</h2>

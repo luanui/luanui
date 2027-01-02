@@ -504,6 +504,28 @@ table.doc {
   white-space: nowrap;
 }
 
+/* Six narrow columns, which also fit a phone without moving the page. */
+.browsers {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: center;
+  font-size: 0.8125rem;
+}
+.browsers th,
+.browsers td {
+  padding: 0.5rem 0.125rem;
+  overflow-wrap: anywhere;
+}
+.browsers th {
+  border-bottom: 1px solid var(--line);
+  vertical-align: bottom;
+}
+.note {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
 .tabs {
   display: flex;
   flex-wrap: wrap;

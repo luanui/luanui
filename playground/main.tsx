@@ -85,6 +85,7 @@ const accents = {
 };
 const homeSections = [
   ['start', 'Getting started'],
+  ['browsers', 'Browser support'],
   ['components', 'Components'],
   ['principles', 'Why LuanUI'],
   ['theming', 'Theming'],

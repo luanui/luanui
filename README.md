@@ -12,7 +12,7 @@ Accessible, open source UI components for Angular, React, Vue, Svelte and Web Co
 [![Built with Mitosis](https://img.shields.io/badge/built%20with-Mitosis-3b3bd8)](https://mitosis.builder.io/)
 ![Status: early development](https://img.shields.io/badge/status-early%20development-f59e0b)
 
-[Install](#install) · [Why LuanUI](#why-luanui) · [Components](#components) · [How it works](#how-it-works) · [Development](#development) · [Current spec](specs/001-date-time-inputs/spec.md)
+[Install](#install) · [Browser support](#browser-support) · [Why LuanUI](#why-luanui) · [Components](#components) · [How it works](#how-it-works) · [Development](#development) · [Current spec](specs/001-date-time-inputs/spec.md)
 
 </div>
 
@@ -35,6 +35,17 @@ Install the package of your framework:
 
 Then import the theme and the styles of each component you use. [Getting started](https://luanui.github.io/) has a short
 example for each framework, and the pages in [Components](#components) describe every option.
+
+## Browser support
+
+| Chrome | Edge | Firefox | Safari | Safari on iOS | Chrome on Android |
+| ------ | ---- | ------- | ------ | ------------- | ----------------- |
+| 123+   | 123+ | 125+    | 26+    | 26+           | 123+              |
+
+Tested with the Chromium, Firefox and WebKit engines: Edge and Chrome on Android use Chromium, Safari was tested
+through WebKit, and phones were only emulated. Older versions are not tested and may lack colors or fail, though some
+may work (Safari 18 in particular: everything passed in WebKit 18.2 except attaching files and signing, which could not
+be verified).
 
 ## Why LuanUI
 
