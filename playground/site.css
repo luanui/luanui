@@ -620,6 +620,12 @@ footer {
     display: block;
   }
 }
+/* Some phones zoom the page when a field with smaller text takes the focus, which cuts its side. */
+@media (pointer: coarse) {
+  .controls :is(select, input) {
+    font-size: 1rem;
+  }
+}
 @media (max-width: 24rem) {
   /* With large text, the header and the options take more lines instead of widening the page. */
   .top,
