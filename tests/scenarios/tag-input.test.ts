@@ -740,6 +740,9 @@ inSource('values, keys and updates of the tags', 'TagInput', (open) => {
   test('ignores a value written back late, so a newer tag stays', async () => {
     // Quiet: this application writes back only when told to, as one behind a server.
     const screen = await open({ allow: 'words', quiet: true });
+    // Still, as a page of a busy computer may stop for longer than a late value is waited for.
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now);
     await screen.focus();
     await screen.press('a{Enter}b{Enter}');
     await screen.set({ value: ['a'] });
@@ -749,8 +752,7 @@ inSource('values, keys and updates of the tags', 'TagInput', (open) => {
     expect(tags(screen)).toEqual(['c']);
     // After a while, a list it had delivered is what the application wants.
     await screen.press('d{Enter}e{Enter}');
-    const now = Date.now();
-    vi.spyOn(Date, 'now').mockReturnValue(now + 11_000);
+    vi.mocked(Date.now).mockReturnValue(now + 11_000);
     await screen.set({ value: ['c', 'd'] });
     expect(tags(screen)).toEqual(['c', 'd']);
   });

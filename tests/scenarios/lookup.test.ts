@@ -826,6 +826,9 @@ inSource('a value written back late to a Lookup', 'Lookup', (open) => {
   test('does not replace the record chosen after it', async () => {
     // Quiet: this application writes back only when told to, as one behind a server.
     const screen = await open({ options: two, mode: 'lookup', quiet: true });
+    // Still, as a page of a busy computer may stop for longer than a late value is waited for.
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now);
     await screen.focus();
     await screen.press('San');
     await screen.press('{ArrowDown}{Enter}');

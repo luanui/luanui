@@ -369,7 +369,9 @@ describe('messages', () => {
     // The frames stay real: a browser tells what is under a still pointer a while after a change.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const sending = show({ text: 'Sending', duration: 600 });
-    await userEvent.hover(find('.lu-toaster__content'));
+    // In its place at once: waiting for it to stop may take longer than the test on a busy computer.
+    for (const moving of document.getAnimations()) moving.finish();
+    await userEvent.hover(find('.lu-toaster__content'), { force: true });
     sending.update({ text: 'Still sending' });
     for (let frame = 0; frame < 60; frame++) await new Promise(requestAnimationFrame);
     vi.advanceTimersByTime(100_000);
