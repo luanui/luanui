@@ -268,7 +268,8 @@ export default function TimeSelect(props: TimeSelectProps) {
       incoming = echo ? state.known : receiveTime(props.value, props.valueFormat);
     } catch (error) {
       incoming = '?';
-      if (props.onError) props.onError(error);
+      // Once, as for the rules below: a format written in the markup is new at each update.
+      if (props.onError && state.received !== '?') props.onError(error);
     }
     const isNew = incoming !== state.received && incoming !== state.known;
     const current = isNew ? incoming : state.known;

@@ -98,7 +98,10 @@ export function readSide(text: string, config: RangeConfig): Side {
   if (!config.withTime) {
     const fields = parseFormat(config.format, config.resolveYear);
     const reading = guarded(() => readText(text, fields, config), failed, config.onError);
-    const written = readText(text, fields, { resolveYear: config.resolveYear }).value || '';
+    const written = guarded(
+      () => readText(text, fields, { resolveYear: config.resolveYear }).value || '',
+      '',
+    );
     return side(reading.value || '', reading.reason, written);
   }
   const fields = parseDateTimeFormat(config.format, config.resolveYear);
@@ -296,7 +299,11 @@ export function rangePicking(side: RangeSide): RangeChoosing {
       names = labels;
     },
     from: () => first,
-    title: () => (first ? names.end : names.start),
+    // A selected end is named by what it is, whichever is being chosen.
+    title: (date) =>
+      (date ? date === (first || from) || (!first && date !== to) : !first)
+        ? names.start
+        : names.end,
     reset() {
       first = side === 'end' ? from : '';
       hovered = first && to;

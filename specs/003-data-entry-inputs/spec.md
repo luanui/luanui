@@ -274,6 +274,10 @@ A patient sends a photo of a document from a phone.
 - **FR-023**: Without that function, files MUST take part in the form as in a native file input.
 - **FR-024**: Files already saved MUST be accepted as descriptions, with an identifier, a name, and an optional size and
   address.
+- **FR-024a**: When the value of the optional `resetKey` changes after the component is on the page, it MUST be emptied
+  as with an empty value, canceled and failed files included, uploads in progress MUST be aborted, and the application
+  MUST be told when the delivered value changes. A list delivered before the change and written back late MUST NOT bring
+  its files back.
 - **FR-025**: Previews MUST be released from memory when a file is removed or the component leaves the screen.
 - **FR-026**: Previews MUST NOT execute content from files.
 - **FR-027**: Developers MUST be able to ask for the camera on phones, the removal of location data and the reduction of
@@ -287,13 +291,14 @@ A patient sends a photo of a document from a phone.
 
   | What the application uses | Budget |
   |---------------------------|--------|
-  | Masked Input | 8 KB |
-  | Number Input | 10 KB |
-  | Attachment Input | 10 KB |
-  | Camera options, in addition to the above | 3 KB |
-  | All three components, without the camera options | 20 KB |
+  | Masked Input | 8.5 KB |
+  | Number Input | 10.5 KB |
+  | Attachment Input | 10.5 KB |
+  | Camera options, in addition to the above | 2.5 KB |
+  | All three components, without the camera options | 20.5 KB |
 
   The first targets (5, 5, 8 and 14 KB) were raised after measuring, as their assumption allowed: see the plan.
+  The Attachment Input was raised by 0.5 KB for `resetKey` in 0.1.1.
 
 ### Key Entities
 

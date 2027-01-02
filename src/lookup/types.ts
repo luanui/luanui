@@ -53,8 +53,8 @@ export interface SearchHost {
   multiple: boolean;
   config(): ChooserConfig;
   search: Search;
-  /** The text already typed. */
-  text(): string;
+  /** The text of the field. With `typed`, not the name of the chosen record. */
+  text(typed?: boolean): string;
   choose(records: LookupRecord[]): void;
   /** The buttons of the application for the sub-search, with what they act on. */
   actions(own: () => Pick<ActionContext, 'text' | 'search' | 'close'>): HTMLElement[];

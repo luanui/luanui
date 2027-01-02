@@ -119,13 +119,19 @@ export class App {
 The options are `text`, `title`, `kind`, `duration` in milliseconds (`0` keeps it), `action` and `data` for your
 template. On a server, nothing is kept.
 
+A message with an `action` stays until it is closed, as an error does, unless it has its own `duration`.
+
+Calls for the same message share it (see [Behavior](#behavior)). It is closed when every one of them has called its
+`close()`; calling it twice counts once, and a handle that was closed no longer updates the message. `update` from any
+of the others changes the one message. The close button and Escape close it at once.
+
 ## Options of the Toaster
 
 | Option | Default | Meaning |
 |--------|---------|---------|
 | `position` | `bottom-end` | `top`, `top-start`, `top-end`, `bottom`, `bottom-start` or `bottom-end` |
 | `limit` | 3 | Messages shown at the same time. The others wait |
-| `duration` | 5000 | Time of the messages without their own. Errors stay until closed |
+| `duration` | 5000 | Time of the messages without their own. Errors and messages with an action stay until closed |
 | `renderMessage` | Title and text | Content of each message |
 | `locale`, `texts` | The language of the browser | Names of the kinds and of the close button |
 | `rootClass` | None | Class of the region of the messages |
@@ -141,7 +147,8 @@ In Angular, import `ToastMessageTemplate`.
 ## Behavior
 
 - Messages are announced without taking the focus, and errors at once, even while they wait their turn.
-- Screen readers hear the title and the text. Without them, they hear what the template draws.
+- Screen readers hear the title and the text. Without them, they hear what the template draws. With an action, they
+  also hear its label.
 - A message whose `renderMessage` throws shows its title and text, and the error is reported to the page.
 - When a message with the focus leaves, the focus goes to the close button of the next one, or back to where it was.
 - The time stops while the pointer or the focus is on a message. Clicking a message does not take the focus.

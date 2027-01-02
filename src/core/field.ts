@@ -1,4 +1,4 @@
-﻿import { type Messages, messageFor } from './messages';
+import { type Messages, messageFor } from './messages';
 import type { Reason } from './reading';
 
 /** Holds what must be undone when a component leaves the page. */
@@ -18,6 +18,7 @@ export interface Link {
   inside?: boolean;
   /** What was delivered to the application and it has not written back, from the oldest. */
   owed?: string[];
+  owedAt?: number;
   /** The last value of the application, and whether it came back late. */
   heard?: string;
   late?: boolean;
@@ -65,6 +66,24 @@ export function hasLeft(container: Element | null | undefined, next: EventTarget
   );
 }
 
+const compose = (event: Event) => {
+  if ((event as InputEvent).isComposing) event.stopPropagation();
+  else if (event.type !== 'input') {
+    const done = { bubbles: true, inputType: 'insertText' };
+    event.target!.dispatchEvent(new InputEvent('input', done));
+  }
+};
+
+/**
+ * Leaves the text of an input method alone while it is composed, as rewriting it would corrupt it,
+ * and hands it over as one input when it is done. The listeners are on an element around the fields,
+ * and are added once, as the same function.
+ */
+export function holdComposition(box: HTMLElement): void {
+  box.addEventListener('input', compose, true);
+  box.addEventListener('compositionend', compose, true);
+}
+
 /** Tells the field when the focus leaves through another part of the component. */
 export function followFocus(container: HTMLElement, field: HTMLInputElement): void {
   container.addEventListener('focusout', (event) => {
@@ -91,6 +110,11 @@ export function isFinished(event: Event, field: HTMLInputElement): boolean {
   return finished ?? (field.getRootNode() as Document).activeElement !== field;
 }
 
+/** Whether the field has the focus of its page, even while another window is used. */
+export const isActive = (field: HTMLElement): boolean =>
+  // Inside a shadow root, the document only knows of its host.
+  (field.getRootNode() as Document).activeElement === field;
+
 /**
  * Writes the text in another form, as when the focus arrives, keeping what is selected. Some
  * browsers select or place the cursor before saying that the field has the focus.
@@ -99,11 +123,7 @@ export function keepSelection(field: HTMLInputElement, write: () => void): void 
   const { selectionStart, selectionEnd, value } = field;
   write();
   // A cursor at the end stays at the end. Only the focused field, which some browsers would focus.
-  if (
-    field.value !== value &&
-    selectionStart! < value.length &&
-    (field.getRootNode() as Document).activeElement === field
-  ) {
+  if (field.value !== value && selectionStart! < value.length && isActive(field)) {
     field.setSelectionRange(
       selectionStart,
       selectionEnd === value.length ? field.value.length : selectionEnd,

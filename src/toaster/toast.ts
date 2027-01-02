@@ -33,7 +33,7 @@ const texts = {
 const signs = { success: '✓', info: 'i', warning: '!', error: '✕' };
 
 // A message is never changed in place: a change makes a new object, which is what redraws it.
-let queue: ToastMessage[] = [];
+let queue: (ToastMessage & { open?: { calls: number } })[] = [];
 const views: View[] = [];
 /** The place made for messages of an application that has no Toaster. */
 let standing: View | undefined;
@@ -79,12 +79,25 @@ function show(given: string | ToastOptions, kind?: ToastKind): ToastHandle {
       other.action?.run === wanted.action?.run,
   );
   const id = same ? same.id : ++count;
+  // The calls that asked for the message and have not closed it.
+  const open = same?.open || { calls: 0 };
+  open.calls++;
   if (same) change(id, { ...wanted, count: same.count + 1 });
   else {
-    queue.push({ ...wanted, id, count: 1 });
+    queue.push({ ...wanted, id, count: 1, open });
     redraw();
   }
-  return { update: (next) => change(id, next), close: () => close(id) };
+  let closed = false;
+  return {
+    update(next) {
+      if (!closed) change(id, next);
+    },
+    close() {
+      // The last of them closes it.
+      if (!closed && !--open.calls) close(id);
+      closed = true;
+    },
+  };
 }
 
 const ofKind = (kind: ToastKind) => (text: string, options?: ToastOptions) =>
@@ -149,7 +162,6 @@ function createView(container: HTMLElement): View {
   // What lost the focus last. Events name only the host of what is in a shadow root.
   let left: HTMLElement | undefined;
   const leaving = (event: Event) => (left = event.composedPath()[0] as HTMLElement);
-  document.addEventListener('focusout', leaving, true);
 
   const labels = () => ({ ...texts[languageOf(config.locale)], ...config.texts });
 
@@ -158,8 +170,9 @@ function createView(container: HTMLElement): View {
     // From the last, as a window inside another covers it.
     const open = modals(document.querySelectorAll('*')).reverse();
     const top = open.find((dialog) => dialog.contains(focusAt(dialog))) || open[0];
-    // The component may be off the page, such as one a framework removes or keeps for later.
-    const home = top || (container.isConnected ? container : document.body);
+    // The component may be off the page, such as one a framework removes or keeps for later, or
+    // not shown, such as in a closed window.
+    const home = top || (container.getClientRects().length ? container : document.body);
     const focused = focusAt(region);
     const inside = region.contains(focused);
     // Shown again, so it comes above what has just opened.
@@ -195,17 +208,21 @@ function createView(container: HTMLElement): View {
     if (toggled || !region.isConnected) place(true);
   });
 
-  const watch = (root: Node) =>
+  const watch = (root: Node) => {
+    // Also what leaves the focus inside a shadow root, which the document does not hear of.
+    root.addEventListener('focusout', leaving, true);
     windows.observe(root === document ? document.body : root, {
       subtree: true,
       childList: true,
       attributeFilter: ['open'],
     });
+  };
 
   function run(item: Item): void {
     if (!item.left || item.held || item.timer) return;
     item.since = Date.now();
-    item.timer = setTimeout(() => close(item.message.id), item.left);
+    // A longer time, such as `Infinity`, would end at once.
+    item.timer = setTimeout(() => close(item.message.id), Math.min(item.left, 2e9));
   }
 
   function pause(item: Item): void {
@@ -290,7 +307,8 @@ function createView(container: HTMLElement): View {
       said.add(message);
       // What a template draws is read when the application gave no words.
       const drawn = !message.title && node?.querySelector('.lu-toaster__content')!.textContent;
-      const words = [labels()[message.kind], message.title, message.text || drawn];
+      const { title, text, action } = message;
+      const words = [labels()[message.kind], title, text || drawn, action?.label];
       const line = element('div', {}, words.filter(Boolean).join(': '));
       speaker.append(line);
       setTimeout(() => line.remove(), 1000);
@@ -318,11 +336,12 @@ function createView(container: HTMLElement): View {
         items.delete(id);
       }
       for (const message of visible) {
-        const look = JSON.stringify([config.locale, config.texts, !!config.renderMessage]);
+        const look = JSON.stringify([config.locale, config.texts, String(config.renderMessage)]);
         const old = items.get(message.id);
         if (old?.message === message && old.look === look) continue;
-        const left =
-          message.duration ?? (message.kind === 'error' ? 0 : Number(config.duration ?? 5000));
+        // An error, and a message with something to do, stay unless they have their own time.
+        const stays = message.kind === 'error' || message.action;
+        const left = message.duration ?? (stays ? 0 : Number(config.duration ?? 5000));
         const node = build(message);
         const focused = focusAt(region);
         const inside = old?.node.contains(focused);

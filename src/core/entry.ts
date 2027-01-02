@@ -1,6 +1,6 @@
 // What the fields drawn by controllers share: state, focus, form and extras. The Lookup has its own,
 // because it opens things.
-import { valueKey } from './codec';
+import { stillOwed, valueKey } from './codec';
 import { hearReset, isOn } from './field';
 import { type Addon, type AddonsLink, detachAddons, type PickerState, syncAddons } from './picker';
 import { applyStyle, type Style } from './style';
@@ -142,8 +142,9 @@ export function createEntry(container: HTMLElement, field: HTMLInputElement, hoo
  * A value may be written back late, as after a server, when the person has already typed more. Values
  * come back in the order they were given, so, while the person is in the field, one that was given and
  * has not come back yet is such an echo and is ignored. Any other value is applied, as is any value
- * given from outside the field. The limit: from inside the field, an application cannot choose for the
- * first time a value that the person has passed through and that it never wrote back.
+ * given from outside the field. The limit: from inside the field, an application cannot choose a value
+ * that the person has passed through and never had written back, until some time after the last
+ * delivery (see `stillOwed`). The empty value stays owed.
  */
 export function createSync(
   set: (value: unknown) => void,
@@ -157,6 +158,7 @@ export function createSync(
   let edited = false;
   // What was delivered before the current value, and may still come back.
   let pending: string[] = [];
+  let pendingAt = 0;
   const take = (value: unknown) => {
     edited = false;
     pending = [];
@@ -176,6 +178,7 @@ export function createSync(
       }
       // Also while the person is in another window, which the focus events take for leaving.
       const inside = box.contains((box.getRootNode() as Document).activeElement);
+      pending = stillOwed(pending, pendingAt);
       const late = inside ? pending.indexOf(incoming) : -1;
       // The older ones will not come anymore.
       if (late >= 0) pending.splice(0, late + 1);
@@ -191,6 +194,8 @@ export function createSync(
     },
     /** Called before what the person does changes the value. */
     edited(): void {
+      pending = stillOwed(pending, pendingAt);
+      pendingAt = Date.now();
       if (edited) {
         const before = valueKey(delivered());
         // Nothing to wait for when the application already has it and no other is on the way.

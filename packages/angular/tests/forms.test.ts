@@ -1,7 +1,14 @@
 // Angular's own packages are finished by the compiler when the Angular CLI is not used.
 import '@angular/compiler';
-import { ChangeDetectorRef, Component, createComponent, inject, type Type } from '@angular/core';
-import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import {
+  ChangeDetectorRef,
+  Component,
+  createComponent,
+  inject,
+  type Type,
+  ViewEncapsulation,
+} from '@angular/core';
+import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { createApplication } from '@angular/platform-browser';
 import { afterEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
@@ -50,13 +57,14 @@ async function open<Host>(type: Type<Host>) {
     await app.whenStable();
   };
   await settle();
-  const field = hostElement.querySelector<HTMLInputElement>('.lu-date-input__field')!;
+  const view: ParentNode = hostElement.shadowRoot || hostElement;
+  const field = view.querySelector<HTMLInputElement>('.lu-date-input__field')!;
   const press = async (keys: string) => {
     field.focus();
     await userEvent.keyboard(keys);
     await settle();
   };
-  return { host: component.instance, field, press, settle };
+  return { host: component.instance, view, field, press, settle };
 }
 
 @Component({
@@ -368,4 +376,99 @@ test('a form control works with the Time Range and the Signature Input', async (
   expect(host.signed.value).toBeNull();
   // Beside the error of Angular's own `required`.
   expect(host.signed.errors).toMatchObject({ signature: 'required' });
+});
+
+const buttoned = {
+  imports: [
+    MaskedInput,
+    MaskedInputForms,
+    NumberInput,
+    NumberInputForms,
+    Lookup,
+    LookupForms,
+    TagInput,
+    TagInputForms,
+    AttachmentInput,
+    AttachmentInputForms,
+    ReactiveFormsModule,
+  ],
+  template: `<form [formGroup]="group">
+    <lu-masked-input formControlName="mask" mask="000" />
+    <lu-number-input formControlName="number" locale="en-US" />
+    <lu-lookup formControlName="lookup" [options]="options" />
+    <lu-tag-input formControlName="tags" [options]="options" />
+    <lu-attachment-input formControlName="files" />
+    <button type="reset">reset</button>
+  </form>`,
+};
+
+@Component({ selector: 'test-button', ...buttoned })
+class Buttoned {
+  options = options;
+  group = new FormGroup({
+    mask: new FormControl('123'),
+    number: new FormControl('72.50'),
+    lookup: new FormControl(1),
+    tags: new FormControl([1]),
+    files: new FormControl([{ id: 1, name: 'a.pdf' }]),
+  });
+}
+
+@Component({
+  selector: 'test-shadow',
+  encapsulation: ViewEncapsulation.ShadowDom,
+  ...buttoned,
+})
+class Shadowed extends Buttoned {}
+
+test.each([
+  ['', Buttoned],
+  [' inside a shadow root', Shadowed],
+])('the reset button of a form%s leaves the controls untouched', async (_where, type) => {
+  const { host, view, field, press, settle } = await open(type);
+  const reset = async () => {
+    view.querySelector<HTMLButtonElement>('button[type=reset]')!.click();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await settle();
+    return Object.values(host.group.controls).filter((control) => control.dirty).length;
+  };
+  expect(await reset()).toBe(0);
+  field.select();
+  await press('456');
+  expect(host.group.controls.mask.dirty).toBe(true);
+  expect(await reset()).toBe(0);
+  // What is typed afterwards is still told to the form.
+  field.select();
+  await press('789');
+  expect(host.group.controls.mask.value).toBe('789');
+});
+
+@Component({
+  selector: 'test-records',
+  imports: [AttachmentInput, AttachmentInputForms, ReactiveFormsModule],
+  template: '<lu-attachment-input [formControl]="files" [resetKey]="record" />',
+})
+class Records {
+  readonly view = inject(ChangeDetectorRef);
+  record = 1;
+  files = new FormControl([{ id: 1, name: 'a.pdf' }]);
+}
+
+test('a form control keeps the files it is given together with another resetKey', async () => {
+  const { host, view, settle } = await open(Records);
+  const names = () =>
+    Array.from(view.querySelectorAll('.lu-attachment-input__name'), (node) => node.textContent);
+  host.files.setValue([{ id: 2, name: 'b.pdf' }]);
+  host.record = 2;
+  await settle();
+  expect(names()).toEqual(['b.pdf']);
+  expect(host.files.value).toEqual([{ id: 2, name: 'b.pdf' }]);
+  // Later, the key alone empties the input, and the control hears of it.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  host.record = 3;
+  host.view.markForCheck();
+  await settle();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(names()).toEqual([]);
+  expect(host.files.value).toEqual([]);
 });

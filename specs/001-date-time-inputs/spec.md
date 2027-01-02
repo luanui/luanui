@@ -480,11 +480,11 @@ with the wheels.
   |---------------------------|--------|
   | Date Input with typing only | 9.5 KB |
   | Time Input, complete | 11 KB |
-  | Time Select, complete | 14.5 KB |
+  | Time Select, complete | 15 KB |
   | Date Input, complete: with calendar and wheels | 16 KB |
-  | Date Time Input, complete | 19.5 KB |
-  | Date Range Input, complete | 23 KB |
-  | All five components | 34 KB |
+  | Date Time Input, complete | 20 KB |
+  | Date Range Input, complete | 23.5 KB |
+  | All five components | 35 KB |
 
   Some were raised, by 0.5 to 2 KB, for the fixes of 0.1.1.
 

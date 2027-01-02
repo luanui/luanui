@@ -10,6 +10,7 @@ import {
   jsDate,
   timestamp,
 } from '../../src/formats/index';
+import '../../src/styles/wheels.css';
 import { inReact, type Screen } from './run';
 
 const stored = '2026-12-24T17:30:00Z';
@@ -425,6 +426,46 @@ inReact(
       expect(sent()).toBe('');
     });
 
+    test('what a failing rule refused is checked again without typing', async () => {
+      const fail = () => {
+        throw new Error('holidays not loaded');
+      };
+      const screen = await open({ isUnavailable: fail });
+      await screen.press('241220262200');
+      await screen.set({ isUnavailable: () => false });
+      expect(last(screen)?.value).toBe('2026-12-25T01:00:00Z');
+    });
+
+    test('a year rule that fails refuses the value and keeps the field', async () => {
+      const onError = vi.fn();
+      const fail = () => {
+        throw new Error('no century');
+      };
+      const format = 'dd/MM/yy HH:mm';
+      const screen = await open({ format, resolveYear: fail, onError, picker: wheels() });
+      await screen.press('2412262200');
+      expect(last(screen)).toMatchObject({ value: null, reason: 'failed' });
+      expect(onError).toHaveBeenCalled();
+      screen.field.select();
+      await screen.paste('2026-12-25T10:00:00');
+      expect(screen.field.value).toBe('25/12/26 10:00');
+      await screen.set({ resolveYear: (year: number) => 2000 + year });
+      expect(last(screen)?.value).toBe('2026-12-25T13:00:00Z');
+    });
+
+    test('a new typing format does not turn a refused day into another one', async () => {
+      const screen = await open({ max: '2026-01-01' });
+      await screen.press('050620261000');
+      await screen.set({ format: 'MM/dd/yyyy HH:mm', max: '2027-01-01' });
+      expect(screen.field.value).toBe('06/05/2026 10:00');
+      expect(last(screen)?.value).toBe('2026-06-05T13:00:00Z');
+      // A date that does not exist stays as written.
+      screen.field.select();
+      await screen.press('023120261000');
+      await screen.set({ max: '2027-02-01' });
+      expect(screen.field.value).toBe('02/31/2026 10:00');
+    });
+
     test('a time chosen before the day waits for it', async () => {
       const screen = await open({ picker: calendar({ closeOnSelect: true }) });
       await openPicker(screen);
@@ -574,8 +615,11 @@ inReact(
     });
 
     test('has no accessibility violation', async () => {
-      const screen = await open({ showZone: true, required: true });
+      const screen = await open({ showZone: true, required: true, describedBy: 'hint' });
       screen.field.setAttribute('aria-label', 'Appointment');
+      const zone = screen.root.querySelector('.lu-date-input__zone')!;
+      expect(screen.field.getAttribute('aria-describedby')).toBe(`hint ${zone.id}`);
+      screen.form.append(Object.assign(document.createElement('span'), { id: 'hint' }));
       const { violations } = await axe.run(screen.form, { runOnly: ['wcag2a', 'wcag2aa'] });
       expect(violations.map((violation) => violation.id)).toEqual([]);
     });
@@ -730,3 +774,19 @@ describe('at the edges of the clock, of the years and of the application', () =>
     'DateTimeInput',
   );
 });
+
+inReact(
+  'time wheels from right to left',
+  (start) => {
+    test('read from the hour on', async () => {
+      const screen = await start({ format: 'dd/MM/yyyy hh:mm a', picker: wheels() });
+      screen.form.dir = 'rtl';
+      await userEvent.click(screen.root.querySelector('.lu-date-input__button')!);
+      const left = (name: string) =>
+        screen.root.querySelector(`.lu-wheels__wheel--${name}`)!.getBoundingClientRect().left;
+      expect(left('h')).toBeLessThan(left('m'));
+      expect(left('m')).toBeLessThan(left('a'));
+    });
+  },
+  'DateTimeInput',
+);

@@ -1,8 +1,8 @@
-﻿// The list of the Time Select, following the select-only combobox pattern of WAI-ARIA.
+// The list of the Time Select, following the select-only combobox pattern of WAI-ARIA.
 // The focus stays in the field, which says which time is active.
 import type { Picker, PickerState } from '../core/picker';
 import { typeAhead } from '../core/time-list';
-import { element } from './dom';
+import { element, hearOutside } from './dom';
 
 export function timeList(): Picker {
   return {
@@ -12,6 +12,7 @@ export function timeList(): Picker {
       let active = -1;
       const search = typeAhead();
       let drawn = '';
+      let deaf: () => void;
       let from: unknown;
       const id = `lu-list-${Math.random().toString(36).slice(2, 8)}`;
       const box = element('div', { class: 'lu-time-list', role: 'listbox', id, popover: 'manual' });
@@ -31,7 +32,10 @@ export function timeList(): Picker {
         const below = at.bottom + 4;
         const above = at.top - height - 4;
         const top = below + height > innerHeight && above >= 0 ? above : below;
-        box.style.left = `${Math.max(4, Math.min(at.left, innerWidth - box.offsetWidth - 4))}px`;
+        const width = box.offsetWidth;
+        // From right to left, the right sides line up.
+        const left = getComputedStyle(field).direction === 'rtl' ? at.right - width : at.left;
+        box.style.left = `${Math.max(4, Math.min(left, innerWidth - width - 4))}px`;
         box.style.top = `${Math.max(4, Math.min(top, innerHeight - height - 4))}px`;
       }
 
@@ -100,6 +104,7 @@ export function timeList(): Picker {
         activate(current());
         addEventListener('scroll', place, true);
         addEventListener('resize', place);
+        deaf = hearOutside(container, close);
         state.onOpen?.();
       }
 
@@ -115,6 +120,7 @@ export function timeList(): Picker {
         field.removeAttribute('aria-activedescendant');
         removeEventListener('scroll', place, true);
         removeEventListener('resize', place);
+        deaf();
         state.onClose?.();
       }
 

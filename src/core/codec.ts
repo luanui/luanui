@@ -59,6 +59,16 @@ export function valueKey(value: unknown): string {
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
+/** How long after the last delivery what was delivered may still be written back. */
+const ECHO_TIME = 10_000;
+
+/**
+ * What was delivered and may still come back as an echo. After a while only the empty value may:
+ * taken as new, it would erase what is being written.
+ */
+export const stillOwed = <Key>(owed: Key[], since = 0): Key[] =>
+  Date.now() - since < ECHO_TIME ? owed : owed.filter((key) => !key);
+
 /** A time of day with no date and no zone. */
 export interface TimeParts {
   hour: number;

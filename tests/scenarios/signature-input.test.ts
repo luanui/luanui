@@ -172,12 +172,12 @@ describe('a signature input', () => {
     const [file] = screen.sent() as File[];
     expect([file.name, file.type]).toEqual(['signature.png', 'image/png']);
     expect(file.size).toBeGreaterThan(100);
-    expect(document.activeElement).toBe(screen.field);
+    expect(document.activeElement).toBe(screen.canvas);
     expect(screen.events.onFocus).toHaveBeenCalledTimes(1);
 
     // The person has finished when the component is left.
     expect(screen.events.onChange).not.toHaveBeenCalled();
-    screen.field.blur();
+    screen.canvas.blur();
     expect(screen.events.onChange).toHaveBeenCalledWith(screen.last());
     expect(screen.events.onBlur).toHaveBeenCalledTimes(1);
 
@@ -233,24 +233,24 @@ describe('a signature input', () => {
     await userEvent.keyboard('{Enter}');
     await settle();
     expect(screen.last()).toEqual({ value: null, reason: 'required' });
-    expect(document.activeElement).toBe(screen.field);
+    expect(document.activeElement).toBe(screen.canvas);
     expect(screen.events.onBlur).not.toHaveBeenCalled();
 
     draw(screen, ...LINE);
     // As a click in Safari, which gives no focus to buttons.
-    screen.field.blur();
+    screen.canvas.blur();
     screen.clear.click();
     await settle();
     expect(screen.last().value).toBeNull();
     expect(screen.status.textContent).toBe('Signature: not signed');
     expect(screen.hint()).toBe('Sign here.');
-    expect(document.activeElement).toBe(screen.field);
+    expect(document.activeElement).toBe(screen.canvas);
     // A real click leaves the focus in the component.
     draw(screen, ...LINE);
     draw(screen, ...OTHER);
     const blurred = screen.events.onBlur.mock.calls.length;
     await userEvent.click(screen.undo);
-    expect(document.activeElement).toBe(screen.field);
+    expect(document.activeElement).toBe(screen.canvas);
     expect(screen.events.onBlur).toHaveBeenCalledTimes(blurred);
   });
 
@@ -347,7 +347,7 @@ describe('a signature input', () => {
     // Each way keeps what was done in it.
     await userEvent.click(screen.toggle);
     expect(screen.last().value.method).toBe('drawn');
-    expect(document.activeElement).toBe(screen.field);
+    expect(document.activeElement).toBe(screen.canvas);
     await userEvent.click(screen.toggle);
     expect(screen.last().value.method).toBe('typed');
     await userEvent.click(screen.clear);
@@ -432,11 +432,15 @@ describe('a signature input', () => {
     // A click on the label gives the focus, without the chooser of files.
     const click = new MouseEvent('click', { bubbles: true, cancelable: true });
     label.dispatchEvent(click);
-    expect(document.activeElement).toBe(screen.field);
+    await settle();
+    expect(document.activeElement).toBe(screen.canvas);
     let opened: boolean | undefined;
     screen.form.addEventListener('click', (event) => (opened = !event.defaultPrevented));
+    screen.canvas.blur();
     await userEvent.click(label);
+    await settle();
     expect(opened).toBe(false);
+    expect(document.activeElement).toBe(screen.canvas);
 
     screen.set({ texts: { undo: 'Voltar' } });
     expect(screen.undo.textContent).toBe('Voltar');
@@ -679,6 +683,22 @@ describe('values of its own written back late, and options that arrive again', (
     expect(screen.clear.disabled).toBe(true);
   });
 
+  test('takes an earlier image of its own as new after a while, and never erases', () => {
+    const screen = open({ value: null });
+    draw(screen, ...OTHER);
+    screen.clear.click();
+    draw(screen, ...LINE);
+    const [first, , last] = told(screen);
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + 11_000);
+    // The image on screen keeps its lines, and an empty value does not erase them.
+    screen.set({ value: last });
+    screen.set({ value: null });
+    expect([screen.saved.hidden, screen.undo.disabled]).toEqual([true, false]);
+    screen.set({ value: first });
+    expect(screen.saved.hidden).toBe(false);
+  });
+
   test('does not show the invitation over the first line', () => {
     const screen = open();
     vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {});
@@ -688,5 +708,90 @@ describe('values of its own written back late, and options that arrive again', (
     // As React does on each render of the parent, such as one caused by `onFocus`.
     screen.set({ onFocus: () => {} });
     expect(screen.hint()).toBeNull();
+  });
+});
+
+describe('around the signature', () => {
+  test('lets a finger scroll over an area that a fieldset disables', async () => {
+    const screen = open();
+    const outer = document.body.appendChild(document.createElement('fieldset'));
+    outer.appendChild(document.createElement('fieldset')).append(screen.form);
+    screen.set({});
+    expect(screen.canvas.style.touchAction).toBe('none');
+    outer.disabled = true;
+    await settle();
+    expect(screen.canvas.style.touchAction).toBe('');
+    // Nor can a click focus it.
+    expect(screen.canvas.hasAttribute('tabindex')).toBe(false);
+    outer.disabled = false;
+    await settle();
+    expect(screen.canvas.style.touchAction).toBe('none');
+  });
+
+  test('gives the focus to the canvas, not to what chooses files', async () => {
+    const screen = open({ required: true, describedBy: 'hint' });
+    expect(screen.field.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.canvas.getAttribute('aria-describedby')).toBe('hint');
+    // Drawing shows no outline.
+    await userEvent.click(screen.canvas);
+    expect(document.activeElement).toBe(screen.canvas);
+    expect(screen.canvas.matches(':focus-visible')).toBe(false);
+    // By the keyboard, the outline is that of the area.
+    draw(screen, ...LINE);
+    screen.clear.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(document.activeElement).toBe(screen.canvas);
+    const outline = (node: Element) => getComputedStyle(node).outlineStyle;
+    expect([outline(screen.canvas.parentElement!), outline(screen.canvas)]).toEqual([
+      'solid',
+      'none',
+    ]);
+    // The browser still points at the field when the signature is missing.
+    screen.set({ invalid: true });
+    expect(screen.canvas.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.form.reportValidity()).toBe(false);
+    expect(document.activeElement).toBe(screen.field);
+    expect(await accessible(screen)).toEqual([]);
+    // Once, as the focus never left the component.
+    expect(screen.events.onFocus).toHaveBeenCalledTimes(1);
+  });
+
+  test('keeps the menu of a long press away from a line being drawn', () => {
+    const screen = open();
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {});
+    const menu = () =>
+      !screen.canvas.dispatchEvent(new Event('contextmenu', { bubbles: true, cancelable: true }));
+    expect(menu()).toBe(false);
+    pointer(screen, 'pointerdown', LINE[0], { type: 'touch' });
+    expect(menu()).toBe(true);
+  });
+
+  test('places the points where the pointer is, also inside something rotated', () => {
+    const screen = open({ lines: true });
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {});
+    screen.root.style.transform = 'rotate(90deg)';
+    const box = screen.canvas.getBoundingClientRect();
+    const scale = screen.canvas.clientWidth / 600;
+    // A quarter turn: what goes to the right on the canvas goes down on the page.
+    const at = (type: string, x: number, y: number) =>
+      screen.canvas.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 1,
+          clientX: box.left + box.width / 2 - (y - 120) * scale,
+          clientY: box.top + box.height / 2 + (x - 300) * scale,
+          bubbles: true,
+        }),
+      );
+    at('pointerdown', 100, 60);
+    at('pointermove', 500, 60);
+    at('pointerup', 500, 60);
+    const [line] = screen.last().value.lines;
+    for (const [got, wanted] of [
+      [line[0], [100, 60]],
+      [line[1], [500, 60]],
+    ]) {
+      expect(Math.abs(got[0] - wanted[0])).toBeLessThan(5);
+      expect(Math.abs(got[1] - wanted[1])).toBeLessThan(5);
+    }
   });
 });

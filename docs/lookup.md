@@ -93,7 +93,9 @@ On phones the search takes the whole screen. `fullScreen={false}` turns that off
 `reason` is `unchosen`, `unavailable` (the record was not found, and its identifier is kept) or `failed`.
 
 A value you write back late, as after a server, does not replace a newer choice: while the person is in the component,
-a value that it delivered and has not had back yet is ignored.
+a value that it delivered and has not had back yet is ignored. This holds for ten seconds after the last change. Later,
+any value you give is shown; only an empty one that was delivered may still be ignored, so that a late answer never
+erases what is being typed.
 
 ## Templates
 

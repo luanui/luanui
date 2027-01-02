@@ -4,6 +4,13 @@ The packages are on npm as `@luanui/<framework>`.
 
 ## 0.1.1 (2027-01-01)
 
+### Added
+
+- The supported browsers, in the READMEs and on the site.
+- Attachment Input: optional `resetKey`. When it changes, the input is emptied and uploads in progress are aborted.
+- React: `@luanui/react/formats`, `@luanui/react/pickers` and `@luanui/react/addons` have no `'use client'` mark, so a
+  Server Component can call them. The main entry gives the same functions, as before.
+
 ### Behavior changes
 
 - With `step` above 1, a time with seconds is refused as `off-interval` by the Time Input, the Time Range and the Time
@@ -15,6 +22,23 @@ The packages are on npm as `@luanui/<framework>`.
 - `onSearchClose` is called before the change that a choice in the sub-search makes.
 - The buttons of each side of a period are named after it, such as "Choose a date: Start", and `PickerState` has a new
   optional `side` field with that name.
+- Toast: calls for the same message share it, and it closes only when every one of them has called its `close()`. The
+  close button and Escape still close it at once. A handle that was closed no longer updates the message.
+- Toast: a message with an action stays until closed, unless it has its own `duration`, and screen readers hear the
+  label of the action.
+- Date Time and Date Range: the zone shown by `showZone` is part of the description of the fields.
+- A value written back late is recognized as such for ten seconds after the last change. Later, a value that the person
+  had passed through is shown when the application sets it; only a late empty value is still ignored.
+- Signature Input: the focus goes to the drawing area, not to the hidden file input, which screen readers no longer
+  offer as a button to choose a file.
+- Text being composed by an input method is read once the composition ends, in the date and time fields.
+- A time shown by the wheels for a value that is not in the list is `--:--` until a time is chosen.
+- A time of `min` or `max` written without the leading zero, such as `9:00`, now applies.
+- The days of a period calendar are also named after the side being chosen, the two ends of the period after what they
+  are, and `renderDay` is told that both ends are selected.
+- On phones and tablets, the list of the Time Select, the Lookup and the Tag Input closes when the page is tapped outside.
+- Schedule: the column selector has at least 16 pixels, so that iOS does not zoom the page.
+- A Toaster inside a closed dialog or a hidden container shows its messages on the page.
 
 ### Fixed
 
@@ -32,6 +56,27 @@ The packages are on npm as `@luanui/<framework>`.
 - React type declarations work with the first `@types/react` of React 18, and an application using Vue no longer keeps
   the components it does not import.
 - The packages have keywords, a home page and a place to report bugs.
+- React 19: the Attachment Input without `upload` did not send the chosen files with the form. This is also in 0.1.0.
+- Tag Input: the list says that several records can be chosen.
+- Schedule: an appointment is no longer described by the same text as its name.
+- Svelte: the components compile in an application that sets `runes: true` for every file.
+- A `resolveYear` or a `valueFormat` that fails no longer removes the field or makes it draw forever.
+- Dates and times: a new `format` no longer rereads a refused date, a refused value is checked again once the rule
+  answers, arrows skip what is unavailable, wheels from right to left and events of the calendar lists that reached the
+  form.
+- Lookup and Tag Input: text of the sub-search, disabled `fieldset`, endless requests, late choices, clicks lost when
+  the tags fold and focus in `renderTag`.
+- Masked, Number, Attachment and Signature Inputs: right-to-left pages, cursor and selection, announcements, relative
+  addresses with a colon and a disabled `fieldset`.
+- Angular forms: a reset button no longer marks the controls dirty, also inside a shadow root.
+- Time Range: after a reset gives back a first value that is not a period, a later `null` empties it.
+- Data Table: where a click does not focus a checkbox, as in Safari, a `selected` written back late no longer unmarks
+  newer choices.
+- From right to left, the list of times, the calendar and wheels dialog and the list of the Lookup and the Tag Input
+  line up with the right side of the field.
+- React: what is typed as the component draws a new value or option is no longer overwritten by the old text.
+- Data Table, Schedule and Toast: disabled rows, held keys, media in cells, nested tables, late or older data,
+  `duration: Infinity` and focus inside a shadow root.
 
 ## 0.1.0
 

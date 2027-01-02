@@ -70,6 +70,20 @@ inReact('calendar', (start) => {
     expect(screen.last()?.value).toBe('2026-12-26');
   });
 
+  test('from right to left, lines up with the right side of the field, inside the window', async () => {
+    const screen = await start({ ...options, picker: calendar() });
+    screen.form.dir = 'rtl';
+    screen.form.style.cssText = 'width:360px;margin:0 auto';
+    const box = (node: Element) => node.getBoundingClientRect();
+    await open(screen);
+    expect(box(dialogOf(screen)).right).toBeCloseTo(box(screen.field).right, 0);
+    dialogOf(screen).close();
+    // Without room on its left, it stays inside the window.
+    screen.form.style.cssText = 'width:200px';
+    await open(screen);
+    expect(box(dialogOf(screen)).left).toBeCloseTo(4, 0);
+  });
+
   test('closing without choosing changes nothing', async () => {
     const screen = await start({ ...options, picker: calendar() });
     await open(screen);
@@ -125,7 +139,14 @@ inReact('calendar', (start) => {
 
   test('month and year can be chosen directly', async () => {
     const screen = await start({ ...options, picker: calendar() });
+    const heard = vi.fn();
+    screen.form.addEventListener('input', heard);
+    screen.form.addEventListener('change', heard);
     await open(screen);
+    // The lists are not fields of the form around the calendar.
+    find(screen, '.lu-calendar__month').dispatchEvent(new Event('input', { bubbles: true }));
+    find(screen, '.lu-calendar__month').dispatchEvent(new Event('change', { bubbles: true }));
+    expect(heard).not.toHaveBeenCalled();
     await choose(screen, '.lu-calendar__year', '1986');
     await choose(screen, '.lu-calendar__month', '2');
     expect(day(screen, '1986-02-24')).not.toBeNull();

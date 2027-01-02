@@ -75,7 +75,10 @@ function handling(options: PhotoOptions): PhotoHandling {
         return unchanged;
       }
       const scale = Math.min(1, (maxSide || Infinity) / Math.max(image.width, image.height));
-      if (scale === 1 && !removeLocation) return unchanged;
+      if (scale === 1 && !removeLocation) {
+        image.close();
+        return unchanged;
+      }
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(image.width * scale));
       canvas.height = Math.max(1, Math.round(image.height * scale));

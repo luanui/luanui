@@ -34,6 +34,18 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./formats": {
+      "types": "./dist/formats/index.d.ts",
+      "default": "./dist/formats/index.js"
+    },
+    "./pickers": {
+      "types": "./dist/pickers/index.d.ts",
+      "default": "./dist/pickers/index.js"
+    },
+    "./addons": {
+      "types": "./dist/addons/index.d.ts",
+      "default": "./dist/addons/index.js"
+    },
     "./theme.css": "./dist/theme.css",
     "./schedule.css": "./dist/schedule.css",
     "./signature-input.css": "./dist/signature-input.css",

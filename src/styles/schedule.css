@@ -88,6 +88,8 @@
   }
   .lu-schedule__select {
     flex: 1;
+    /* Under 16 pixels, iOS zooms the page when it takes the focus. */
+    font-size: max(1em, 1rem);
   }
   .lu-schedule__moving {
     padding: 0.5em 0.75em;
@@ -245,6 +247,10 @@
     border-radius: inherit;
     background: transparent;
     cursor: pointer;
+  }
+  .lu-schedule__open > span {
+    position: absolute;
+    inset: 0;
   }
   .lu-schedule__appointment[data-movable] .lu-schedule__open {
     cursor: grab;

@@ -255,6 +255,15 @@ describe('choosing both dates', () => {
     expect(range.pick('2026-01-03')).toBe('2026-01-01/2026-01-03');
   });
 
+  test('names the selected ends by what they are, whichever is being chosen', () => {
+    const range = choosing('start', '2026-01-02', '2026-01-05');
+    const named = () => ['01', '02', '05'].map((day) => range.title(`2026-01-${day}`));
+    expect(named()).toEqual(['Start', 'Start', 'End']);
+    range.pick('2026-01-04');
+    expect(named()).toEqual(['End', 'End', 'End']);
+    expect(range.title('2026-01-04')).toBe('Start');
+  });
+
   test('marks nothing without a start', () => {
     const range = choosing('end', '', '');
     const box = calendar();

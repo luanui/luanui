@@ -10,12 +10,14 @@ import {
   noteChange,
   noteShown,
   followFocus,
+  holdComposition,
   hasLeft,
   erasesForward,
   followReset,
   isFilled,
   isFinished,
   isOn,
+  momentOf,
   showReason,
   stopFollowing,
   takeChange,
@@ -142,7 +144,10 @@ export default function DateInput(props: DateInputProps) {
       // Kept when a function of the application fails.
       let problem: Reason | null = 'failed';
       let output: unknown = null;
+      // The date as typed, also when refused, to be written again if the format changes.
+      let draft = '';
       try {
+        draft = readText(written, fields, { resolveYear: props.resolveYear }).value || '';
         reading = readText(written, fields, state.rules);
         output = encode(
           reading.value || '',
@@ -157,7 +162,7 @@ export default function DateInput(props: DateInputProps) {
       const iso = problem ? '' : reading!.value || '';
       showReason(input, problem || '', props.messages, props.locale);
       // Before the state, because some targets react to each change at once.
-      noteShown(state.link, iso, written);
+      noteShown(state.link, iso, written, draft);
       state.text = written;
       state.reason = problem || '';
       state.submitted = formText(output, iso);
@@ -229,6 +234,7 @@ export default function DateInput(props: DateInputProps) {
     applyStyle(container, props.rootStyle);
     applyStyle(field, props.fieldStyle);
     followFocus(container, field);
+    holdComposition(container);
     state.refreshPicker();
     if (props.fieldRef) props.fieldRef(field);
     // After the framework has put the input on the page.
@@ -253,7 +259,8 @@ export default function DateInput(props: DateInputProps) {
         : decode(props.value, props.valueFormat, props.valueZone, state.formatting);
     } catch (error) {
       incoming = '?';
-      if (props.onError) props.onError(error);
+      // Once: a format written in the markup is new at each update.
+      if (props.onError && state.received !== '?') props.onError(error);
     }
     const isNew = incoming !== state.received && incoming !== state.known;
     const current = isNew ? incoming : state.known;
@@ -294,18 +301,23 @@ export default function DateInput(props: DateInputProps) {
       // A value of the application leaves nothing of the user to report.
       state.sent = '';
       noteChange(state.link, undefined);
-    } else if (!current && isRuleReason(state.reason) && field) {
-      // What the user wrote was refused by a rule, which may have changed.
+    } else if (!current && (state.reason === 'failed' || isRuleReason(state.reason)) && field) {
+      // What the user wrote was refused by a rule, which may have changed, also with the format.
+      // Without the rule of the century, there is no date to write again.
+      const typed = parseDate(momentOf(state.link) || '');
+      const rewritten = typed ? writeText(typed, fields) : state.text;
       let now: Reason | null = 'failed';
       try {
-        now = readText(state.text, fields, state.rules).reason;
+        const reading = readText(rewritten, fields, state.rules);
+        encode(reading.value || '', props.outputFormat, props.outputZone, state.formatting);
+        now = reading.reason;
       } catch {
         // Reported when the text is taken.
       }
       if (now !== state.reason) {
-        state.take(field, state.text);
+        state.take(field, rewritten);
         state.handleCommit();
-      }
+      } else state.text = rewritten;
     }
     state.refreshPicker();
   }, [

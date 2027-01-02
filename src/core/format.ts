@@ -1,4 +1,5 @@
 import { type CalendarDate, pad } from './calendar-date';
+import { guarded } from './guard';
 
 export interface Field {
   /** Day, month, year, hour of 24 and of 12, minute, second and half of the day. */
@@ -84,7 +85,10 @@ export function writeFields(values: Record<string, number | string>, fields: Fie
  */
 export const writable = (fields: Field[], year: number): Field[] =>
   fields.map((field) =>
-    field.century && field.century(year % 100) !== year ? { ...field, size: 0 } : field,
+    // A rule that fails leaves the year written, and is told when it is read.
+    field.century && guarded(() => field.century!(year % 100), year) !== year
+      ? { ...field, size: 0 }
+      : field,
   );
 
 /**
@@ -98,13 +102,15 @@ export function yearLimits(
   max?: string,
 ) {
   const century = fields.find((field) => field.century)?.century;
-  if (century) {
+  // A rule that fails limits nothing here. It is told when a typed year is read.
+  guarded(() => {
+    if (!century) return;
     const years = Array.from({ length: 100 }, (_, index) => century(index));
     const first = `${Math.min(...years)}-01-01`;
     const last = `${Math.max(...years)}-12-31`;
     if (!(min! > first)) min = first;
     if (!(max! < last)) max = last;
-  }
+  }, undefined);
   return {
     min,
     max,

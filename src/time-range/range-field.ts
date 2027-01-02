@@ -1,8 +1,16 @@
 // The Time Range: two times of a day typed or chosen, the period they make and its value.
-import { formText } from '../core/codec';
+import { formText, valueKey } from '../core/codec';
 import { editText } from '../core/edit';
 import { createReport, createSync } from '../core/entry';
-import { erasesForward, hasLeft, hearReset, isFinished, isOn, keepSelection } from '../core/field';
+import {
+  erasesForward,
+  hasLeft,
+  hearReset,
+  holdComposition,
+  isFinished,
+  isOn,
+  keepSelection,
+} from '../core/field';
 import { messageFor } from '../core/messages';
 import {
   type AddonsLink,
@@ -21,6 +29,7 @@ import { listTexts, listTimes } from '../core/time-list';
 import {
   checkTime,
   deliverTime,
+  limitTime,
   moveTime,
   parseTime,
   parseTimeFormat,
@@ -244,7 +253,7 @@ export function createTimeRange(container: HTMLElement) {
   function choices(side: Side) {
     const rules = limits();
     const parsed = fields();
-    const first = parseTime(config.min) || '';
+    const first = limitTime(config.min) || '';
     return (
       listTimes({ step: rules.step })
         .filter((time) => !checkTime(time, { min: config.min, max: config.max }))
@@ -359,7 +368,9 @@ export function createTimeRange(container: HTMLElement) {
     const { data, inputType } = event as InputEvent;
     const pasted = data?.length !== 1 && inputType?.[0] !== 'd';
     const edit = editText(side.text, field.value, caret, fields(), forward, wholeTime, pasted);
-    const changed = edit.text !== side.text;
+    // A picker puts a whole time, whose seconds the field may not show.
+    const whole = !inputType && parseTime(field.value);
+    const changed = whole ? whole !== side.time : edit.text !== side.text;
     field.value = edit.text;
     field.setSelectionRange(edit.caret, edit.caret);
     // A list left open would replace, on Enter, what was just written.
@@ -402,6 +413,7 @@ export function createTimeRange(container: HTMLElement) {
 
   const removed = new AbortController();
   const listening = { signal: removed.signal };
+  holdComposition(container);
   for (const side of sides) {
     side.field.addEventListener('input', (event) => typed(side, event), listening);
     side.field.addEventListener('keydown', (event) => pressed(side.field, event), {
@@ -443,7 +455,8 @@ export function createTimeRange(container: HTMLElement) {
       // As in the Time Input, a reset that changes nothing tells nothing.
       if (content() === before) return;
       // The `null` of an unfinished period, written back, is an echo that must not empty the fields.
-      own = true;
+      // An application that still has the first value writes nothing back, and its `null` empties.
+      own = valueKey(config.value) !== valueKey(sync.initial());
       report.change(change());
       report.commit();
     });

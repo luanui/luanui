@@ -300,6 +300,8 @@ In the wheels, Up and Down turn one value, and Page Up and Page Down turn five.
 - Use with a screen reader.
 ## Framework versions
 
+For the browsers, see [Browser support](../README.md#browser-support).
+
 | Framework | Supported | Tested with |
 |-----------|-----------|-------------|
 | React | 18 and later | 18.3 and 19.3 |

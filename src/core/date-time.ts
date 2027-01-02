@@ -170,8 +170,11 @@ export function partsOf(wall: string) {
   return { year, month, day, hour, minute, second };
 }
 
-/** Reads the text typed by the user. */
-export function readDateTime(text: string, fields: Field[], rules: DateTimeRules): Reading {
+/** Reads the text typed by the user. A rule of the century that fails gives `failed`. */
+export const readDateTime = (text: string, fields: Field[], rules: DateTimeRules): Reading =>
+  guarded(() => parseDateTime(text, fields, rules), reading(null, 'failed'), rules.onError);
+
+function parseDateTime(text: string, fields: Field[], rules: DateTimeRules): Reading {
   if (!text) return reading(null, null);
   const parts = splitText(text, fields);
   const at: Record<string, number> = { s: 0 };
@@ -228,7 +231,9 @@ export function writeMomentText(moment: number, zone: string): string {
   const offset = offsetAt(moment, zone);
   const hours = pad(Math.floor(Math.abs(offset) / 60), 2);
   const ahead = `${offset < 0 ? '-' : '+'}${hours}:${pad(Math.abs(offset) % 60, 2)}`;
-  return wallOf(moment, zone) + (zone === 'UTC' ? 'Z' : ahead);
+  // An offset has whole minutes. Where a very old one has seconds, the clock is written from the
+  // rounded offset, so that the text is still the same moment.
+  return wallOf(moment + offset * 60_000, 'UTC') + (zone === 'UTC' ? 'Z' : ahead);
 }
 
 /** The value of the application as ISO text in UTC. A value that cannot be read gives `?`. */

@@ -8,6 +8,7 @@ import { createElement, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { userEvent } from 'vitest/browser';
 import * as library from '../../output/react/src/index';
+import '../../output/webcomponent/src/index';
 import { settle as frames } from './entry-run';
 import '../../src/styles/theme.css';
 import '../../src/styles/date-input.css';
@@ -195,4 +196,56 @@ test('a value written back late does not replace what was typed since', async ()
   root.unmount();
   host.remove();
   expect(shown).toBe('24/12/202');
+});
+
+test('after a while, a date it had delivered is what the application wants', async () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const give = async (value: string | null) => {
+    root.render(
+      createElement(library.DateInput as (props: object) => never, { format: 'dd/MM/yyyy', value }),
+    );
+    await frames();
+  };
+  await give(null);
+  const field = host.querySelector('input')!;
+  field.focus();
+  await userEvent.keyboard('24122026{Backspace}5');
+  await frames();
+  const now = Date.now();
+  vi.spyOn(Date, 'now').mockReturnValue(now + 11_000);
+  await give('2026-12-24');
+  const taken = field.value;
+  field.focus();
+  field.setSelectionRange(10, 10);
+  await userEvent.keyboard('{Backspace}7');
+  vi.mocked(Date.now).mockReturnValue(now + 22_000);
+  await give(null);
+  const kept = field.value;
+  root.unmount();
+  host.remove();
+  vi.restoreAllMocks();
+  expect([taken, kept]).toEqual(['24/12/2026', '24/12/2027']);
+});
+
+test('after a while, a Web Component takes a date it had delivered', async () => {
+  // With a listener, the element notes what it tells.
+  const element = Object.assign(document.createElement('lu-date-input'), {
+    format: 'dd/MM/yyyy',
+    onValueChange: () => {},
+  }) as HTMLElement & { value?: string };
+  document.body.append(element);
+  await frames();
+  const field = element.querySelector('input')!;
+  field.focus();
+  await userEvent.keyboard('24122026{Backspace}5');
+  await frames();
+  const now = Date.now();
+  vi.spyOn(Date, 'now').mockReturnValue(now + 11_000);
+  element.value = '2026-12-24';
+  await frames();
+  const taken = field.value;
+  element.remove();
+  vi.restoreAllMocks();
+  expect(taken).toBe('24/12/2026');
 });

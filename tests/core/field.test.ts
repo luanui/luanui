@@ -4,6 +4,7 @@ import {
   erasesForward,
   followReset,
   hearReset,
+  holdComposition,
   isFinished,
   isOn,
   type Link,
@@ -121,4 +122,18 @@ test('typing inside a shadow root is not finished', () => {
   field.blur();
   expect(isFinished(new Event('input'), field)).toBe(true);
   host.remove();
+});
+
+test('what an input method composes is heard once, when it is done', () => {
+  const box = document.createElement('div');
+  const field = box.appendChild(document.createElement('input'));
+  const heard: string[] = [];
+  field.addEventListener('input', (event) => heard.push((event as InputEvent).inputType));
+  // A component drawn twice, as in React's strict mode.
+  holdComposition(box);
+  holdComposition(box);
+  field.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+  expect(heard).toEqual([]);
+  field.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+  expect(heard).toEqual(['insertText']);
 });

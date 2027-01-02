@@ -35,6 +35,17 @@ shown in an empty date or time field, its value and the names of its parts appea
 Give both options to have them in what the server renders. The value of a field with date and time also needs
 `displayZone`, and the names of the two fields of a period appear once on the page.
 
+## Browser support
+
+| Chrome | Edge | Firefox | Safari | Safari on iOS | Chrome on Android |
+| ------ | ---- | ------- | ------ | ------------- | ----------------- |
+| 123+   | 123+ | 125+    | 26+    | 26+           | 123+              |
+
+Tested with the Chromium, Firefox and WebKit engines: Edge and Chrome on Android use Chromium, Safari was tested
+through WebKit, and phones were only emulated. Older versions are not tested and may lack colors or fail, though some
+may work (Safari 18 in particular: everything passed in WebKit 18.2 except attaching files and signing, which could not
+be verified).
+
 ## Documentation
 
 Options, events, styles and keyboard use of every component: <https://github.com/luanui/luanui#components>

@@ -1,5 +1,6 @@
 // Less common paths: late answers, input methods, forms of others and lists near the edge.
 import { expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { subSearch, type SubSearchApi } from '../../src/lookup/sub-search';
 import { cities, inSource, settle, wait, type Person, type Screen } from './chooser-run';
 
@@ -82,6 +83,42 @@ inSource('corners of the Lookup', 'Lookup', (open) => {
     await screen.click(screen.field);
     expect(set('bottom')).toBe('auto');
     expect(parseFloat(set('top'))).toBeGreaterThan(0);
+  });
+
+  test('makes the chosen record active when a server answers', async () => {
+    const screen = await open({ search: async () => cities, delay: 0, value: cities[2] });
+    await screen.click(screen.field);
+    expect(screen.find('[data-active]').textContent).toBe('Recife');
+  });
+
+  test('takes an empty part as the end, whatever the server says', async () => {
+    const search = vi.fn(async ({ page }: { page: number }) => ({
+      records: page ? [] : cities.slice(0, 1),
+      // Ends the loop, so that a failure does not hang the test.
+      more: page < 20,
+    }));
+    const screen = await open({ search, delay: 0 });
+    screen.find('.lu-lookup__list').style.cssText = 'height: 300px; overflow: auto';
+    await screen.click(screen.field);
+    await wait(50);
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  test('tells nothing of a record created after it is removed, and fails on a wrong answer', async () => {
+    let choose!: (city: Person) => void;
+    const screen = await open({
+      options: cities,
+      allowCreate: true,
+      onCreate: (request: { choose: typeof choose }) => (choose = request.choose),
+    });
+    await screen.click(screen.field);
+    await screen.press('zzz{ArrowDown}{Enter}');
+    screen.remove();
+    choose(cities[0]);
+    expect(screen.events.onValueChange).toHaveLength(0);
+    const other = await open({ find: async () => ({}) as never, value: 1 });
+    expect(other.events.onError).toHaveLength(1);
+    expect(other.field.value).not.toContain('Loading');
   });
 
   test('loads until the list can scroll', async () => {
@@ -182,6 +219,61 @@ inSource('corners of the Lookup', 'Lookup', (open) => {
 });
 
 inSource('corners of the Tag Input', 'TagInput', (open) => {
+  test('keeps the focus of a control inside a tag that is drawn again', async () => {
+    const control = document.createElement('button');
+    control.type = 'button';
+    const screen = await open({
+      options: cities,
+      value: [1, 2],
+      renderTag: (city: Person) => (city.id === 2 ? control : city.name),
+    });
+    // Also where the document only knows of the host of the focused element.
+    const outer = document.body.appendChild(document.createElement('div'));
+    const shadow = outer.attachShadow({ mode: 'open' });
+    shadow.append(screen.form);
+    control.focus();
+    await screen.set({ size: 'small' });
+    expect(shadow.activeElement).toBe(control);
+    expect(screen.events.onBlur).toHaveLength(0);
+  });
+
+  test('folds the tags only after the press that took the focus away', async () => {
+    const screen = await open({ options: cities, value: [1, 2, 3, 4], maxVisible: 1 });
+    screen.root.style.width = '90px';
+    const style = document.body.appendChild(document.createElement('style'));
+    style.textContent = '.lu-tag { display: block }';
+    const below = screen.form.appendChild(document.createElement('button'));
+    below.type = 'button';
+    below.textContent = 'Below';
+    const clicked = vi.fn();
+    below.addEventListener('click', clicked);
+    await screen.click('.lu-tags__more');
+    await userEvent.click(below, { delay: 50 });
+    await settle();
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(tags(screen)).toHaveLength(1);
+  });
+
+  test('tells the application nothing after it is removed', async () => {
+    let choose!: (city: Person) => void;
+    const screen = await open({
+      options: cities,
+      actions: [
+        { label: 'New', run: (context: { choose: typeof choose }) => (choose = context.choose) },
+      ],
+    });
+    await screen.click('.lu-lookup__action');
+    screen.remove();
+    choose(cities[0]);
+    expect(screen.events.onAdd).toHaveLength(0);
+    expect(screen.events.onValueChange).toHaveLength(0);
+  });
+
+  test('fails on an answer that is not a list', async () => {
+    const screen = await open({ find: async () => ({}) as never, value: [1] });
+    expect(screen.events.onError).toHaveLength(1);
+  });
+
   test('ignores a late failure, and asks once for what is missing', async () => {
     const api = finder();
     const screen = await open({ find: api.find, value: [1] });

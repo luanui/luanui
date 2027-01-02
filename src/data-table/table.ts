@@ -1,5 +1,6 @@
 // The Data Table: a native table with one page of records, from a list or from a function of the
 // application, which it sorts, pages and lets the person mark.
+import { stillOwed } from '../core/codec';
 import { isOn } from '../core/field';
 import { applyStyle } from '../core/style';
 import { button, element } from '../pickers/dom';
@@ -18,7 +19,7 @@ export type DataTableConfig = DataTableProps;
 
 /** What has its own use inside a row or a title, content of the application included. */
 const CONTROLS =
-  'a[href], button, input, select, textarea, label, summary, dialog, [popover], [contenteditable], [role=button], [role=link], [role=checkbox], [role=switch], [role=menuitem], [tabindex]';
+  'a[href], button, input, select, textarea, label, summary, dialog, [popover], [contenteditable], audio[controls], video[controls], [role=button], [role=link], [role=checkbox], [role=switch], [role=menuitem], [tabindex]';
 
 /** A property of a record. A getter of the application that throws gives nothing. */
 function valueOf(row: TableRow, key: string): unknown {
@@ -86,6 +87,9 @@ export function createDataTable(container: HTMLElement) {
   const given: Record<string, string> = {};
   // The keys of the marked records, and the records that are known.
   const marked = new Map<RowKey, TableRow | undefined>();
+  // The choices told that the application has not given back yet, oldest first.
+  let owed: string[] = [];
+  let owedAt = 0;
   // Keys of the records, those that more than one has, and where they were last looked for.
   const seen = new Set<RowKey>();
   const twins = new Set<RowKey>();
@@ -298,7 +302,8 @@ export function createDataTable(container: HTMLElement) {
 
   // While a page is on its way the one on screen is the old one, so nothing is done with it.
   function activate(row: TableRow): void {
-    if (!loading) config.onRowActivate?.(row);
+    // A row is not a field, so a disabled fieldset around the table does not stop it by itself.
+    if (!loading && !container.closest('fieldset:disabled')) config.onRowActivate?.(row);
   }
 
   function mark(rows: TableRow[], on: boolean): void {
@@ -316,8 +321,13 @@ export function createDataTable(container: HTMLElement) {
 
   function tell(): void {
     draw();
+    const keys = [...marked.keys()];
+    // An application that never writes back does not need them all.
+    owed = stillOwed(owed, owedAt);
+    owedAt = Date.now();
+    if (owed.push(JSON.stringify(keys)) > 100) owed.shift();
     config.onSelectionChange?.({
-      keys: [...marked.keys()],
+      keys,
       rows: [...marked.values()].filter((row): row is TableRow => !!row),
     });
   }
@@ -669,12 +679,17 @@ export function createDataTable(container: HTMLElement) {
     config.onSortChange?.(sort);
     if (moved) config.onPageChange?.({ page, pageSize: size });
   });
+  // Some browsers, as Safari, do not focus what is clicked, and the focus says that a choice is of
+  // the person: see `selected`.
   head.addEventListener('change', (event) => {
-    if (event.target === all) mark(shown, all!.checked);
+    if (event.target !== all) return;
+    all!.focus();
+    mark(shown, all!.checked);
   });
 
   // Those of records that are not on screen, or no longer exist, included.
   clear.addEventListener('click', () => {
+    clear.focus();
     marked.clear();
     tell();
     status.textContent = texts().cleared;
@@ -684,8 +699,10 @@ export function createDataTable(container: HTMLElement) {
     const target = event.target as HTMLInputElement;
     const at = rowOf(target);
     // A table inside a cell has checkboxes of its own.
-    if (target.matches('.lu-data-table__select input') && target.closest('tbody') === body)
+    if (target.matches('.lu-data-table__select input') && target.closest('tbody') === body) {
+      target.focus();
       mark([shown[at]], target.checked);
+    }
   });
   body.addEventListener('click', (event) => {
     const target = event.target as Element;
@@ -737,8 +754,10 @@ export function createDataTable(container: HTMLElement) {
     };
     if (event.key in places) {
       (body.children[places[event.key]] as HTMLElement | undefined)?.focus();
-    } else if (event.key === 'Enter') activate(row);
-    else if (event.key === ' ' && isOn(config.selectable)) {
+    } else if (event.key === 'Enter') {
+      // A key held down activates once.
+      if (!event.repeat) activate(row);
+    } else if (event.key === ' ' && isOn(config.selectable)) {
       // Disabled also by a fieldset around the table.
       const box = body.children[at].querySelector('input')!;
       if (!box.matches(':disabled')) mark([row], !marked.has(idOf(row)!));
@@ -787,9 +806,16 @@ export function createDataTable(container: HTMLElement) {
       if (changed('page', next.page)) page = Math.max(1, Math.floor(Number(next.page)) || 1);
       if (changed('sort', next.sort)) sort = next.sort || null;
       if (changed('selected', next.selected)) {
-        const keys = next.selected || [];
-        for (const key of marked.keys()) if (!keys.includes(key)) marked.delete(key);
-        keys.forEach((key) => marked.set(key, marked.get(key)));
+        // Written back late, as after a server: while the person is in the table, an old choice does
+        // not replace the newer ones.
+        owed = stillOwed(owed, owedAt);
+        const at = container.contains(focused()) ? owed.indexOf(given.selected) : -1;
+        owed.splice(0, at < 0 ? owed.length : at + 1);
+        if (!owed.length) {
+          const keys = next.selected || [];
+          for (const key of marked.keys()) if (!keys.includes(key)) marked.delete(key);
+          keys.forEach((key) => marked.set(key, marked.get(key)));
+        }
       }
       applyStyle(container, next.rootStyle);
       container.setAttribute('data-narrow', next.narrow === 'stack' ? 'stack' : 'scroll');

@@ -57,8 +57,8 @@ export interface TimeSlots {
 export interface RangePicking {
   /** The start already chosen while the end is not, or an empty text. */
   from(): string;
-  /** Name of the date being chosen. */
-  title(): string;
+  /** Name of the date being chosen, or the one a day of the calendar has or would have. */
+  title(date?: string): string;
   reset(): void;
   /** Marks the cell of a day. */
   mark(cell: HTMLElement, date: string): void;

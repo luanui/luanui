@@ -51,6 +51,25 @@ inReact(
       expect(screen.changes).toEqual([]);
     });
 
+    // A phone moves no focus when plain text is tapped.
+    test('closes when a finger is lifted outside, not inside or after a scroll', async () => {
+      const screen = await open();
+      const touch = (target: Element, type: string, pointerType = 'touch') =>
+        target.dispatchEvent(
+          new PointerEvent(type, { pointerType, bubbles: true, composed: true }),
+        );
+      await userEvent.click(screen.field);
+      touch(list(screen), 'pointerup');
+      // A touch that scrolls the page is canceled, and the mouse moves the focus by itself.
+      touch(document.body, 'pointerdown');
+      touch(document.body, 'pointercancel');
+      touch(document.body, 'pointerup', 'mouse');
+      expect(isOpen(screen)).toBe(true);
+      touch(document.body, 'pointerup');
+      expect(isOpen(screen)).toBe(false);
+      expect(screen.field.getAttribute('aria-expanded')).toBe('false');
+    });
+
     test('choosing with the mouse is finishing', async () => {
       const onChange = vi.fn();
       const onOpen = vi.fn();
@@ -630,3 +649,38 @@ describe('resets, open lists and values written back', () => {
     'TimeSelect',
   );
 });
+
+inReact(
+  'time select, gaps of the third round',
+  (start) => {
+    const open = (more: Record<string, unknown> = {}) =>
+      start({ format: 'HH:mm', ...morning, ...more });
+
+    test('the wheel does not offer to replace a time that is not in the list', async () => {
+      const screen = await open({ picker: wheels(), value: '10:15' });
+      await userEvent.click(screen.root.querySelector('.lu-date-input__button')!);
+      const confirm = () => screen.root.querySelector<HTMLButtonElement>('.lu-wheels__confirm')!;
+      expect(confirm().disabled).toBe(true);
+      const wheel = screen.root.querySelector<HTMLElement>('.lu-wheels__wheel')!;
+      expect(wheel.textContent).toContain('--:--');
+      wheel.focus();
+      await userEvent.keyboard('{ArrowDown}');
+      expect(confirm().disabled).toBe(false);
+      expect(wheel.textContent).not.toContain('--:--');
+    });
+
+    test('from right to left, the list lines up with the right side of the field', async () => {
+      const screen = await open({ picker: timeList() });
+      screen.form.dir = 'rtl';
+      screen.form.style.cssText = 'width:300px;margin:0 auto';
+      await userEvent.click(screen.field);
+      const list = screen.root.querySelector<HTMLElement>('.lu-time-list')!;
+      // Wider than the field, as with the long texts of some lists.
+      list.style.width = '300px';
+      window.dispatchEvent(new Event('resize'));
+      const right = (node: Element) => Math.round(node.getBoundingClientRect().right);
+      expect(right(list)).toBe(right(screen.field));
+    });
+  },
+  'TimeSelect',
+);

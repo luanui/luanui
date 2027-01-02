@@ -4,7 +4,7 @@ export interface ToastOptions {
   text?: string;
   title?: string;
   kind?: ToastKind;
-  /** Milliseconds on the screen. `0` keeps it until closed, as errors are by default. */
+  /** Milliseconds on the screen. `0` keeps it until closed, as errors and messages with an action are. */
   duration?: number;
   action?: { label: string; run(): void };
   /** Anything the template of the application needs. */

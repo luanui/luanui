@@ -57,10 +57,10 @@
   .lu-data-table tbody tr:last-child > td {
     border-bottom: 0;
   }
-  .lu-data-table [data-align='center'] {
+  .lu-data-table__frame > table > * > tr > [data-align='center'] {
     text-align: center;
   }
-  .lu-data-table [data-align='end'] {
+  .lu-data-table__frame > table > * > tr > [data-align='end'] {
     text-align: end;
     font-variant-numeric: tabular-nums;
   }
@@ -200,33 +200,46 @@
 
   @container lu-table (max-width: 40rem) {
     /* Columns keep a readable width and the table scrolls. */
-    .lu-data-table[data-narrow='scroll'] td > .lu-data-table__value {
+    .lu-data-table[data-narrow='scroll'] > div > table > tbody > tr > td > .lu-data-table__value {
       width: max-content;
       max-width: 14em;
     }
-    .lu-data-table[data-narrow='scroll'] td[data-align='end'] > .lu-data-table__value {
+    .lu-data-table[data-narrow='scroll']
+      > div
+      > table
+      > tbody
+      > tr
+      > td[data-align='end']
+      > .lu-data-table__value {
       margin-inline-start: auto;
     }
 
     /* One record below another. The roles of the table are written on the elements. */
-    .lu-data-table[data-narrow='stack'] :is(table, caption, thead, tbody, td) {
+    .lu-data-table[data-narrow='stack'] > div > table,
+    .lu-data-table[data-narrow='stack'] > div > table > :is(caption, thead, tbody),
+    .lu-data-table[data-narrow='stack'] > div > table > tbody > tr > td {
       display: block;
     }
-    .lu-data-table[data-narrow='stack'] colgroup {
+    .lu-data-table[data-narrow='stack'] > div > table > colgroup {
       display: none;
     }
-    .lu-data-table[data-narrow='stack'] thead tr {
+    .lu-data-table[data-narrow='stack'] > div > table > thead > tr {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       border-bottom: 1px solid var(--lu-table-line);
     }
-    .lu-data-table[data-narrow='stack'] th {
+    .lu-data-table[data-narrow='stack'] > div > table > thead > tr > th {
       padding-block: 0.25em;
       border: 0;
     }
     /* Only the titles that do something are seen. */
-    .lu-data-table[data-narrow='stack'] th:not([data-sortable], .lu-data-table__select) {
+    .lu-data-table[data-narrow='stack']
+      > div
+      > table
+      > thead
+      > tr
+      > th:not([data-sortable], .lu-data-table__select) {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -235,18 +248,18 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
-    .lu-data-table[data-narrow='stack'] .lu-data-table__all {
+    .lu-data-table[data-narrow='stack'] > div > table > thead .lu-data-table__all {
       display: inline;
     }
-    .lu-data-table[data-narrow='stack'] tbody tr {
+    .lu-data-table[data-narrow='stack'] > div > table > tbody > tr {
       display: block;
       padding-block: 0.25em;
       border-bottom: 1px solid var(--lu-table-line);
     }
-    .lu-data-table[data-narrow='stack'] tbody tr:last-child {
+    .lu-data-table[data-narrow='stack'] > div > table > tbody > tr:last-child {
       border-bottom: 0;
     }
-    .lu-data-table[data-narrow='stack'] td {
+    .lu-data-table[data-narrow='stack'] > div > table > tbody > tr > td {
       display: grid;
       grid-template-columns: minmax(5em, 35%) minmax(0, 1fr);
       gap: var(--lu-space, 0.5rem);
@@ -254,13 +267,19 @@
       border: 0;
       text-align: start;
     }
-    .lu-data-table[data-narrow='stack'] td.lu-data-table__select {
+    .lu-data-table[data-narrow='stack'] > div > table > tbody > tr > td.lu-data-table__select {
       display: block;
     }
-    .lu-data-table[data-narrow='stack'] td.lu-data-table__select label {
+    .lu-data-table[data-narrow='stack']
+      > div
+      > table
+      > tbody
+      > tr
+      > td.lu-data-table__select
+      label {
       justify-content: flex-start;
     }
-    .lu-data-table[data-narrow='stack'] .lu-data-table__label {
+    .lu-data-table[data-narrow='stack'] > div > table > tbody > tr > td > .lu-data-table__label {
       display: block;
       font-weight: 600;
     }

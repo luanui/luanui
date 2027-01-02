@@ -76,6 +76,9 @@ Every option of the [Date Input](date-input.md) applies, with these differences:
 | `isUnavailable` | Receives the reading of the display zone, as `yyyy-MM-ddTHH:mm:ss` |
 | `repeatedTime`, `showZone`, `displayZone` | See above |
 
+The name of the zone shown by `showZone` is also part of the description of the field for screen readers, after
+`describedBy`. In the [Date Range Input](date-range-input.md) it describes both fields.
+
 A date without a time is `incomplete`. Midnight is never assumed.
 
 If `isUnavailable` throws, `onError` is told and the reason is `failed`. A picker shows that time as unavailable.

@@ -93,6 +93,8 @@ export interface AttachmentInputProps extends Omit<
 > {
   /** The files already saved. */
   value?: (SavedFile | Attachment)[] | null;
+  /** When it changes, the input is emptied, as with `value = null`. */
+  resetKey?: string | number;
   multiple?: boolean;
   /** As in the native input, such as `image/*,.pdf`. */
   accept?: string;

@@ -25,6 +25,9 @@ export function dialog(
   let locked = false;
   let events: PickerState;
 
+  // The controls of the picker are not fields of the form around it.
+  box.oninput = box.onchange = (event) => event.stopPropagation();
+
   /** Puts the top of the dialog where asked, or leaves it where it is, inside the window. */
   const fit = (top = box.offsetTop) => {
     const lowest = innerHeight - box.offsetHeight - 4;
@@ -36,7 +39,10 @@ export function dialog(
     const below = at.bottom + 4;
     const top =
       below + height > innerHeight && at.top - height - 4 >= 0 ? at.top - height - 4 : below;
-    const left = Math.max(4, Math.min(at.left, innerWidth - box.offsetWidth - 4));
+    const width = box.offsetWidth;
+    // From right to left, the right sides line up.
+    const start = getComputedStyle(field).direction === 'rtl' ? at.right - width : at.left;
+    const left = Math.max(4, Math.min(start, innerWidth - width - 4));
     box.style.setProperty('--lu-picker-left', `${left}px`);
     fit(top);
   };

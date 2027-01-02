@@ -458,3 +458,94 @@ test('a reset tells of the change after the form already holds it', async () => 
   form.remove();
   expect(seen).toEqual([['123', '123']]);
 });
+
+inSource('what is around the shape', 'MaskedInput', (open) => {
+  test('is written from left to right, and stays on the side of the page', async () => {
+    await import('../../src/styles/date-input.css');
+    const screen = await open({ mask: '(00) 0000-0000' });
+    screen.form.dir = 'rtl';
+    const style = getComputedStyle(screen.field);
+    // Left to right by itself, and with the sides of the page under the stylesheet.
+    expect([screen.field.dir, style.unicodeBidi, style.direction, style.textAlign]).toEqual([
+      'ltr',
+      'plaintext',
+      'rtl',
+      'right',
+    ]);
+  });
+
+  test('keeps the cursor when only the window is switched', async () => {
+    const screen = await open({
+      mask: '000000',
+      value: '123456',
+      displayFormat: () => '***456',
+    });
+    screen.field.focus();
+    await screen.settle();
+    screen.field.setSelectionRange(2, 2);
+    // What a browser does when the window is left and comes back: the field stays the active one.
+    screen.field.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    expect(screen.field.value).toBe('***456');
+    screen.field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect([screen.field.value, screen.field.selectionStart]).toEqual(['123456', 2]);
+  });
+
+  test('reports a rule of shapes that fails, and uses the first one', async () => {
+    const onError = vi.fn();
+    const shape = () => {
+      throw new Error('broken');
+    };
+    const screen = await open({ mask: ['00-00', '000000'], shape, onError });
+    await screen.press('1234');
+    expect(screen.field.value).toBe('12-34');
+    expect(onError).toHaveBeenCalled();
+  });
+
+  test('types over a full text of the shorter shape of a rule', async () => {
+    const shape = (raw: string) => (raw.startsWith('9') ? 1 : 0);
+    const screen = await open({ mask: ['000-000', '00000000'], shape, value: '123456' });
+    screen.select(1);
+    await screen.press('7');
+    expect(screen.field.value).toBe('173-456');
+  });
+
+  test('is disabled and required, and sends nothing, while the shape is loading', async () => {
+    const screen = await open({ mask: '', required: true });
+    const sent = () => [...new FormData(screen.form)];
+    expect([screen.field.required, sent()]).toEqual([true, []]);
+    // A value that is not shown yet is neither saved as empty nor reported as missing.
+    await screen.set({ value: '12' });
+    expect([screen.form.checkValidity(), sent()]).toEqual([true, []]);
+    await screen.set({ disabled: true });
+    expect(screen.field.disabled).toBe(true);
+    await screen.set({ disabled: false, mask: '00' });
+    expect([screen.field.required, screen.sent()]).toEqual([true, ['12']]);
+    await screen.set({ mask: '', readOnly: true });
+    expect([screen.field.readOnly, screen.field.value, sent()]).toEqual([true, '12', []]);
+  });
+});
+
+// What was delivered stops being waited for some time after the last delivery.
+test('after a while, takes a value it had delivered as new, but not the empty one', async () => {
+  const root = document.body.appendChild(document.createElement('div'));
+  const field = root.appendChild(document.createElement('input'));
+  const controller = createMaskedInput(root, field);
+  controller.update({ mask: '00-0' });
+  field.focus();
+  await userEvent.keyboard('123{Backspace}4');
+  expect(field.value).toBe('12-4');
+  const now = Date.now();
+  vi.spyOn(Date, 'now').mockReturnValue(now + 11_000);
+  controller.update({ mask: '00-0', value: '123' });
+  expect(field.value).toBe('12-3');
+  await userEvent.keyboard('{Backspace}');
+  vi.mocked(Date.now).mockReturnValue(now + 22_000);
+  await userEvent.keyboard('5');
+  vi.mocked(Date.now).mockReturnValue(now + 33_000);
+  // A `null` may be the answer to what was unfinished, and would erase what was typed since.
+  controller.update({ mask: '00-0', value: null });
+  expect(field.value).toBe('12-5');
+  controller.destroy();
+  root.remove();
+  vi.restoreAllMocks();
+});

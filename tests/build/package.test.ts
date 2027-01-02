@@ -1,6 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { compile } from 'svelte/compiler';
 import ts from 'typescript';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { bundle, entries, root } from '../../build/bundle.mjs';
@@ -282,6 +284,78 @@ test('the Angular package carries nothing of earlier builds', () => {
 
 test('the React package can be used in applications with server components', () => {
   expect(read('react/dist/index.js')).toMatch(/^["']use client["'];/);
+});
+
+// A bundler of server components takes a file with the mark for a reference that the server cannot
+// call. Node does not, so the files are read, and then run as a server resolves them.
+test('a Server Component can call what the React package offers apart', async () => {
+  const folder = `${root}packages/react/`;
+  const apart = ['formats', 'pickers', 'addons'];
+  const files = apart.map((name) => resolve(folder, `dist/${name}/index.js`));
+  // Grows while it is read, with what each file imports.
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    expect(text, file).not.toMatch(/["']use client["']|from\s*["']react/);
+    for (const [, path] of text.matchAll(/(?:from|import)\s*["'](\.[^"']*)["']/g)) {
+      const next = resolve(dirname(file), path);
+      if (!files.includes(next)) files.push(next);
+    }
+  }
+  const script = `import { aspNetDateTimeOffset, displayPattern, isoDate } from '@luanui/react/formats';
+import { byDevice, calendar, wheels } from '@luanui/react/pickers';
+import { clearButton } from '@luanui/react/addons';
+const day = isoDate.read('2026-12-24', 'UTC');
+console.log(JSON.stringify([
+  aspNetDateTimeOffset.write(day, 'UTC'),
+  displayPattern('dd/MM/yyyy')(day),
+  byDevice(wheels(), calendar()).type,
+  clearButton().type,
+]));`;
+  const printed = execFileSync(
+    process.execPath,
+    ['--conditions=react-server', '--input-type=module', '--eval', script],
+    { cwd: folder, encoding: 'utf8' },
+  );
+  expect(JSON.parse(printed)).toEqual([
+    '2026-12-24T00:00:00+00:00',
+    '24/12/2026',
+    'calendar',
+    'clear',
+  ]);
+
+  const made = (file: string) => import(/* @vite-ignore */ `${folder}dist/${file}`);
+  const main = await made('index.js');
+  for (const name of apart) {
+    const entry = await made(`${name}/index.js`);
+    for (const [given, value] of Object.entries(entry)) expect(value, given).toBe(main[given]);
+  }
+  const types = `import { isoDate, type DateCodec } from '@luanui/react/formats';
+import { calendar, type Picker } from '@luanui/react/pickers';
+import { clearButton } from '@luanui/react/addons';
+export const given: [DateCodec<string>, Picker, Picker] = [isoDate, calendar(), clearButton()];`;
+  expect(problemsOf('react', types, 'Bundler')).toEqual([]);
+  expect(problemsOf('react', types, 'NodeNext')).toEqual([]);
+}, 60_000);
+
+test('the example of Server Components of the React package has no type error', () => {
+  const example = read('react/README.md')
+    .split('```')
+    .find((block) => block.includes("from '@luanui/react/formats'"))!;
+  const text = `declare const row: { birthDate: string };\n${example.replace(/^js/, '')}`;
+  expect(problemsOf('react', text, 'Bundler')).toEqual([]);
+}, 60_000);
+
+// `compilerOptions: { runes: true }` of an application reaches the components of its packages.
+test('the Svelte package compiles in an application that asks for runes everywhere', () => {
+  const folder = `${root}packages/svelte/dist/`;
+  const components = readdirSync(folder, { recursive: true })
+    .map(String)
+    .filter((file) => file.endsWith('.svelte'));
+  expect(components.length).toBeGreaterThan(15);
+  for (const file of components) {
+    const text = read(`svelte/dist/${file}`);
+    expect(() => compile(text, { filename: file, runes: true }), file).not.toThrow();
+  }
 });
 
 // What npm shows and what a licence asks for, which are not in `dist`.

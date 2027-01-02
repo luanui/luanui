@@ -39,6 +39,13 @@
       border-color 0.15s,
       box-shadow 0.15s;
   }
+  /* A mask or a number reads from left to right, in the place that its page gives it: the field
+     keeps the sides of the page, and takes the order of the text from what is written. */
+  .lu-date-input:dir(rtl) [dir] {
+    text-align: right;
+    direction: inherit;
+    unicode-bidi: plaintext;
+  }
   .lu-date-input__field {
     flex: 1;
     min-width: 0;

@@ -124,6 +124,20 @@ inReact(
       expect(last(screen)?.reason).toBeNull();
     });
 
+    test('a year rule that fails refuses the period and keeps the fields', async () => {
+      const onError = vi.fn();
+      const fail = () => {
+        throw new Error('no century');
+      };
+      const screen = await open({ format: 'dd/MM/yy', resolveYear: fail, onError });
+      await type(screen, 0, '241226');
+      expect(last(screen)).toMatchObject({ value: null, reason: 'failed' });
+      expect(onError).toHaveBeenCalled();
+      await screen.set({ picker: calendar(), resolveYear: () => fail() });
+      await openPicker(screen);
+      expect(values(screen)).toEqual(['24/12/26', '']);
+    });
+
     test('a rule of the application that fails refuses the period', async () => {
       const onError = vi.fn();
       const fail = () => {
@@ -248,6 +262,12 @@ inReact(
       });
       expect(hidden(screen)).toEqual(['2026-12-24T11:00:00Z', '2026-12-24T12:30:00Z']);
       expect(screen.root.textContent).toContain('America/Sao_Paulo');
+      const zone = screen.root.querySelector('.lu-date-input__zone')!;
+      const described = Array.from(screen.root.querySelectorAll('input[type=text]'), (field) =>
+        field.getAttribute('aria-describedby'),
+      );
+      expect(zone.id).not.toBe('');
+      expect(described).toEqual([zone.id, zone.id]);
     });
 
     test('editing one side does not move the other at a clock change', async () => {
@@ -324,14 +344,25 @@ inReact(
       const onOpen = vi.fn();
       const onClose = vi.fn();
       const onChange = vi.fn();
-      const picker = calendar();
+      const selected = new Set<string>();
+      const renderDay = (info: { date: string; selected: boolean }) => {
+        if (info.selected) selected.add(info.date);
+        return null;
+      };
+      const picker = calendar({ renderDay });
       const screen = await open({ picker, value: january, onOpen, onClose, onChange });
       await openPicker(screen);
+      expect([...selected]).toEqual([january.start, january.end]);
+      expect(day(screen, january.start).getAttribute('aria-label')).toMatch(/, Start$/);
+      expect(day(screen, january.end).getAttribute('aria-label')).toMatch(/, End$/);
       expect(onOpen).toHaveBeenCalled();
       expect(between(screen)).toHaveLength(9);
       await userEvent.click(day(screen, '2026-01-05'));
       await screen.settle();
       expect(between(screen)).toEqual([]);
+      // The day chosen is the start, and the others are now offered as the end.
+      expect(document.activeElement!.getAttribute('aria-label')).toMatch(/, Start$/);
+      expect(day(screen, '2026-01-08').getAttribute('aria-label')).toMatch(/, End$/);
       await userEvent.hover(day(screen, '2026-01-08'));
       expect(between(screen)).toEqual(['2026-01-06', '2026-01-07']);
       await userEvent.click(day(screen, '2026-01-08'));

@@ -84,6 +84,17 @@ inEveryTarget('an attachment input', 'AttachmentInput', (open) => {
     expect(new FormData(screen.form).getAll('entry-saved')).toEqual(['7']);
     await screen.set({ value: [{ id: 8, name: 'other.pdf' }] });
     expect(names(screen)).toEqual(['other.pdf']);
+    await screen.set({ resetKey: 'next' });
+    expect(names(screen)).toEqual([]);
+    expect(screen.last().value).toEqual([]);
+    // With the next key, the application gives the files of what it shows now, which is not a change.
+    const told = screen.events.onValueChange.length;
+    await screen.set({ resetKey: '1', value: [{ id: 9, name: 'new.pdf' }] });
+    expect(names(screen)).toEqual(['new.pdf']);
+    // Keys are compared as texts, as an attribute in HTML gives a text.
+    await screen.set({ resetKey: 1 });
+    expect(names(screen)).toEqual(['new.pdf']);
+    expect(screen.events.onValueChange).toHaveLength(told);
   });
 
   test('draws each file with the content of the application', async () => {
@@ -295,6 +306,40 @@ inSource('choosing files', 'AttachmentInput', (open) => {
     expect(names(screen)).toEqual(['old', 'new']);
     await screen.set({ value: null });
     expect(names(screen)).toEqual([]);
+  });
+
+  test('is emptied by another resetKey, and late values do not bring the files back', async () => {
+    const calls = server();
+    const screen = await open({
+      multiple: true,
+      resetKey: 1,
+      value: [{ id: 1, name: 'old' }],
+      upload: calls.upload,
+    });
+    expect(names(screen)).toEqual(['old']);
+    await choose(screen, file('done'));
+    calls.calls[0].done({ id: 2 });
+    await screen.settle();
+    const before = screen.last().value;
+    await choose(screen, file('canceled'), file('sending'), file('empty', 0));
+    await press(screen, 'Cancel: canceled');
+    await screen.set({ resetKey: 2 });
+    expect(names(screen)).toEqual([]);
+    expect(problems(screen)).toEqual([]);
+    expect(calls.calls[2].signal.aborted).toBe(true);
+    expect(screen.last()).toMatchObject({ value: [], files: [], reason: null });
+    // Written back late, as the objects or as copies of them.
+    await screen.set({ value: before.map((item: Attachment) => ({ ...item })) });
+    expect(names(screen)).toEqual([]);
+    // Another list of the application is shown, also one given with the next key.
+    await screen.set({ resetKey: 3, value: [{ id: 3, name: 'next' }] });
+    expect(names(screen)).toEqual(['next']);
+    const told = screen.events.onValueChange.length;
+    await screen.set({ resetKey: 4 });
+    expect(screen.events.onValueChange.length).toBe(told + 1);
+    // With nothing to lose, nothing is told.
+    await screen.set({ resetKey: 5 });
+    expect(screen.events.onValueChange.length).toBe(told + 1);
   });
 
   test('keeps the list when the application gives back what it received', async () => {
@@ -514,6 +559,10 @@ inSource('replacing and looking', 'AttachmentInput', (open) => {
     expect(root.querySelectorAll('li')).toHaveLength(1);
     controller.write(null);
     expect(root.querySelectorAll('li')).toHaveLength(0);
+    // What the form writes in the turn of another key is not emptied.
+    controller.write([{ id: 2, name: 'next' }]);
+    controller.update({ resetKey: 2 });
+    expect(root.querySelectorAll('li')).toHaveLength(1);
     controller.destroy();
     form.remove();
     other.remove();
@@ -842,6 +891,64 @@ inSource('photographs', 'AttachmentInput', (open) => {
     expect(await type()).toBe('image/jpeg');
   });
 
+  // A phone held sideways writes the pixels as the sensor has them, and says how to turn them.
+  test('turn a photo as its EXIF orientation says, only once', async () => {
+    const stored = document.createElement('canvas');
+    stored.width = 80;
+    stored.height = 40;
+    const paint = stored.getContext('2d')!;
+    ['#f00', '#0f0', '#00f', '#fff'].forEach((color, at) => {
+      paint.fillStyle = color;
+      paint.fillRect((at % 2) * 40, Math.floor(at / 2) * 20, 40, 20);
+    });
+    const blob = await new Promise<Blob>((done) => stored.toBlob((it) => done(it!), 'image/jpeg'));
+    const jpeg = new Uint8Array(await blob.arrayBuffer());
+    // APP1 with a TIFF header and one entry: orientation (0x0112), 6, a quarter turn clockwise.
+    const exif = [
+      ...[0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0],
+      ...[0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1],
+      ...[0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0],
+    ];
+    const sideways = new File(
+      [new Uint8Array([...jpeg.slice(0, 2), ...exif, ...jpeg.slice(2)])],
+      'sideways.jpg',
+      { type: 'image/jpeg' },
+    );
+    // As an `img` shows it: the size, and the color of each quarter.
+    const shown = async (file: Blob) => {
+      const image = new Image();
+      image.src = URL.createObjectURL(file);
+      await image.decode();
+      const { naturalWidth: width, naturalHeight: height } = image;
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      URL.revokeObjectURL(image.src);
+      const colors = [0.25, 0.75].flatMap((y) =>
+        [0.25, 0.75].map((x) =>
+          Array.from(context.getImageData(width * x, height * y, 1, 1).data.slice(0, 3), (part) =>
+            part > 127 ? 'f' : '0',
+          ).join(''),
+        ),
+      );
+      return [width, height, ...colors];
+    };
+    // Blue, red, white and green: the quarters after the turn.
+    const turned = ['00f', 'f00', 'fff', '0f0'];
+    expect(await shown(sideways)).toEqual([40, 80, ...turned]);
+    for (const [options, width, height] of [
+      [{ maxSide: 40 }, 20, 40],
+      [{ removeLocation: true }, 40, 80],
+    ] as const) {
+      const prepared = await photo(options).prepare(sideways);
+      // With the orientation left in it, it would be turned a second time.
+      expect(await prepared.file.text()).not.toContain('Exif');
+      expect(await shown(prepared.file)).toEqual([width, height, ...turned]);
+    }
+  });
+
   test('leave alone what needs no change', async () => {
     const small = new File([await picture(4, 4)], 'a.png', { type: 'image/png' });
     const broken = file('b.jpg', 3, 'image/jpeg');
@@ -1002,5 +1109,46 @@ inSource('the focus in a list of the application', 'AttachmentInput', (open) => 
     const buttons = screen.all('.lu-attachment-input__custom button');
     expect(buttons).toHaveLength(2);
     expect(document.activeElement).toBe(buttons[1]);
+  });
+});
+
+inSource('what the application gives and draws', 'AttachmentInput', (open) => {
+  test('opens a relative address with a colon after its path, and no script', async () => {
+    const urls = ['file?at=10:30', 'a/b#c:d', 'javascript:alert(1)', 'JaVa\tScript:x?y', 'data:,a'];
+    const screen = await open({
+      value: urls.map((url, id) => ({ id, name: `${id}`, url })),
+    });
+    const links = screen.all('.lu-attachment-input__open');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(urls.slice(0, 2));
+  });
+
+  test('leaves the paste of a text to a field that the application draws', async () => {
+    const screen = await open({
+      value: [{ id: 1, name: 'a' }],
+      renderItem: () => document.createElement('textarea'),
+    });
+    const data = new DataTransfer();
+    data.setData('text/plain', 'words');
+    data.items.add(file('image.png', 3, 'image/png'));
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    screen.find('textarea').dispatchEvent(event);
+    await screen.settle();
+    expect([event.defaultPrevented, screen.events.onValueChange]).toEqual([false, []]);
+  });
+
+  test('announces every file that was added', async () => {
+    const screen = await open({ multiple: true });
+    await choose(screen, file('a'), file('b'));
+    const said = screen.find('.lu-attachment-input__status').textContent;
+    expect(said).toContain('a: ');
+    expect(said).toContain('b: ');
+  });
+
+  test('frees an image that needed no change', async () => {
+    const close = vi.spyOn(ImageBitmap.prototype, 'close');
+    const small = new File([await picture(4, 4)], 'a.png', { type: 'image/png' });
+    await photo({ maxSide: 10 }).prepare(small);
+    expect(close).toHaveBeenCalled();
   });
 });

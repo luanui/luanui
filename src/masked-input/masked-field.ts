@@ -1,6 +1,6 @@
 // The Masked Input: typing in a shape, its rules and its value.
 import { createEntry, createReport, createSync } from '../core/entry';
-import { erasesForward, isFinished, isOn, keepSelection } from '../core/field';
+import { erasesForward, isActive, isFinished, isOn, keepSelection } from '../core/field';
 import { languageOf } from '../core/language';
 import { edit, example, fits, parseShapes, readSaved, type Shape, shapeOf, write } from './mask';
 import type { MaskedInputChange, MaskedInputProps, MaskedReason } from './types';
@@ -43,6 +43,8 @@ export function createMaskedInput(container: HTMLElement, field: HTMLInputElemen
   let refusal = '';
   // The text of the field when a keyboard started to compose in it.
   let composing: string | undefined;
+  // What was selected when the focus left, as the window may only have been switched.
+  let selected: [number, number] | false | undefined;
   // What each function of the application failed with.
   const failures: Record<string, string> = {};
 
@@ -52,11 +54,25 @@ export function createMaskedInput(container: HTMLElement, field: HTMLInputElemen
     onChange: () => config.onChange?.(change()),
   }));
 
-  /** Once for each content, not on every drawing: an application that draws again would not stop. */
-  function fail(source: string, content: string, error: unknown): void {
-    if (failures[source] === content) return;
-    failures[source] = content;
-    config.onError?.(error);
+  /**
+   * Runs a function of the application. A failure is reported once for each content, not on every
+   * drawing: an application that draws again would not stop.
+   */
+  function attempt<Result>(
+    source: string,
+    content: string,
+    run: () => Result,
+    otherwise: Result,
+  ): Result {
+    try {
+      return run();
+    } catch (error) {
+      if (failures[source] !== content) {
+        failures[source] = content;
+        config.onError?.(error);
+      }
+    }
+    return otherwise;
   }
 
   const delivered = (): string | null => {
@@ -64,37 +80,32 @@ export function createMaskedInput(container: HTMLElement, field: HTMLInputElemen
     return config.deliver === 'masked' ? text : raw;
   };
 
+  /** The shape of what was typed. */
+  const current = () => shapeOf(raw, shapes, config.shape);
+
   /** Says why the text is refused. */
   function check(): void {
     reason = '';
     refusal = '';
     if (!raw) return;
-    if (raw.length !== shapeOf(raw, shapes, config.shape).slots.length) {
+    if (raw.length !== current().slots.length) {
       reason = 'incomplete';
       return;
     }
-    try {
-      const answer = config.validate?.(raw);
-      if (answer === false || typeof answer === 'string') {
-        reason = 'refused';
-        refusal = answer || '';
-      }
-    } catch (error) {
-      reason = 'failed';
-      fail('validate', raw, error);
+    const answer = attempt<unknown>('validate', raw, () => config.validate?.(raw), 0);
+    if (answer === 0) reason = 'failed';
+    else if (answer === false || typeof answer === 'string') {
+      reason = 'refused';
+      refusal = (answer as string) || '';
     }
   }
 
   function shown(): string {
     // Also while incomplete or refused, as a document with a mistake is as private.
     const hides = config.displayFormat && !entry.isInside() && raw && reason !== 'unreadable';
-    if (!hides) return text;
-    try {
-      return config.displayFormat!(text, raw);
-    } catch (error) {
-      fail('displayFormat', text, error);
-      return text;
-    }
+    return hides
+      ? attempt('displayFormat', text, () => config.displayFormat!(text, raw), text)
+      : text;
   }
 
   function paint(): void {
@@ -130,22 +141,29 @@ export function createMaskedInput(container: HTMLElement, field: HTMLInputElemen
       reason = given ? 'unreadable' : '';
     } else {
       raw = read;
-      text = write(raw, shapeOf(raw, shapes, config.shape));
+      text = write(raw, current());
       check();
     }
   }
 
-  /** A value of the application. */
-  function set(value: unknown): void {
-    report.forget();
-    load(value === null || value === undefined ? '' : String(value));
-  }
-
-  const sync = createSync(set, delivered, container);
+  // A value of the application.
+  const sync = createSync(
+    (value) => {
+      report.forget();
+      load(String(value ?? ''));
+    },
+    delivered,
+    container,
+  );
 
   const entry = createEntry(container, field, {
-    focus: () => keepSelection(field, paint),
+    focus() {
+      keepSelection(field, paint);
+      // Showing it as at rest and back would move the cursor of who only switched windows.
+      if (selected) field.setSelectionRange(...selected);
+    },
     leave() {
+      selected = isActive(field) && [field.selectionStart!, field.selectionEnd!];
       report.commit();
       paint();
     },
@@ -156,6 +174,9 @@ export function createMaskedInput(container: HTMLElement, field: HTMLInputElemen
       report.commit();
     },
   });
+
+  // The fixed characters would be reordered in a page written from right to left.
+  field.dir = 'ltr';
 
   const removed = new AbortController();
   const listening = { signal: removed.signal };
@@ -215,9 +236,19 @@ export function createMaskedInput(container: HTMLElement, field: HTMLInputElemen
     },
     update(next: MaskedConfig): void {
       // A Web Component is on the page before its properties are set.
-      // Nor is an empty list of shapes, such as one still loading.
-      if (!next.mask?.length) return;
-      config = next;
+      // Nor is an empty list of shapes, such as one still loading, which leaves the content as it is.
+      // The other options are applied meanwhile, but a form is sent nothing, as a value that is not
+      // shown yet must not be saved as empty, nor be reported as missing.
+      if (!next.mask?.length) {
+        config = { ...next, name: '' };
+        if (next.value) config.required = false;
+        return paint();
+      }
+      const rule = next.shape;
+      // A rule that fails is reported, and the first shape is used.
+      config = rule
+        ? { ...next, shape: (given) => attempt('shape', given, () => rule(given), 0) }
+        : next;
       const key = JSON.stringify([next.mask, isOn(next.uppercase)]);
       const reshaped = key !== shaped;
       if (reshaped) {
@@ -225,18 +256,15 @@ export function createMaskedInput(container: HTMLElement, field: HTMLInputElemen
         shapes = parseShapes(next.mask);
       }
       field.placeholder = next.placeholder ?? example(next.mask);
-      field.inputMode = /[A*]/.test(([] as string[]).concat(next.mask).join('').replace(/\\./g, ''))
-        ? 'text'
-        : 'numeric';
+      field.inputMode = /[A*]/.test(String(next.mask).replace(/\\./g, '')) ? 'text' : 'numeric';
       // What is there is read again in a new shape or under a rule that no longer holds it, and
       // kept as it is when it does not fit.
       const unreadable = reason === 'unreadable';
-      if (text && (reshaped || unreadable || !fits(shapeOf(raw, shapes, next.shape), raw)))
-        load(unreadable ? text : raw);
+      if (text && (reshaped || unreadable || !fits(current(), raw))) load(unreadable ? text : raw);
       sync.update(next.value);
       if (reason !== 'unreadable') {
         // A new rule may choose another shape, or accept or refuse what is there.
-        text = write(raw, shapeOf(raw, shapes, next.shape));
+        text = write(raw, current());
         check();
       }
       paint();

@@ -154,11 +154,11 @@ export function arrowKeys(): Picker {
     attach({ field, select }) {
       let state: PickerState;
       /** The date under the cursor moved, or today in an empty field. */
-      const moveDay = (caret: number, amount: number) => {
-        if (!state.value) return today('local');
+      const moveDay = (value: string, _: string, caret: number, amount: number) => {
+        if (!value) return today('local');
         // Only the places of the fields matter here, so any rule of the century will do.
         const fields = parseFormat(state.format, Number);
-        return move(state.value, fieldAt(field.value, fields, caret).kind, amount);
+        return move(value, fieldAt(field.value, fields, caret).kind, amount);
       };
       const onKey = (event: KeyboardEvent) => {
         const amount = { ArrowUp: 1, ArrowDown: -1 }[event.key];
@@ -167,13 +167,20 @@ export function arrowKeys(): Picker {
         if (state.disabled || state.readOnly || (field.value && !state.value)) return;
         event.preventDefault();
         const caret = field.selectionStart || 0;
-        const move = state.time?.move || state.move;
-        const next = move ? move(state.value, field.value, caret, amount) : moveDay(caret, amount);
-        if (!next) return;
-        try {
-          if (state.check(next)) return;
-        } catch {
-          // The input judges what it receives, and reports a rule that fails.
+        const step = state.time?.move || state.move || moveDay;
+        let next = state.value;
+        // What is unavailable is passed over, up to a whole day of minutes. A limit stops.
+        for (let tries = 0; ; tries++) {
+          next = step(next, field.value, caret, amount);
+          if (!next || tries > 1440) return;
+          try {
+            const reason = state.check(next);
+            if (!reason) break;
+            if (reason !== 'unavailable') return;
+          } catch {
+            // The input judges what it receives, and reports a rule that fails.
+            break;
+          }
         }
         select(next, true);
         field.setSelectionRange(caret, caret);

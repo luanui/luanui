@@ -50,6 +50,10 @@ interface Move {
   depends: string;
   place: Pick<Appointment, 'start' | 'end' | 'resource'>;
   pending: boolean;
+  /** The accepted move it was made over, which a refusal gives back. */
+  before?: Move;
+  /** An answer of `load` already knows of it. */
+  known?: boolean;
 }
 
 /**
@@ -106,6 +110,7 @@ export function createSchedule(container: HTMLElement) {
   let clock: Clock;
   let zone = '';
   let painted = '';
+  let onPage: Item[] = [];
   // What is on screen.
   let columns: Column[] = [];
   let visible = { from: 0, to: 0 };
@@ -214,7 +219,7 @@ export function createSchedule(container: HTMLElement) {
     state = quiet ? 'idle' : 'loading';
     const depends = textOf(config.dependsOn);
     // An answer only knows about the moves accepted before it was asked for.
-    const saved = [...moves].filter(([, move]) => !move.pending);
+    const saved = [...moves].map(([id, move]) => [id, move.pending ? move.before : move] as const);
     const done = (list: Appointment[]) => {
       if (mine.signal.aborted) return;
       if (list && !Array.isArray(list)) return fail(new Error('luanui: load must answer a list'));
@@ -222,7 +227,11 @@ export function createSchedule(container: HTMLElement) {
       answered = depends;
       state = 'idle';
       // It says where those are.
-      saved.forEach(([id, move]) => moves.get(id) === move && moves.delete(id));
+      saved.forEach(([id, move]) => {
+        if (!move) return;
+        move.known = true;
+        if (moves.get(id) === move) moves.delete(id);
+      });
       paint();
     };
     const fail = (error: unknown) => {
@@ -264,16 +273,25 @@ export function createSchedule(container: HTMLElement) {
     request(period, quiet);
   }
 
+  /** Whether a moment is in the days shown. */
+  function onScreen(moment: number): boolean {
+    const days = shownDays();
+    return moment >= startOf(days[0]) && moment < startOf(shiftDay(days[days.length - 1], 1));
+  }
+
   function items(): Item[] {
     let list = (config.load ? loaded : config.appointments) || [];
-    if (config.load) {
-      // Moved to a period whose answer does not have it yet.
-      const listed = new Set(list.map((appointment) => String(appointment.id)));
-      const absent = [...moves].filter(
-        ([id, move]) => !listed.has(id) && move.depends === answered,
-      );
-      list = list.concat(absent.map(([, move]) => move.given));
-    }
+    // Moved to a period whose data does not have it yet. A list of the application only says
+    // nothing of it while it is saved and the days it was on are not shown.
+    const listed = new Set(list.map((appointment) => String(appointment.id)));
+    const absent = [...moves].filter(
+      ([id, move]) =>
+        !listed.has(id) &&
+        (config.load
+          ? move.depends === answered
+          : move.pending && !onScreen(momentFrom(move.given.start)!)),
+    );
+    list = list.concat(absent.map(([, move]) => move.given));
     const known = config.resources?.length
       ? new Set(config.resources.map((resource) => String(resource.id)))
       : null;
@@ -528,7 +546,8 @@ export function createSchedule(container: HTMLElement) {
           .filter(Boolean)
           .join(', ');
         const open = button('lu-schedule__open', label);
-        open.title = label;
+        // The tooltip, apart from the button, or the same text would also be its description.
+        open.append(element('span', { title: label, 'aria-hidden': 'true' }));
         open.dataset.key = `a${id}`;
         open.dataset.minute = String(place.from);
         open.addEventListener('click', (event) => {
@@ -686,13 +705,9 @@ export function createSchedule(container: HTMLElement) {
     if (item && !item.shown.fixed) moving = item;
     else {
       // Another period may be on screen, which says nothing about the appointment.
-      const days = shownDays();
       const list = (config.load ? loaded : config.appointments) || [];
       // The application may also give only the appointments of the days shown.
-      const covered =
-        (!config.load || state === 'idle') &&
-        moving.start >= startOf(days[0]) &&
-        moving.start < startOf(shiftDay(days[days.length - 1], 1));
+      const covered = (!config.load || state === 'idle') && onScreen(moving.start);
       const id = String(moving.given.id);
       if (!item && (!covered || list.some((other) => String(other.id) === id))) return;
       announce(titled(texts().refused, moving.shown.title));
@@ -724,8 +739,11 @@ export function createSchedule(container: HTMLElement) {
       moving?.given.id,
       today(zone),
     ]);
-    if (key === painted) return;
+    // The same on screen, but the application may have given other objects, which are the ones its
+    // functions receive.
+    if (key === painted) return void onPage.forEach((item, at) => Object.assign(item, all[at]));
     painted = key;
+    onPage = all;
     const root = container.getRootNode() as Document;
     const focused = root.activeElement as HTMLElement | null;
     const active = container.contains(focused) ? focused! : undefined;
@@ -841,7 +859,7 @@ export function createSchedule(container: HTMLElement) {
       },
       pending: true,
     };
-    const before = moves.get(id);
+    const before = (move.before = moves.get(id));
     moves.set(id, move);
     paint();
     const asked = {
@@ -855,7 +873,7 @@ export function createSchedule(container: HTMLElement) {
       if (destroyed) return;
       if (moves.get(id) === move) {
         if (accepted) move.pending = false;
-        else if (before) moves.set(id, before);
+        else if (before && !before.known) moves.set(id, before);
         else moves.delete(id);
       }
       const labels = texts();
@@ -1101,7 +1119,9 @@ export function createSchedule(container: HTMLElement) {
       zone = config.displayZone || 'local';
       clock = clockOf(zone);
       const from = between(Number(config.startHour ?? 8) || 0, 0, 23) * 60;
-      visible = { from, to: between(Number(config.endHour ?? 18) * 60, from + 60, 1440) };
+      // A text that is no number, such as `18:00`, is the default.
+      const end = Number(config.endHour ?? 18);
+      visible = { from, to: between((Number.isNaN(end) ? 18 : end) * 60, from + 60, 1440) };
       interval = between(Number(config.interval) || 30, 5, 120);
       if (!movable()) moving = undefined;
       const before = [view, date];

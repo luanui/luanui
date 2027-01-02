@@ -237,3 +237,24 @@ test('lu-signature-input keeps the new drawing after a late null of the one clea
   await app.write(null);
   expect(canvas.getAttribute('aria-label')).toBe('Signature: signed');
 });
+
+test('the value given last replaces what was typed and never written back', async () => {
+  const { element, fields } = await mount('lu-time-input', { format: 'HH:mm', value: '09:00' });
+  kept(element);
+  element.querySelector('input')!.select();
+  await userEvent.keyboard('1000');
+  (document.activeElement as HTMLElement).blur();
+  element.value = '09:00';
+  await settle();
+  expect(fields()).toEqual(['09:00']);
+});
+
+test('a value written from onChange while the options are applied is shown', async () => {
+  const { element, fields } = await mount('lu-time-input', { format: 'HH:mm', max: '12:00' });
+  element.onChange = () => (element.value = '08:00');
+  element.querySelector('input')!.focus();
+  await userEvent.keyboard('1500');
+  element.max = '18:00';
+  await settle();
+  expect(fields()).toEqual(['08:00']);
+});

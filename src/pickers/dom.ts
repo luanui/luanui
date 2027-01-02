@@ -14,6 +14,25 @@ export function element<Tag extends keyof HTMLElementTagNameMap>(
 export const button = (name: string, label: string, ...children: (Node | string)[]) =>
   element('button', { type: 'button', class: name, 'aria-label': label }, ...children);
 
+/**
+ * Calls `leave` when a finger or a pen is lifted outside the node: on phones, a tap on the page moves
+ * no focus. A touch that scrolls is canceled instead. A mouse moves the focus. Returns how to stop.
+ */
+export function hearOutside(node: Node, leave: () => void): () => void {
+  // Marked here, as a closed shadow root hides from the window what is inside it.
+  let within: Event | undefined;
+  const mark = (event: Event) => (within = event);
+  const lifted = (event: Event) => {
+    if (event !== within && (event as PointerEvent).pointerType !== 'mouse') leave();
+  };
+  node.addEventListener('pointerup', mark);
+  addEventListener('pointerup', lifted);
+  return () => {
+    node.removeEventListener('pointerup', mark);
+    removeEventListener('pointerup', lifted);
+  };
+}
+
 /** The name of a button, with the side of a period it belongs to. */
 export const sided = (name: string, side?: string) => (side ? `${name}: ${side}` : name);
 

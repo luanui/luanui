@@ -954,7 +954,9 @@ describe('around a clock change', () => {
     const said = (start: number, end: number) => {
       screen.set({ appointments: [from(start, end)] });
       const label = screen.label(screen.item('Maria'));
-      expect(screen.item('Maria').title).toBe(label);
+      // The tooltip of the pointer is no second reading of the name, as a description would be.
+      expect(screen.item('Maria').title).toBe('');
+      expect(screen.item('Maria').querySelector('span')!.title).toBe(label);
       return label.split(', ')[1];
     };
     expect(said(at('05:30'), at('06:15'))).toBe('1:30 AM GMT-4 to 1:15 AM GMT-5');
@@ -983,6 +985,11 @@ describe('around a clock change', () => {
     expect(placed(screen.find('.lu-schedule__ghost'))[1]).toBe(90);
     pointer(document.body, 'pointercancel', target.x, target.y);
   });
+});
+
+test('writes the column selector large enough for iOS not to zoom', () => {
+  const screen = open();
+  expect(getComputedStyle(screen.find('.lu-schedule__select')).fontSize).toBe('16px');
 });
 
 describe('the short name of a resource', () => {
@@ -1016,7 +1023,7 @@ describe('the short name of a resource', () => {
       expect(written(screen, 'Rui')).toBe('Dr. Bo');
       // Read and shown by the pointer in full.
       expect(screen.label(screen.item('Maria'))).toContain(full);
-      expect(screen.item('Maria').title).toContain(full);
+      expect(screen.item('Maria').querySelector('span')!.title).toContain(full);
       // It follows the width.
       screen.root.style.width = '3000px';
       await expect.poll(() => written(screen, 'Maria'), { timeout: 10_000 }).toBe(full);
@@ -1245,6 +1252,32 @@ describe('moving', () => {
     answer(true);
     await settle();
     expect(onMove).not.toHaveBeenCalled();
+  });
+
+  test('a refused move does not bring an earlier one back over a later answer', async () => {
+    let answer!: (value: boolean) => void;
+    const screen = day({
+      load: () => start(),
+      appointments: undefined,
+      beforeMove: () => new Promise<boolean>((resolve) => (answer = resolve)),
+    });
+    await settle();
+    const move = async (minute: number, accepted: boolean, dependsOn?: string) => {
+      screen.handle('Maria').click();
+      screen.slot(minute, 0).click();
+      if (dependsOn) screen.set({ dependsOn });
+      await settle();
+      answer(accepted);
+      await settle();
+    };
+    await move(660, true);
+    // The server, asked after that, says the appointment is where it was.
+    await move(780, false, 'saved');
+    expect(times(screen, 'Maria')).toEqual([0, 60]);
+    // Without another answer, the accepted move is what a refusal gives back.
+    await move(660, true);
+    await move(780, false);
+    expect(times(screen, 'Maria')).toEqual([0, 180]);
   });
 
   test('shows a move to another day while it is saved, on the period that load answers', async () => {
@@ -1935,6 +1968,37 @@ describe('what stays where the person left it', () => {
     expect(screen.root.hasAttribute('data-moving')).toBe(true);
     await userEvent.click(screen.slot(600));
     expect(onMove).toHaveBeenCalledOnce();
+  });
+
+  test('a move being saved is seen on its new day, also when the list has that day only', () => {
+    const screen = open({
+      movable: true,
+      appointments: [appointment()],
+      beforeMove: () => new Promise<boolean>(() => {}),
+    });
+    screen.handle('Maria').click();
+    screen.find('.lu-schedule__next').click();
+    screen.set({ appointments: [] });
+    screen.slot(600).click();
+    expect(screen.item('Maria')).not.toBeNull();
+    screen.find('.lu-schedule__previous').click();
+    expect(screen.item('Maria')).toBeNull();
+  });
+
+  test('an appointment is opened with the object the application gave last', () => {
+    const onOpen = vi.fn();
+    // The same on screen, with a function of its own, which only the object tells apart.
+    const give = () => ({ ...appointment(), data: { open: () => {} } });
+    const screen = open({ appointments: [give()], onOpen });
+    const last = give();
+    screen.set({ appointments: [last] });
+    screen.item('Maria').click();
+    expect(onOpen.mock.lastCall![0]).toBe(last);
+  });
+
+  test('an end hour that is no number, as an attribute may give, is the default', () => {
+    const screen = open({ endHour: '18:00' as unknown as number });
+    expect(screen.all('.lu-schedule__slot')).toHaveLength(20);
   });
 
   test('the arrows go to the column on their side in a right-to-left page', async () => {

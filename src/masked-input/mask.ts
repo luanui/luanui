@@ -217,8 +217,8 @@ export function edit(change: Change, shapes: Shape[], rule?: ShapeRule, uppercas
       ? read(added.startsWith(value.slice(0, start)) ? added : value)
       : take(head, added, shapes, rule, uppercase).slice(head.length);
   // A full text has no room, so what is typed takes the place of what follows.
-  const longest = Math.max(...shapes.map((item) => item.slots.length));
-  const over = Math.max(0, head.length + typed.length + tail.length - longest);
+  const whole = head + typed + tail;
+  const over = Math.max(0, whole.length - shapeOf(whole, shapes, rule).slots.length);
   const rest = tail.slice(over);
   const next = take('', head + typed + rest, shapes, rule, uppercase);
   // Nothing typed fits, or the change would take with it what follows, as in a plate where a

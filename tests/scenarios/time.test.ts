@@ -491,3 +491,69 @@ describe('intervals, resets and values written back', () => {
     'TimeInput',
   );
 });
+
+inReact(
+  'gaps of the third round',
+  (start) => {
+    const open = (more: Record<string, unknown> = {}) => start({ format: 'HH:mm', ...more });
+
+    test('what a failing rule refused is checked again when the rule answers', async () => {
+      const onError = vi.fn();
+      const fail = () => {
+        throw new Error('hours not loaded');
+      };
+      const screen = await open({ onError, isUnavailable: fail });
+      await screen.press('0900');
+      await screen.set({ isUnavailable: () => fail() });
+      expect(screen.last()?.reason).toBe('failed');
+      expect(onError).toHaveBeenCalledTimes(1);
+      await screen.set({ isUnavailable: () => false });
+      expect(screen.last()).toEqual({ value: '09:00', reason: null, text: '09:00' });
+      expect(screen.field.validity.valid).toBe(true);
+    });
+
+    test('the arrows pass over what is unavailable, and stop at a limit', async () => {
+      const taken = (time: string) => time === '10:00:00' || time === '11:00:00';
+      const screen = await open({ value: '09:00', addons: [arrowKeys()], isUnavailable: taken });
+      screen.select(1);
+      await screen.press('{ArrowUp}');
+      expect(screen.field.value).toBe('12:00');
+      await screen.set({ max: '12:00' });
+      screen.select(1);
+      await screen.press('{ArrowUp}');
+      expect(screen.field.value).toBe('12:00');
+      await screen.set({ max: undefined, isUnavailable: () => true });
+      screen.select(4);
+      await screen.press('{ArrowUp}');
+      expect(screen.field.value).toBe('12:00');
+    });
+
+    test('a limit written with one digit of the hour is applied', async () => {
+      const screen = await open({ value: '08:00', min: '9:00' });
+      expect(screen.field.validationMessage).toBe('This time is too early.');
+    });
+
+    test('a whole time put in the field replaces seconds it does not show', async () => {
+      const screen = await open({ value: '17:00:30' });
+      screen.field.value = '17:00:00';
+      screen.field.dispatchEvent(new Event('input', { bubbles: true }));
+      await screen.settle();
+      expect(screen.last()?.value).toBe('17:00');
+    });
+
+    test('the text of an input method is read once it is composed', async () => {
+      const screen = await open({ format: 'hh:mm a' });
+      screen.select(0);
+      await screen.settle();
+      screen.field.value = '1430';
+      screen.field.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+      await screen.settle();
+      expect(screen.field.value).toBe('1430');
+      expect(screen.changes).toEqual([]);
+      screen.field.dispatchEvent(new CompositionEvent('compositionend', { data: '1430' }));
+      await screen.settle();
+      expect(screen.field.value).toBe('14:30');
+    });
+  },
+  'TimeInput',
+);

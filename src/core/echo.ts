@@ -1,13 +1,14 @@
 // Values written back late by the application, as after a server. The rule is that of `createSync`: while
 // the person is in the component, one that it delivered and has not had back yet is such an echo.
 // Web Components apply it in the element itself. See overrides/webcomponent/src/core/echo.ts.
-import { valueKey } from './codec';
+import { stillOwed, valueKey } from './codec';
 import type { Link } from './field';
 
 /** Notes what is about to be delivered. `value` is the option the application has now. */
 export function noteSent(link: Link, output: unknown, value: unknown): void {
   const key = valueKey(output);
-  const owed = (link.owed ||= []);
+  const owed = (link.owed = stillOwed(link.owed || [], link.owedAt));
+  link.owedAt = Date.now();
   // Nothing to wait for when the application already has it and no other is on the way.
   const last = owed.length ? owed[owed.length - 1] : valueKey(value);
   // An application that never writes back does not need them all.
@@ -28,7 +29,8 @@ export function isLate(
     const owed = link.owed || [];
     const inside = box?.contains((box.getRootNode() as Document).activeElement);
     // The Angular forms write what they want taken as new, and mark it in what is known.
-    const at = inside && known !== '\u0000' ? owed.indexOf(key) : -1;
+    const fresh = inside && known !== '\u0000' && stillOwed(owed, link.owedAt).includes(key);
+    const at = fresh ? owed.indexOf(key) : -1;
     // The older ones will not come anymore.
     if (at < 0) owed.length = 0;
     else owed.splice(0, at + 1);

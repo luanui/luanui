@@ -238,14 +238,15 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
     };
     show();
     try {
-      Promise.resolve(config.find([wanted as string], controller.signal)).then(
-        (records) =>
+      Promise.resolve(config.find([wanted as string], controller.signal))
+        .then((records) =>
           settle(
             records.find((other) => keyOf(chooser.accessOf().id(other)) === keyOf(wanted)),
             'unavailable',
           ),
-        fail,
-      );
+        )
+        // Also an answer that is not a list.
+        .catch(fail);
     } catch (error) {
       fail(error);
     }
@@ -424,6 +425,8 @@ export function createLookup(container: HTMLElement, field: HTMLInputElement) {
       finding?.abort();
       removed.abort();
       chooser.destroy();
+      // A record chosen later, such as one just created, tells the application nothing.
+      config = {};
       clear.remove();
       hidden.remove();
       extra.remove();

@@ -31,6 +31,7 @@ export default function AttachmentInput(props: AttachmentInputProps) {
     refresh() {
       updateAttachmentInput(state.link, {
         value: props.value,
+        resetKey: props.resetKey,
         multiple: props.multiple,
         accept: props.accept,
         maxSize: props.maxSize,
@@ -96,6 +97,7 @@ export default function AttachmentInput(props: AttachmentInputProps) {
     state.refresh();
   }, [
     props.value,
+    props.resetKey,
     props.multiple,
     props.accept,
     props.maxSize,
@@ -134,6 +136,7 @@ export default function AttachmentInput(props: AttachmentInputProps) {
         autoComplete="off"
         ref={field}
         id={props.inputId}
+        name={props.upload ? '' : props.name || ''}
       />
     </div>
   );

@@ -63,6 +63,33 @@ const rows = (records: Person[]) => {
 };
 
 inSource('sub-search', 'Lookup', (open) => {
+  test('prefers what was just typed to the text given or kept', async () => {
+    const finder = subSearch({ initial: { text: 'old' }, remember: true });
+    const screen = await open({ options: cities, subSearch: finder });
+    // The mode may change after the sub-search is attached.
+    await screen.set({ mode: 'lookup' });
+    await screen.focus();
+    await screen.press('san{F4}');
+    expect(search(screen).value).toBe('san');
+    await screen.press('o{Escape}{F4}');
+    expect(search(screen).value).toBe('sano');
+    await screen.press('{Escape}');
+    screen.field.select();
+    await screen.press('rec{F4}');
+    expect(search(screen).value).toBe('rec');
+  });
+
+  test('stays closed over a disabled fieldset', async () => {
+    const finder = subSearch();
+    const screen = await open({ options: cities, subSearch: finder });
+    const group = document.createElement('fieldset');
+    group.append(...screen.form.childNodes);
+    screen.form.append(group);
+    group.disabled = true;
+    finder.open();
+    expect(window_(screen).open).toBe(false);
+  });
+
   test('opens with the text already typed and delivers as the list would', async () => {
     const api = server();
     const screen = await open({
@@ -498,10 +525,18 @@ inSource('sub-search of tags', 'TagInput', (open) => {
     await screen.click('.lu-sub__confirm');
     expect(screen.all('.lu-tag__label').map((node) => node.textContent)).toEqual(['Ana', 'Bruno']);
     expect(screen.events.onRefuse).toEqual([{ text: 'Ana', reason: 'duplicate' }]);
+    // Said after what was added.
+    expect(screen.find('.lu-tags__live').textContent).toContain('already');
     await screen.click(openButton(screen));
     await screen.click(screen.all('.lu-sub [role="option"]')[0]);
     await screen.click('.lu-sub__confirm');
     expect(screen.events.onChange).toHaveLength(1);
+    // With nothing refused, the last addition is what is said.
+    await screen.click(screen.all('.lu-tag__remove')[1]);
+    await screen.click(openButton(screen));
+    await screen.click(screen.all('.lu-sub [role="option"]')[2]);
+    await screen.click('.lu-sub__confirm');
+    expect(screen.find('.lu-tags__live').textContent).toBe('Carla added.');
   });
 });
 

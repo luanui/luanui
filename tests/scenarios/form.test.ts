@@ -74,6 +74,9 @@ inReact('form', (open) => {
     expect(screen.last()).toMatchObject({ value: null, reason: 'failed' });
     expect(sent(screen.form)).toBe('');
     expect(onError).toHaveBeenCalled();
+    // Checked again, without typing, once the function works.
+    await screen.set({ isUnavailable: () => false });
+    expect(screen.last()?.value).toBe('2026-12-24');
     // Also when the date was refused before the function started to fail.
     await screen.set({ isUnavailable: () => true });
     screen.select(0, 10);
@@ -96,6 +99,42 @@ inReact('form', (open) => {
     const days = [...screen.root.querySelectorAll('.lu-calendar__day')];
     expect(days.every((day) => day.getAttribute('aria-disabled') === 'true')).toBe(true);
     expect(days.length).toBeGreaterThan(0);
+  });
+
+  test('a year rule that fails refuses the date and keeps the field', async () => {
+    const onError = vi.fn();
+    const fail = () => {
+      throw new Error('no century');
+    };
+    const screen = await open({
+      format: 'dd/MM/yy',
+      resolveYear: fail,
+      onError,
+      picker: calendar(),
+    });
+    await screen.press('241226');
+    expect(screen.last()).toMatchObject({ value: null, reason: 'failed' });
+    expect(onError).toHaveBeenCalled();
+    screen.field.select();
+    await screen.paste('2026-12-25');
+    expect(screen.field.value).toBe('25/12/26');
+    await screen.set({ resolveYear: (year: number) => 2000 + year });
+    expect(screen.last()?.value).toBe('2026-12-25');
+  });
+
+  test('a new typing format does not turn a refused day into another one', async () => {
+    const screen = await open({ max: '2026-01-01' });
+    await screen.press('05062026');
+    await screen.set({ format: 'MM/dd/yyyy', max: '2027-01-01' });
+    expect(screen.field.value).toBe('06/05/2026');
+    expect(screen.last()?.value).toBe('2026-06-05');
+    // Also while the rule still refuses it.
+    await screen.set({ max: '2026-01-01' });
+    screen.select(0, 10);
+    await screen.press('05062027');
+    await screen.set({ format: 'dd/MM/yyyy' });
+    expect(screen.field.value).toBe('06/05/2027');
+    expect(screen.last()?.reason).toBe('after-max');
   });
 
   test('messages can be replaced', async () => {

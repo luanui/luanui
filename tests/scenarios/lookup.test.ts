@@ -4,6 +4,7 @@ import { clearButton, partStyles } from '../../src/addons/index';
 import type { SearchQuery } from '../../src/core/lookup';
 import { cities, inSource, settle, wait, type Person, type Screen } from './chooser-run';
 import { userEvent } from 'vitest/browser';
+import '../../src/styles/lookup.css';
 
 const panel = (screen: Screen) => screen.find<HTMLDialogElement>('.lu-lookup__panel');
 const search = (screen: Screen) => screen.find<HTMLInputElement>('.lu-lookup__search');
@@ -398,6 +399,22 @@ inSource('lookup as a select', 'Lookup', (open) => {
     await screen.set({ fullScreen: false });
     await screen.click(screen.field);
     expect(panel(screen).classList.contains('lu-lookup__panel--full')).toBe(false);
+  });
+
+  test('from right to left, the list lines up with the right side of the field', async () => {
+    // Narrower than the list.
+    const narrow = { rootStyle: 'display:block;width:200px' };
+    const screen = await open({ options: cities, fullScreen: false, ...narrow });
+    screen.form.dir = 'rtl';
+    screen.form.style.cssText = 'width:300px;margin:0 auto';
+    const box = (node: Element) => node.getBoundingClientRect();
+    await screen.click(screen.field);
+    expect(box(panel(screen)).right).toBeCloseTo(box(screen.root).right, 0);
+    await screen.press('{Escape}');
+    // Without room on its left, it stays inside the window.
+    screen.form.style.cssText = 'width:200px';
+    await screen.click(screen.field);
+    expect(box(panel(screen)).left).toBeCloseTo(4, 0);
   });
 
   test('follows the language and accepts other texts', async () => {
@@ -818,6 +835,19 @@ inSource('a value written back late to a Lookup', 'Lookup', (open) => {
     // The application, behind a server, now writes back the first change.
     await screen.set({ value: 1 });
     expect(screen.field.value).toBe('Recife');
+  });
+
+  test('is taken as new after a while', async () => {
+    const screen = await open({ options: two, mode: 'lookup', quiet: true });
+    await screen.focus();
+    await screen.press('San');
+    await screen.press('{ArrowDown}{Enter}');
+    await screen.press('{Control>}a{/Control}Rec');
+    await screen.press('{ArrowDown}{Enter}');
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + 11_000);
+    await screen.set({ value: 1 });
+    expect(screen.field.value).toBe('Santos');
   });
 });
 

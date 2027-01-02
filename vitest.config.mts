@@ -2,6 +2,7 @@
 import vue from '@vitejs/plugin-vue';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
+import { renderAngular, renderSvelte } from './tests/hosts/server.mts';
 
 // The zones of FR-067. `npm run test:zones` runs the conversions on a device set to each of them.
 // The components only show what they give, so their scenarios are not repeated.
@@ -41,6 +42,7 @@ export default defineConfig(({ mode }) => ({
             headless: true,
             screenshotFailures: false,
             provider: device(),
+            commands: { renderAngular, renderSvelte },
             instances:
               mode === 'zones'
                 ? zones.map((zone) => ({

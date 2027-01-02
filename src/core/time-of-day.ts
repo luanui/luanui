@@ -75,10 +75,14 @@ export const secondsOf = (time: string): number => {
   return hour * 3600 + minute * 60 + second;
 };
 
+/** A limit may be written as `9:00`, which would otherwise be left out without a word. */
+export const limitTime = (limit: unknown): string | null =>
+  parseTime(String(limit).replace(/^(?=\d:)/, '0'));
+
 /** Says why a time cannot be chosen, or `null` when it can. */
 export function checkTime(time: string, rules: TimeRules): Reason | null {
-  const min = rules.min ? parseTime(rules.min) : null;
-  const max = rules.max ? parseTime(rules.max) : null;
+  const min = limitTime(rules.min);
+  const max = limitTime(rules.max);
   const early = !!min && time < min;
   const late = !!max && time > max;
   if (min && max && min > max) {

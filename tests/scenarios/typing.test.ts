@@ -1,4 +1,8 @@
-import { expect, test } from 'vitest';
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { expect, onTestFinished, test } from 'vitest';
+import { DateInput } from '../../output/react/src/index';
 import { arrowKeys } from '../../src/addons/index';
 import { calendar } from '../../src/pickers/index';
 import { inReact } from './run';
@@ -143,4 +147,30 @@ inReact('typing', (open) => {
     await screen.press('100590');
     expect(screen.last()?.value).toBe('1990-05-10');
   });
+});
+
+// A key pressed right after the application gives a value, before React has run all it does then.
+test('what is typed as React draws a new value is not overwritten by the old text', async () => {
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  onTestFinished(() => {
+    root.unmount();
+    container.remove();
+  });
+  const draw = (value: string, placeholder: string) =>
+    root.render(createElement(DateInput, { format: 'dd/MM/yyyy', value, placeholder }));
+  const later = () => new Promise((resolve) => setTimeout(resolve, 50));
+  flushSync(() => draw('2026-01-01', 'first'));
+  await later();
+  const field = container.querySelector('input')!;
+  // Heard in the microtask after React changes the page, which comes before its next task.
+  new MutationObserver((_, observer) => {
+    observer.disconnect();
+    field.focus();
+    field.value = '0';
+    field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+  }).observe(field, { attributeFilter: ['placeholder'] });
+  draw('2026-12-24', 'next');
+  await later();
+  expect(field.value).toBe('0');
 });

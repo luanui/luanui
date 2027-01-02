@@ -18,6 +18,9 @@
     border-end-end-radius: 0;
     text-align: end;
   }
+  .lu-number-input:has(.lu-number-input__unit):dir(rtl) [dir] {
+    text-align: left;
+  }
   .lu-number-input[data-unit-before] .lu-number-input__unit {
     border-inline: 1px solid var(--lu-date-input-border-color, var(--lu-color-border, #73738c));
     border-inline-end: 0;

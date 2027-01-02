@@ -1,12 +1,14 @@
 // Used only by the generated Web Components. See build/web-component-plugin.cjs.
 
-import { valueKey } from './codec';
+import { stillOwed, valueKey } from './codec';
 
 interface Element extends HTMLElement {
   /** What was delivered to the application and it has not written back, from the oldest. */
   owed?: string[];
+  owedAt?: number;
   props: Record<string, unknown>;
   state: Record<string, unknown>;
+  pendingUpdate?: boolean;
   update(): void;
   connectedCallback(): void;
   disconnectedCallback(): void;
@@ -99,7 +101,8 @@ function noting(element: Element, given: Listener): Listener {
     const { onValueChange } = element.props;
     // What `onChange` tells was already told by `onValueChange`, when there is one.
     if (!onValueChange || onValueChange === noted) {
-      const owed = (element.owed ||= []);
+      const owed = (element.owed = stillOwed(element.owed || [], element.owedAt));
+      element.owedAt = Date.now();
       // An application that never writes back does not need them all.
       if (owed.push(valueKey(change.value)) > 100) owed.shift();
     }
@@ -116,8 +119,9 @@ function noting(element: Element, given: Listener): Listener {
  */
 function receive(element: Element, value: unknown): boolean {
   const owed = element.owed || [];
+  const key = valueKey(value);
   const inside = element.contains((element.getRootNode() as Document).activeElement);
-  const at = inside ? owed.indexOf(valueKey(value)) : -1;
+  const at = inside && stillOwed(owed, element.owedAt).includes(key) ? owed.indexOf(key) : -1;
   if (at >= 0) {
     // The older ones will not come anymore. With newer ones on the way, this one is late.
     owed.splice(0, at + 1);
@@ -126,8 +130,11 @@ function receive(element: Element, value: unknown): boolean {
   element.owed = [];
   // `value = null` must empty the element even when it was already `null`, as the person may have
   // written since. A moment without a value makes the null that follows news to it. What delivers no
-  // value yet is kept, or writing each change back would erase what is being typed.
-  if (value === null) {
+  // value yet is kept, or writing each change back would erase what is being typed. The same goes for
+  // the value given last, when the person has since delivered another that was never written back.
+  const again =
+    owed.length && owed[owed.length - 1] !== key && valueKey(element.props.value) === key;
+  if (value === null || again) {
     const { state } = element;
     // The date fields keep what they show. A period without both ends delivers nothing.
     if (state.known && state.known !== '|') state.received = state.known = '?';
@@ -159,7 +166,10 @@ export function define(name: string, type: CustomElementConstructor, options: st
           if (field) (value as ((field: Element) => void) | undefined)?.(field as Element);
         }
         this.props[option] = value;
-        if (this.isConnected) this.update();
+        if (!this.isConnected) return;
+        // An element that is drawing itself would ignore this, as for a value written from `onChange`.
+        if (this.pendingUpdate) queueMicrotask(() => this.update());
+        else this.update();
       },
     });
     if (!/^on[A-Z]/.test(option)) {

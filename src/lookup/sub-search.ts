@@ -116,6 +116,8 @@ function attach(options: SubSearchOptions, host: SearchHost): SubSearchHandle {
   let paint!: () => void;
   let ask!: (text: string, loaded?: number) => void;
   let typed = '';
+  // What was typed in the input when it was last opened.
+  let seen = '';
   // The list of the application that was searched.
   let searched: LookupRecord[] = [];
 
@@ -164,13 +166,17 @@ function attach(options: SubSearchOptions, host: SearchHost): SubSearchHandle {
   function open(text?: string): void {
     const config = host.config();
     // Not once the input it belongs to is gone.
-    if (!box.isConnected || box.open || config.disabled || config.readOnly) return;
+    // A disabled `fieldset` disables the field too.
+    if (!box.isConnected || box.open || field.matches(':disabled') || config.readOnly) return;
     const event = new Event('open', { cancelable: true });
     config.onSearchOpen?.(event);
     if (event.defaultPrevented) return;
     const words = texts();
     const before = memory || options.initial;
-    const start = text || before?.text || host.text();
+    const now = host.text(true);
+    // What was typed since the last time wins over what was kept or given.
+    const start = text || (memory && now === seen ? '' : now) || before?.text || host.text();
+    seen = now;
     filters = { ...before?.filters };
     marked = new Map();
     path = [];

@@ -40,6 +40,8 @@
     color: inherit;
     font-family: var(--lu-signature-typed-font, 'Segoe Script', cursive);
     cursor: crosshair;
+    /* The area around it shows the focus. */
+    outline: none;
   }
   .lu-signature-input__pad::after {
     content: attr(data-hint);
@@ -73,7 +75,7 @@
     font: inherit;
   }
   .lu-signature-input__pad:has(:focus-visible),
-  .lu-signature-input :focus-visible {
+  .lu-signature-input :focus-visible:not(canvas) {
     outline: 2px solid var(--lu-signature-focus-color, var(--lu-color-primary, #3b3bd8));
     outline-offset: 2px;
   }

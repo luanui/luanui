@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import angularPlugin from '../../build/angular-plugin.cjs';
+import reactPlugin from '../../build/react-plugin.cjs';
 import swap from '../../build/swap.cjs';
 import webComponentPlugin from '../../build/web-component-plugin.cjs';
 
@@ -230,6 +231,14 @@ export default class DateInput {
     expect(() => run('@ViewChild(field) field;')).toThrow(/pattern not found/);
     expect(() => run('@Output() onOpen: EventEmitter;')).toThrow(/pattern not found/);
   });
+});
+
+test('the React plugin runs what follows a drawing before the next event', () => {
+  const run = (code: string) => reactPlugin().code.post(code);
+  const written = run('import { useRef, useEffect } from "react";\nuseEffect(() => {}, []);');
+  expect(written).toContain('useRef, useEffect, useLayoutEffect } from "react"');
+  expect(written).toContain('useUpdate(() => {}, []);');
+  expect(() => run('useEffect(() => {}, []);')).toThrow(/pattern not found/);
 });
 
 test('a replacement that finds nothing stops the build', () => {

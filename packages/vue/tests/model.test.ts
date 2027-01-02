@@ -1,9 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { createApp, h, nextTick, ref } from 'vue';
+import { createApp, h, nextTick, reactive, ref } from 'vue';
 import {
   AttachmentInput,
   DateInput,
+  DateRangeInput,
   DateTimeInput,
   Lookup,
   MaskedInput,
@@ -100,6 +101,20 @@ test('the Date Time Input has v-model too', async () => {
   field.select();
   await type(field, '010220270800');
   expect(value.value).toBe('2027-02-01T08:00:00Z');
+});
+
+test('a side of a period changed in place is shown', async () => {
+  const value = reactive({ start: '2026-12-10', end: '2026-12-12' });
+  const container = document.body.appendChild(document.createElement('div'));
+  const app = createApp({
+    render: () => h(DateRangeInput, { format: 'dd/MM/yyyy', modelValue: value }),
+  });
+  app.mount(container);
+  unmount = () => app.unmount();
+  value.start = '2026-12-01';
+  await nextTick();
+  await nextTick();
+  expect(container.querySelector('input')!.value).toBe('01/12/2026');
 });
 
 test('the Time Input has v-model too', async () => {

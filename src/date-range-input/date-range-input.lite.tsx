@@ -1,4 +1,4 @@
-﻿import {
+import {
   onMount,
   onUnMount,
   onUpdate,
@@ -23,6 +23,7 @@ import {
   focusMoved,
   noteChange,
   followFocus,
+  holdComposition,
   hasLeft,
   erasesForward,
   followReset,
@@ -171,6 +172,11 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     },
     get isZoneVisible(): boolean {
       return state.hasTime && isOn(props.showZone);
+    },
+    // The zone on screen describes both fields. Its id is made on the page.
+    zoneId: '',
+    get zoneDescribes(): string | undefined {
+      return (state.hasTime && isOn(props.showZone) && state.zoneId) || undefined;
     },
     get keyboard(): 'text' | 'numeric' {
       return state.hint.includes('a') ? 'text' : 'numeric';
@@ -516,6 +522,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
 
   onMount(() => {
     state.ready = true;
+    state.zoneId = 'lu-zone-' + Math.random().toString(36).slice(2);
     // A reset gives the initial values back as standard text, which the fields accept like a paste.
     let initial = ['', ''];
     try {
@@ -530,6 +537,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     applyStyle(startField, props.fieldStyle);
     applyStyle(endField, props.fieldStyle);
     followFocus(container, startField);
+    holdComposition(container);
     state.refreshPickers();
     if (props.fieldRef) props.fieldRef(startField);
     // After the framework has put the input on the page.
@@ -554,7 +562,8 @@ export default function DateRangeInput(props: DateRangeInputProps) {
       incoming = echo ? state.known : receiveRange(props.value, state.config).join('|');
     } catch (error) {
       incoming = '?|?';
-      if (props.onError) props.onError(error);
+      // Once: a format written in the markup is new at each update.
+      if (props.onError && state.received !== '?|?') props.onError(error);
     }
     const isNew = incoming !== state.received && incoming !== state.known;
     const current = isNew ? incoming : state.known;
@@ -614,6 +623,9 @@ export default function DateRangeInput(props: DateRangeInputProps) {
     state.refreshPickers();
   }, [
     props.value,
+    // Vue hears of a side changed in place only when told to look at it.
+    props.value?.start,
+    props.value?.end,
     props.withTime,
     props.valueFormat,
     props.valueZone,
@@ -682,6 +694,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
           autoComplete="off"
           ref={startField}
           id={props.inputId}
+          aria-describedby={state.zoneDescribes}
           aria-label={state.startAccessible || undefined}
           value={state.startShown}
           placeholder={props.placeholder || state.hint}
@@ -710,6 +723,7 @@ export default function DateRangeInput(props: DateRangeInputProps) {
           autoComplete="off"
           ref={endField}
           id={props.endInputId}
+          aria-describedby={state.zoneDescribes}
           aria-label={state.endAccessible || undefined}
           value={state.endShown}
           placeholder={props.placeholder || state.hint}
@@ -724,7 +738,9 @@ export default function DateRangeInput(props: DateRangeInputProps) {
         />
       </span>
       <Show when={state.isZoneVisible}>
-        <span class="lu-date-input__zone">{state.zoneShown}</span>
+        <span class="lu-date-input__zone" id={state.zoneId}>
+          {state.zoneShown}
+        </span>
       </Show>
       <input
         type="hidden"

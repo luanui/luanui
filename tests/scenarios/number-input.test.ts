@@ -767,3 +767,33 @@ test('an arrow that cannot move past a limit reports no change', async () => {
   root.remove();
   expect([changes, finished]).toEqual([[], []]);
 });
+
+inSource('the number around the typing', 'NumberInput', (open) => {
+  test('is written from left to right, on the side of the page or of its unit', async () => {
+    const screen = await open({ locale: 'en-US', value: '-5' });
+    screen.form.dir = 'rtl';
+    const align = () => getComputedStyle(screen.field).textAlign;
+    expect([screen.field.dir, align()]).toEqual(['ltr', 'right']);
+    await screen.set({ unit: 'kg' });
+    expect(align()).toBe('left');
+  });
+
+  test('takes the separators out only after a selection being dragged', async () => {
+    const screen = await open({ locale: 'en-US', thousands: true, value: '123456789' });
+    let during = '';
+    screen.field.addEventListener('pointerup', () => (during = screen.field.value));
+    const places = { sourcePosition: { x: 16, y: 10 }, targetPosition: { x: 70, y: 10 } };
+    await userEvent.dragAndDrop(screen.field, screen.field, { ...places, steps: 20 } as never);
+    await screen.settle();
+    expect([during, screen.field.value]).toEqual(['123,456,789', '123456789']);
+    expect(screen.field.selectionEnd).toBeGreaterThan(screen.field.selectionStart!);
+  });
+
+  test('says what the arrows made of the number', async () => {
+    const screen = await open({ locale: 'en-US', value: '1', step: 1 });
+    await screen.press('{ArrowUp}');
+    expect(screen.find('[role="status"]').textContent).toBe('2');
+    await screen.leave();
+    expect(screen.find('[role="status"]').textContent).toBe('');
+  });
+});

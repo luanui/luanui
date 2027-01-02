@@ -1,5 +1,5 @@
 // The generator does not create what Angular forms need from a control. See research R9.
-import { ChangeDetectorRef, Directive, forwardRef, inject } from '@angular/core';
+import { ChangeDetectorRef, Directive, ElementRef, forwardRef, inject } from '@angular/core';
 import {
   type ControlValueAccessor,
   NG_VALIDATORS,
@@ -196,15 +196,46 @@ export class LookupForms implements ControlValueAccessor, Validator {
     inject(TimeRange, { self: true, optional: true }) ??
     inject(SignatureInput, { self: true })) as unknown as Chooser;
   private readonly view = inject(ChangeDetectorRef);
+  private resetting = false;
+  private readonly host = inject(ElementRef).nativeElement as HTMLElement;
+  private root: Node = this.host;
+  /** The last reset of a form around the control. */
+  private reset?: Event;
+  private readonly hear = (event: Event) => (this.reset = event);
+
+  // A reset is heard where the control is: inside a shadow root, `window.event` does not tell of it.
+  // Capturing, it comes before the listener of the form, which writes the values.
+  ngAfterViewChecked(): void {
+    // The page of a server has no `getRootNode`, and no reset either.
+    const root = this.host.getRootNode?.();
+    if (!root || root === this.root) return;
+    this.ngOnDestroy();
+    this.root = root;
+    root.addEventListener('reset', this.hear, true);
+  }
+
+  ngOnDestroy(): void {
+    this.root.removeEventListener('reset', this.hear, true);
+  }
 
   writeValue(value: unknown): void {
+    // After the reset button of the form, the component resets itself too, and what it then reports
+    // is what the form has just written: not something the person did.
+    // The event has a phase only while it is being dispatched.
+    if (this.reset?.eventPhase) {
+      this.resetting = true;
+      // After the one the component waits for.
+      setTimeout(() => setTimeout(() => (this.resetting = false)));
+    }
     this.input.value = value;
     write(this.input, value);
     this.view.markForCheck();
   }
 
   registerOnChange(report: (value: unknown) => void): void {
-    this.input.onValueChange.subscribe((change) => report(change.value));
+    this.input.onValueChange.subscribe((change) => {
+      if (!this.resetting) report(change.value);
+    });
   }
 
   registerOnTouched(touch: () => void): void {

@@ -47,14 +47,16 @@ export function wheels(options: WheelsOptions = {}): Picker {
         show(box);
       });
       const { box } = popup;
-      /** The chosen time, or without one the first that can be chosen. */
-      const startOfList = () =>
-        Math.max(
-          0,
-          state.list!.choices.findIndex((item) =>
-            state.value ? item.value === state.value : !item.disabled,
-          ),
+      /**
+       * The chosen time, or without one the first that can be chosen. A time that is not in the
+       * list gives `-1`, a row that chooses nothing, so Confirm does not replace it.
+       */
+      const startOfList = () => {
+        const at = state.list!.choices.findIndex((item) =>
+          state.value ? item.value === state.value : !item.disabled,
         );
+        return state.value ? at : Math.max(0, at);
+      };
       function show(box: HTMLElement): void {
         box.replaceChildren(build());
         refresh();
@@ -62,7 +64,8 @@ export function wheels(options: WheelsOptions = {}): Picker {
       }
       const dateOf = (at: Choice) => writeDate({ year: at.y, month: at.M, day: at.d });
       const valueOf = (at: Choice) => {
-        if (state.list) return state.list.choices[at.t].value;
+        // The row that stands for no time has no value.
+        if (state.list) return state.list.choices[at.t]?.value || '';
         return state.time ? `${dateOf(at)}T${state.time.write(at)}` : dateOf(at);
       };
       const refused = (at: Choice) =>
@@ -72,15 +75,18 @@ export function wheels(options: WheelsOptions = {}): Picker {
       function columns(): WheelColumn[] {
         if (state.list) {
           const { choices, label } = state.list;
+          const values = choices.map((_, index) => index);
+          if (choice.t < 0) values.unshift(-1);
           const times: WheelColumn = {
             name: 't',
             label,
-            values: choices.map((_, index) => index),
+            prompt: label,
+            values,
             read: (at) => at.t,
             write: (at, value) => {
               at.t = value;
             },
-            text: (value) => choices[value].text,
+            text: (value) => choices[value]?.text || '--:--',
           };
           return choices.length ? [times] : [];
         }

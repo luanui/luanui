@@ -35,7 +35,8 @@ Setting `value = null` empties an element, also when it was already `null`. Unfi
 kept, so that writing each change back does not erase what is being typed; a form reset removes it.
 
 A value written back late, as after saving to a server, is ignored while the person is in the element, so it does not
-replace or erase what is newer.
+replace or erase what is newer. This holds for ten seconds after the last change; later, only a late empty value is
+still ignored.
 
 ## Only what you use
 
@@ -68,19 +69,30 @@ the Toaster of the page.
 
 | Import                                                        | Minified | Gzip   |
 | ------------------------------------------------------------- | -------- | ------ |
-| `@luanui/webcomponent`                                        | 231 kB   | 65 kB  |
-| `@luanui/webcomponent/masked-input`                           | 14 kB    | 6 kB   |
-| `@luanui/webcomponent/date-input`                             | 19 kB    | 7 kB   |
-| `@luanui/webcomponent/date-input` with `calendar`             | 28 kB    | 10 kB   |
+| `@luanui/webcomponent`                                        | 235 kB   | 67 kB  |
+| `@luanui/webcomponent/masked-input`                           | 15 kB    | 6 kB   |
+| `@luanui/webcomponent/date-input`                             | 20 kB    | 7 kB   |
+| `@luanui/webcomponent/date-input` with `calendar`             | 29 kB    | 10 kB   |
 | `@luanui/webcomponent/toaster` with `toast`                   | 10 kB    | 4 kB   |
-| `@luanui/webcomponent/lookup`                                 | 29 kB    | 11 kB  |
+| `@luanui/webcomponent/lookup`                                 | 30 kB    | 11 kB  |
 | `@luanui/webcomponent/schedule`                               | 30 kB    | 11 kB  |
 | `calendar` from `@luanui/webcomponent/pickers`                | 9 kB     | 4 kB   |
-| Everything of `@luanui/webcomponent/pickers`                  | 21 kB    | 8 kB   |
+| Everything of `@luanui/webcomponent/pickers`                  | 22 kB    | 8 kB   |
 | Everything of `@luanui/webcomponent/formats`                  | 12 kB    | 4 kB   |
 | `@luanui/webcomponent/sub-search`                             | 14 kB    | 6 kB   |
 
 JavaScript only, without styles, built with Vite.
+
+## Browser support
+
+| Chrome | Edge | Firefox | Safari | Safari on iOS | Chrome on Android |
+| ------ | ---- | ------- | ------ | ------------- | ----------------- |
+| 123+   | 123+ | 125+    | 26+    | 26+           | 123+              |
+
+Tested with the Chromium, Firefox and WebKit engines: Edge and Chrome on Android use Chromium, Safari was tested
+through WebKit, and phones were only emulated. Older versions are not tested and may lack colors or fail, though some
+may work (Safari 18 in particular: everything passed in WebKit 18.2 except attaching files and signing, which could not
+be verified).
 
 ## Documentation
 

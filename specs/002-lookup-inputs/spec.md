@@ -308,9 +308,9 @@ by the developer. In each one, filter, choose, cancel and check the value delive
 
   | What the application uses | Budget |
   |---------------------------|--------|
-  | Lookup | 15 KB |
-  | Tag Input | 17 KB |
-  | Both components | 19.5 KB |
+  | Lookup | 15.5 KB |
+  | Tag Input | 17.5 KB |
+  | Both components | 20 KB |
   | Sub-search, in addition to the above | 4 KB |
 
 #### Sub-search
@@ -403,4 +403,4 @@ Asked by the maintainer on 2026-12-27.
   to the search field of the panel, scenarios 4 and 5 do not exist because nothing is typed in the input, and Enter,
   Space, the arrows or any character open the panel.
 - The first size budgets, 8, 10 and 12 KB, were targets. They were raised after measuring, and again for the
-  templates (see the plan).
+  templates (see the plan). Lookup and Tag Input were raised by 0.5 KB in 0.1.1, for lists from right to left.

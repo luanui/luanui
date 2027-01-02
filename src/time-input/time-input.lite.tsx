@@ -9,6 +9,7 @@ import {
   noteChange,
   noteShown,
   followFocus,
+  holdComposition,
   hasLeft,
   isFilled,
   erasesForward,
@@ -27,6 +28,7 @@ import {
   checkTime,
   deliverTime,
   moveTime,
+  parseTime,
   parseTimeFormat,
   partsOfTime,
   readTime,
@@ -188,7 +190,9 @@ export default function TimeInput(props: TimeInputProps) {
       const edit = editText(state.text, input.value, caret, fields, forward, wholeTime, pasted);
       const { reset } = browserEvent(event) as Event & { reset?: boolean };
       const kept = reset ? input.value : '';
-      const changed = kept ? kept !== state.known : edit.text !== state.text;
+      // A picker and a reset put a whole time, whose seconds the field may not show.
+      const whole = !inputType && parseTime(input.value);
+      const changed = whole ? whole !== state.known : edit.text !== state.text;
       input.value = changed ? edit.text : state.shown;
       input.setSelectionRange(edit.caret, edit.caret);
       if (changed) {
@@ -240,6 +244,7 @@ export default function TimeInput(props: TimeInputProps) {
     applyStyle(container, props.rootStyle);
     applyStyle(field, props.fieldStyle);
     followFocus(container, field);
+    holdComposition(container);
     state.refreshExtras();
     if (props.fieldRef) props.fieldRef(field);
     // After the framework has put the input on the page.
@@ -260,7 +265,8 @@ export default function TimeInput(props: TimeInputProps) {
       incoming = echo ? state.known : receiveTime(props.value, props.valueFormat);
     } catch (error) {
       incoming = '?';
-      if (props.onError) props.onError(error);
+      // Once, as for the rules below: a format written in the markup is new at each update.
+      if (props.onError && state.received !== '?') props.onError(error);
     }
     const late = isLate(state.link, props.value, state.known, container);
     const isNew = !late && incoming !== state.received && incoming !== state.known;
@@ -296,13 +302,17 @@ export default function TimeInput(props: TimeInputProps) {
       // A value of the application leaves nothing of the user to report.
       state.sent = '';
       noteChange(state.link, undefined);
-    } else if (!current && isRuleReason(state.reason) && field) {
-      // What the user wrote was refused by a rule, which may have changed.
+    } else if (!current && (isRuleReason(state.reason) || state.reason === 'failed') && field) {
+      // What the user wrote was refused by a rule, which may have changed or answer now.
       let same;
       try {
-        same = readTime(state.text, fields, state.rules).reason == state.reason;
+        const reading = readTime(state.text, fields, state.rules);
+        // A format that fails would fail again, without end for one written in the markup.
+        deliverTime(reading.value, state.withSeconds, props.outputFormat);
+        same = reading.reason == state.reason;
       } catch {
-        // Reported when the text is taken.
+        // Told when it was typed, and not again.
+        same = true;
       }
       if (!same) {
         state.take(field, state.text, '');

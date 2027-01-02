@@ -250,15 +250,20 @@ export function calendar(options: CalendarOptions = {}): Picker {
             const date = addDays(month, number - 1);
             const iso = toIso(date);
             const reason = state.check(iso);
+            const holder = element('td', { 'aria-selected': String(iso === dayOf()) });
+            // In a period, both ends are selected.
+            state.range?.mark(holder, iso);
             const info: CalendarDay = {
               date: iso,
               day: number,
-              selected: iso === dayOf(),
+              selected: holder.getAttribute('aria-selected') === 'true',
               today: iso === current,
               reason,
             };
             const extra = config.renderDay?.(info);
             const label = [full(date), typeof extra === 'string' ? extra : extra?.textContent];
+            // Says whether the day is being chosen as the start or as the end, and what an end is.
+            label.push(state.range?.title(iso));
             if (reason) label.push(texts.unavailable);
             const day = button(
               'lu-calendar__day',
@@ -271,8 +276,7 @@ export function calendar(options: CalendarOptions = {}): Picker {
             if (reason) day.setAttribute('aria-disabled', 'true');
             if (info.today) day.setAttribute('aria-current', 'date');
             day.addEventListener('click', () => select(iso));
-            const holder = element('td', { 'aria-selected': String(info.selected) }, day);
-            state.range?.mark(holder, iso);
+            holder.append(day);
             row.append(holder);
           }
           body.append(row);

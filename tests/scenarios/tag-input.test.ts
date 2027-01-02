@@ -1,4 +1,4 @@
-﻿import { createApp, h, nextTick, reactive } from 'vue';
+import { createApp, h, nextTick, reactive } from 'vue';
 import { expect, test, vi } from 'vitest';
 import { TagInput } from '../../output/vue/src/index';
 import { cities, inSource, settle, wait, type Person, type Screen } from './chooser-run';
@@ -541,6 +541,43 @@ test('Vue: a tag pushed into the list of `v-model` is shown', async () => {
   expect(shown).toEqual(['a', 'b']);
 });
 
+inSource('tag input on a tablet', 'TagInput', (open) => {
+  test('says that several can be chosen, and closes on a tap outside', async () => {
+    const screen = await open({ options: cities, fullScreen: false });
+    // A closed shadow root hides from the window what is inside it.
+    const host = document.body.appendChild(document.createElement('div'));
+    host.attachShadow({ mode: 'closed' }).append(screen.form);
+    screen.field.click();
+    await settle();
+    const list = screen.find('[role="listbox"]');
+    expect(list.getAttribute('aria-multiselectable')).toBe('true');
+    const lift = (target: Element) =>
+      target.dispatchEvent(
+        new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true, composed: true }),
+      );
+    lift(list);
+    expect(screen.field.getAttribute('aria-expanded')).toBe('true');
+    lift(document.body);
+    expect(screen.field.getAttribute('aria-expanded')).toBe('false');
+    // Opened again by the same field, which kept the focus.
+    screen.field.click();
+    await settle();
+    expect(screen.field.getAttribute('aria-expanded')).toBe('true');
+  });
+});
+
+inSource('tags from right to left', 'TagInput', (open) => {
+  test('the panel lines up with the right side of the field', async () => {
+    const screen = await open({ options: cities, fullScreen: false });
+    screen.form.dir = 'rtl';
+    screen.form.style.cssText = 'width:300px;margin:0 auto';
+    screen.root.style.width = '200px';
+    await screen.click(screen.field);
+    const right = (node: Element) => node.getBoundingClientRect().right;
+    expect(right(screen.find('.lu-lookup__panel'))).toBeCloseTo(right(screen.root), 0);
+  });
+});
+
 inSource('the class of the field', 'TagInput', (open) => {
   test('is replaced when the application gives another one', async () => {
     const screen = await open({ options: cities, fieldClass: 'first' });
@@ -710,6 +747,12 @@ inSource('values, keys and updates of the tags', 'TagInput', (open) => {
     await screen.set({ value: ['a', 'b'] });
     await screen.set({ value: ['c'] });
     expect(tags(screen)).toEqual(['c']);
+    // After a while, a list it had delivered is what the application wants.
+    await screen.press('d{Enter}e{Enter}');
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + 11_000);
+    await screen.set({ value: ['c', 'd'] });
+    expect(tags(screen)).toEqual(['c', 'd']);
   });
 
   test('keeps the button of the hidden tags focused when it is drawn again', async () => {

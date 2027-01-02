@@ -74,6 +74,14 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
   unit.className = 'lu-number-input__unit';
   unit.id = `lu-unit-${Math.random().toString(36).slice(2, 8)}`;
 
+  // Says what the arrows made of the number, which a screen reader does not notice by itself.
+  const said = document.createElement('span');
+  said.setAttribute('role', 'status');
+  said.style.cssText = 'position:absolute;clip-path:inset(50%)';
+  container.append(said);
+  // A "-" after the digits would be shown in a page written from right to left.
+  field.dir = 'ltr';
+
   const money = () => (config.currency ? currencyOf(config.currency, config.locale) : undefined);
   const thousands = () =>
     config.thousands === undefined ? !!config.currency : isOn(config.thousands);
@@ -185,8 +193,7 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
 
   const entry = createEntry(container, field, {
     focus() {
-      // After the browser has placed the cursor, which it does once the field has the focus.
-      setTimeout(() => {
+      const edit = () => {
         const before = field.value;
         editing = entry.isInside();
         if (!editing || before === text) return;
@@ -197,9 +204,15 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
         const end = at(field.selectionEnd);
         field.value = text;
         field.setSelectionRange(start, end);
-      });
+      };
+      // After the browser has placed the cursor, which it does once the field has the focus, and
+      // after a selection being dragged, which new text would disturb.
+      const later = () => setTimeout(edit);
+      if (!field.matches(':active')) return later();
+      addEventListener('pointerup', later, { once: true, signal: removed.signal });
     },
     leave() {
+      said.textContent = '';
       editing = false;
       // "07" and "12," are written as the numbers they are.
       if (plain !== null) {
@@ -387,6 +400,7 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
     hold(next);
     paint();
     field.setSelectionRange(field.value.length, field.value.length);
+    said.textContent = field.value;
     report.change(change());
   }
 
@@ -467,6 +481,7 @@ export function createNumberInput(container: HTMLElement, field: HTMLInputElemen
       removed.abort();
       entry.destroy();
       unit.remove();
+      said.remove();
     },
   };
 }

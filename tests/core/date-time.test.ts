@@ -310,6 +310,9 @@ describe('values of the application', () => {
     expect(deliver(at(17, 30))).toBe('2026-12-24T17:30:00Z');
     expect(deliver(at(17, 30), undefined, 'America/Sao_Paulo')).toBe('2026-12-24T14:30:00-03:00');
     expect(deliver(at(17, 30), timestamp, 'UTC')).toBe(at(17, 30));
+    // An old offset has seconds, which the text cannot write, but it stays the same moment.
+    const old = Date.parse('1900-06-01T15:00:00Z');
+    expect(deliver(old, undefined, 'America/Sao_Paulo')).toBe('1900-06-01T11:54:00-03:06');
   });
 
   test('a pasted text is written in the pattern of the field', () => {

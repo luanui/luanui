@@ -588,6 +588,44 @@ describe('choosing records', () => {
     expect(table.selectAll()).toBeNull();
   });
 
+  test('is not undone by a choice written back late', async () => {
+    const told: (string | number)[][] = [];
+    const table = mount({
+      columns,
+      rows: patients,
+      selectable: true,
+      selected: [],
+      onSelectionChange: ({ keys }) => told.push(keys),
+    });
+    const checked = () => table.boxes().map((box) => box.checked);
+    // A click by script focuses nothing, as a click of a person does not in Safari.
+    const choose = (at: number) => table.boxes()[at].click();
+    choose(0);
+    choose(1);
+    table.set({ selected: told[0] });
+    expect(checked().slice(0, 3)).toEqual([true, true, false]);
+    table.set({ selected: told[1] });
+    expect(checked().slice(0, 3)).toEqual([true, true, false]);
+    // From outside the table, an earlier choice is what the application wants.
+    choose(2);
+    (document.activeElement as HTMLElement).blur();
+    table.set({ selected: [1] });
+    expect(checked().slice(0, 3)).toEqual([true, false, false]);
+    // A hundred choices without an answer are remembered, no more.
+    for (let round = 0; round < 101; round++) choose(1);
+    table.set({ selected: [] });
+    expect(checked().filter(Boolean)).toHaveLength(0);
+    // After a while, a choice it had told is what the application wants, also from inside.
+    table.boxes()[0].focus();
+    choose(0);
+    const earlier = told.at(-1);
+    choose(1);
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + 11_000);
+    table.set({ selected: earlier });
+    expect(checked().slice(0, 3)).toEqual([true, false, false]);
+  });
+
   test('stays as shown after a reset of the form around it', () => {
     const table = mount({
       columns,
@@ -720,6 +758,10 @@ describe('choosing records', () => {
     expect(document.activeElement).toBe(table.rows()[1]);
     await press(' x');
     expect(onSelectionChange.mock.lastCall![0].keys).toEqual([]);
+    // A key held down activates once.
+    onRowActivate.mockClear();
+    await press('{Enter>3/}');
+    expect(onRowActivate).toHaveBeenCalledTimes(1);
 
     // Keys of what is inside a row belong to it, and the focus stays when the row is drawn again.
     const inner = () => table.rows()[2].querySelector<HTMLElement>('.lu-data-table__value button')!;
@@ -900,7 +942,8 @@ describe('never another record, and nothing old as current', () => {
       onRowActivate,
       renderCell: (_row, { column, value }) => {
         const node = document.createElement('span');
-        node.innerHTML = '<span role="button">role</span><own-action></own-action>';
+        node.innerHTML =
+          '<span role="button">role</span><own-action></own-action><audio controls></audio>';
         if (column.key === 'name') node.prepend(String(value));
         return node;
       },
@@ -910,6 +953,7 @@ describe('never another record, and nothing old as current', () => {
     row.querySelector<HTMLElement>('.lu-data-table__select')!.click();
     row.querySelector<HTMLElement>('[role="button"]')!.click();
     row.querySelector('own-action')!.shadowRoot!.querySelector('button')!.click();
+    row.querySelector('audio')!.click();
     // Text of the row was just selected, to be copied.
     getSelection()!.selectAllChildren(row.querySelector('.lu-data-table__value')!);
     row.click();
@@ -1085,6 +1129,23 @@ describe('content and appearance', () => {
     expect(getComputedStyle(label).display).toBe('none');
   });
 
+  test('keeps its layout and alignment to itself, not to a table inside a cell', () => {
+    const inner = document.createElement('table');
+    inner.innerHTML = '<tbody><tr><td><b data-align="center">1</b></td></tr></tbody>';
+    mount(
+      {
+        columns: columns.slice(0, 1),
+        rows: patients.slice(0, 1),
+        narrow: 'stack',
+        renderCell: () => inner,
+      },
+      360,
+    );
+    expect(getComputedStyle(inner).display).toBe('table');
+    expect(getComputedStyle(inner.querySelector('td')!).display).toBe('table-cell');
+    expect(getComputedStyle(inner.querySelector('b')!).textAlign).not.toBe('center');
+  });
+
   test('scrolls on a narrow screen, with the keyboard too', async () => {
     const long = Array.from({ length: 6 }, (_, at) => ({ key: `c${at}`, title: `Column ${at}` }));
     const rows = [
@@ -1220,8 +1281,9 @@ describe('a table inside a page of the application', () => {
     expect(onSelectionChange).not.toHaveBeenCalled();
   });
 
-  test('Space on a row marks nothing inside a disabled fieldset', async () => {
+  test('a row is neither marked nor activated inside a disabled fieldset', async () => {
     const onSelectionChange = vi.fn();
+    const onRowActivate = vi.fn();
     const fieldset = document.body.appendChild(document.createElement('fieldset'));
     fieldset.disabled = true;
     const table = mount(
@@ -1231,13 +1293,19 @@ describe('a table inside a page of the application', () => {
         selectable: true,
         activatable: true,
         onSelectionChange,
+        onRowActivate,
       },
       fieldset,
     );
     expect(table.root.querySelector('tbody input')!.matches(':disabled')).toBe(true);
     table.rows()[0].focus();
-    await userEvent.keyboard(' ');
+    await userEvent.keyboard(' {Enter}');
+    table.rows()[0].click();
     expect(onSelectionChange).not.toHaveBeenCalled();
+    expect(onRowActivate).not.toHaveBeenCalled();
+    fieldset.disabled = false;
+    table.rows()[0].click();
+    expect(onRowActivate).toHaveBeenCalledTimes(1);
   });
 
   test('keys with Alt, Ctrl or Meta on a row are left to the browser', () => {

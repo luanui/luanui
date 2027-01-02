@@ -56,6 +56,9 @@ const delivered = (name) =>
     ? `AttachmentChange['value']`
     : `Exclude<${name}Props['value'], undefined>`;
 
+/** What React also offers apart, without the mark of the main entry, for a Server Component. */
+const server = ['formats', 'pickers', 'addons'];
+
 /**
  * What the Web Components offer that is not an element, each with what it declares. The main entry
  * brings every element, so these are also imported alone. They are the files the elements use, so
@@ -211,23 +214,42 @@ for (const target of Object.keys(entries)) {
   cpSync(`LICENSE`, `packages/${target}/LICENSE`);
 }
 
-// Next.js needs the mark to accept components with state.
-writeFileSync(dist('react') + 'index.js', await bundle(entries.react, { banner: "'use client';" }));
+const write = (target, files) => {
+  for (const { fileName, code } of files) {
+    const file = dist(target) + fileName;
+    mkdirSync(file.replace(/[^\\/]+$/, ''), { recursive: true });
+    writeFileSync(file, code);
+  }
+};
+
+// Next.js needs the mark to accept components with state. Only the main entry has it: what the others
+// give is in files they share with it, so each function is the same by either path.
+write(
+  'react',
+  await bundle(entries.react, {
+    banner: ({ name }) => (name === 'index' ? "'use client';" : ''),
+    also: Object.fromEntries(
+      server.map((name) => [`${name}/index`, `output/react/src/${name}/index.ts`]),
+    ),
+  }),
+);
+for (const name of server) {
+  writeFileSync(`${dist('react')}${name}/index.d.ts`, apart[`${name}/index`]);
+}
 // A component nobody imports must be dropped by the application, which keeps any unmarked call.
 writeFileSync(
   dist('vue') + 'index.js',
   swap(await bundle(entries.vue), /\bdefineComponent\(\{/g, '/*#__PURE__*/ $&'),
 );
 // Each element registers itself when its file runs, so an application can import only one of them.
-for (const { fileName, code } of await bundle(entries.webcomponent, {
-  separate: `output/webcomponent/src`,
-  // Otherwise these two would only keep what the main entry takes from them.
-  also: ['output/webcomponent/src/pickers/index.ts', 'output/webcomponent/src/formats/index.ts'],
-})) {
-  const file = dist('webcomponent') + fileName;
-  mkdirSync(file.replace(/[^\\/]+$/, ''), { recursive: true });
-  writeFileSync(file, code);
-}
+write(
+  'webcomponent',
+  await bundle(entries.webcomponent, {
+    separate: `output/webcomponent/src`,
+    // Otherwise these two would only keep what the main entry takes from them.
+    also: ['output/webcomponent/src/pickers/index.ts', 'output/webcomponent/src/formats/index.ts'],
+  }),
+);
 for (const { folder, name } of components) {
   writeFileSync(
     `${dist('webcomponent')}${folder}/${folder}.d.ts`,
@@ -252,7 +274,12 @@ for (const [file, declaration] of Object.entries(apart)) {
 // Svelte components are compiled by the application, with its own version of Svelte.
 const source = `${root}output/svelte/src/`;
 for (const file of readdirSync(source, { recursive: true }).map(String)) {
-  if (file.endsWith('.svelte')) cpSync(source + file, dist('svelte') + file);
+  if (file.endsWith('.svelte')) {
+    mkdirSync((dist('svelte') + file).replace(/[^\\/]+$/, ''), { recursive: true });
+    // They use `export let`, which an application that asks for runes in every file would refuse.
+    const option = '<svelte:options runes={false} />\n';
+    writeFileSync(dist('svelte') + file, option + readFileSync(source + file, 'utf8'));
+  }
   if (!/(?<!types)\.ts$/.test(file)) continue;
   const { outputText } = ts.transpileModule(readFileSync(source + file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 },

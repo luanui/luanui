@@ -2,6 +2,7 @@
 // so the Date Input does not carry it.
 import { isCalendarDate, pad, parseDate } from './calendar-date';
 import { partsOf, writeMomentText } from './date-time';
+import { guarded } from './guard';
 import { type Field, fieldAt, splitText } from './format';
 import { languageOf } from './language';
 import type { Choice, TimePicking, WheelColumn } from './picker';
@@ -32,12 +33,14 @@ export function draftOf(text: string, fields: Field[], century?: (year: number) 
   fields.forEach(({ kind, size }, index) => {
     if (parts[index].length < size) return;
     const number = +parts[index];
-    at[kind] = kind === 'y' && size === 2 ? century!(number) : number;
+    // Without a century there is no date. The failure is told by who reads the text.
+    at[kind] = kind === 'y' && size === 2 ? guarded(() => century!(number), NaN) : number;
     if (kind === 'a') at.a = parts[index] === 'PM' ? 12 : 0;
   });
   if (!isCalendarDate(at.y, at.M, at.d)) return '';
   const date = `${pad(at.y, 4)}-${two(at.M)}-${two(at.d)}`;
-  const hour = at.h === undefined ? at.H : (at.h % 12) + at.a;
+  // An hour that 12 do not have is not turned into another one.
+  const hour = at.h === undefined ? at.H : at.h && at.h <= 12 ? (at.h % 12) + at.a : 24;
   return hour < 24 && at.m < 60 ? `${date}T${two(hour)}:${two(at.m)}:${two(at.s)}` : date;
 }
 

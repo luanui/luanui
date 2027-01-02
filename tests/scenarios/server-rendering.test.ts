@@ -1,11 +1,28 @@
 import { createElement, type FunctionComponent } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString as renderReact } from 'react-dom/server';
+import { hydrate as hydrateSvelte, unmount, type Component as SvelteComponent } from 'svelte';
 import { createSSRApp, h, type Component } from 'vue';
 import { renderToString as renderVue } from 'vue/server-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { commands } from 'vitest/browser';
 import * as react from '../../output/react/src/index';
+import * as svelte from '../../output/svelte/src/index';
 import * as vue from '../../output/vue/src/index';
+import { start } from '../hosts/angular-page';
+import { tags, type Component as Name } from '../hosts/host';
+
+declare module 'vitest/browser' {
+  interface BrowserCommands {
+    renderSvelte(name: string, options: object, locale: string, timeZone: string): Promise<string>;
+    renderAngular(
+      name: string,
+      options: object,
+      locale: string,
+      timeZone: string,
+    ): Promise<{ html: string; said: string[] }>;
+  }
+}
 
 // The server and the browser that hydrates its page often have another language, region and zone. The
 // same code runs here as both, with what the device says replaced.
@@ -48,6 +65,40 @@ function pageOf(html: string) {
 }
 
 const targets: Record<string, Hydrate> = {
+  async angular(name, options) {
+    const sent = JSON.parse(JSON.stringify(options));
+    const made = await commands.renderAngular(name, sent, 'en-US', 'America/New_York');
+    // The whole body, with the mark and the data that hydration reads.
+    const { body } = new DOMParser().parseFromString(made.html, 'text/html');
+    document.body.append(...body.childNodes);
+    const page = document.querySelector<HTMLElement>('app-root')!;
+    client();
+    const said = listen();
+    said.push(...made.said);
+    // What the server drew, which hydration keeps. Angular would draw again what it could not.
+    const drawn = [...page.querySelectorAll(`${tags[name as Name]} *`)];
+    expect(drawn).not.toEqual([]);
+    const app = await start(name as Name, options);
+    remove = () => app.destroy();
+    await app.whenStable();
+    await settle();
+    expect(drawn.filter((node) => !node.isConnected)).toEqual([]);
+    return { page, said };
+  },
+  async svelte(name, options) {
+    const component = svelte[name as 'DateInput'] as unknown as SvelteComponent<object>;
+    // Made in Node, as on a server. A function of the options cannot be sent there.
+    const sent = JSON.parse(JSON.stringify(options));
+    const html = await commands.renderSvelte(name, sent, 'en-US', 'America/New_York');
+    client();
+    const page = pageOf(html);
+    const said = listen();
+    // Without recovery, a page that does not match what the component draws throws.
+    const app = hydrateSvelte(component, { target: page, props: { ...options }, recover: false });
+    remove = () => void unmount(app);
+    await settle();
+    return { page, said };
+  },
   async react(name, options) {
     const component = react[name as 'DateInput'] as unknown as FunctionComponent;
     server();
@@ -147,11 +198,94 @@ describe.each(Object.entries(targets))('server rendering in %s', (_target, hydra
     expect(fields(page)[0].placeholder).toBe('dd/MM/yyyy');
   });
 
+  it.each<[string, object, string, string]>([
+    ['MaskedInput', { value: '12345', mask: '00-000' }, '.lu-date-input__field', '12-345'],
+    [
+      'NumberInput',
+      { value: '1234.5', decimals: 2, thousands: true },
+      '.lu-date-input__field',
+      '1,234.5',
+    ],
+    ['Lookup', { value: 1, options: [{ id: 1, label: 'Ana' }] }, '[role=combobox]', 'Ana'],
+    ['TagInput', { value: [1], options: [{ id: 1, label: 'Ana' }] }, '.lu-tag-input', 'Ana'],
+    ['AttachmentInput', { value: [{ id: 1, name: 'a.pdf' }] }, '.lu-attachment-input', 'a.pdf'],
+    ['SignatureInput', {}, '.lu-signature-input', ''],
+    [
+      'DataTable',
+      { columns: [{ key: 'name', title: 'Name' }], rows: [{ id: 1, name: 'Ana' }] },
+      'tbody',
+      'Ana',
+    ],
+    [
+      'Schedule',
+      {
+        date: '2026-10-30',
+        appointments: [
+          { id: 1, start: '2026-10-30T12:00:00Z', end: '2026-10-30T13:00:00Z', title: 'Ana' },
+        ],
+      },
+      '.lu-schedule',
+      'Ana',
+    ],
+    ['Toaster', {}, '.lu-toaster', ''],
+  ])('hydrates the %s', async (name, options, selector, shown) => {
+    const { page, said } = await hydrate(name, options);
+
+    await vi.waitFor(() => {
+      const found = page.querySelector<HTMLElement>(selector)!;
+      expect(found instanceof HTMLInputElement ? found.value : found.textContent).toContain(shown);
+    });
+    expect(said).toEqual([]);
+  });
+
   it('writes a Time Range once it is on the page', async () => {
     const { page, said } = await hydrate('TimeRange', { value: { start: '08:00', end: '14:30' } });
 
     const ends = () => page.querySelectorAll('input:not([type=hidden])')[1];
     await vi.waitFor(() => expect(ends()).toHaveProperty('value', '14:30'));
+    expect(said).toEqual([]);
+  });
+});
+
+// A form writes the value through a directive of its own, which also runs on the server.
+describe('server rendering in angular, bound to a form', () => {
+  afterEach(() => {
+    remove?.();
+    remove = undefined;
+    document.body.innerHTML = '';
+    vi.restoreAllMocks();
+    Intl.DateTimeFormat = Real;
+    delete (navigator as { language?: string }).language;
+  });
+
+  const options = [{ id: 1, label: 'Ana' }];
+  const day = { format: 'dd/MM/yyyy' };
+
+  it.each<[string, object, string, string]>([
+    ['DateInput', { value: '2026-10-31', ...day }, 'input', '31/10/2026'],
+    ['DateTimeInput', { value: '2026-10-31T12:00:00Z' }, 'input', '31/10/2026'],
+    ['TimeInput', { value: '14:30', format: 'HH:mm' }, 'input', '14:30'],
+    ['TimeSelect', { value: '14:30', format: 'HH:mm' }, 'input', '14:30'],
+    [
+      'DateRangeInput',
+      { value: { start: '2026-10-30', end: '2026-10-31' }, ...day },
+      'input',
+      '30/10/2026',
+    ],
+    ['MaskedInput', { value: '12345', mask: '00-000' }, '.lu-date-input__field', '12-345'],
+    ['NumberInput', { value: '1234.5' }, '.lu-date-input__field', '1'],
+    ['Lookup', { value: 1, options }, '[role=combobox]', 'Ana'],
+    ['TagInput', { value: [1], options }, '.lu-tag-input', 'Ana'],
+    ['AttachmentInput', { value: [{ id: 1, name: 'a.pdf' }] }, '.lu-attachment-input', 'a.pdf'],
+    ['TimeRange', { value: { start: '08:00', end: '14:30' } }, 'input', '08:00'],
+    ['SignatureInput', { value: null }, '.lu-signature-input', ''],
+  ])('hydrates the %s', async (name, given, selector, shown) => {
+    const { page, said } = await targets.angular(name, { ...given, bound: true });
+
+    await vi.waitFor(() => {
+      const found = page.querySelector<HTMLElement>(selector)!;
+      expect(found instanceof HTMLInputElement ? found.value : found.textContent).toContain(shown);
+    });
     expect(said).toEqual([]);
   });
 });

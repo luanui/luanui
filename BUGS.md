@@ -9,18 +9,25 @@ Found in the code of the first release. Everything found and confirmed by a fail
 regression tests are in the normal test files. What was seen only here and there is in the list below. The user-visible
 fixes are in the [changelog](CHANGELOG.md).
 
+# Third round: what was left open
+
+The gaps of the two hunts and what they had only suspected, each checked with a test. The ones that were real are fixed,
+for 0.1.1.
+
 ## Known gaps, not fixed
 
-- Angular: after the reset button of a form, the Masked, Number, Lookup and Tag Input controls are marked dirty, with
-  the right values.
-- React: `'use client'` covers the whole bundle, so a Server Component cannot call `calendar()`, `toast` or the formats.
-  Solving it needs new package entries, which is a decision about the public API.
-- While the focus is inside a field, an application cannot set a value that the person passed through and that it never
-  wrote back: it is taken for a late echo. Leaving the field or sending the form with Enter ends this.
-- Date, Date Time and Time inputs: what was typed and refused because `isUnavailable` failed is checked again only
-  when retyped.
-- Signature Input: without its stylesheet, the area still blocks touch scrolling in a disabled `fieldset`.
-- Data Table: a row inside a disabled `fieldset` is still activated by a click or Enter.
-- Server rendering is tested for React and Vue, not for Svelte or Angular.
-- Not checked: the layout of the time wheels from right to left.
-- Not tested on real hardware: phones, pen, camera, input methods and screen readers, nor older browser versions.
+- While the focus is inside a field, a value that the person passed through and that the application never wrote back
+  is taken for a late echo for ten seconds after the last delivery. So an answer that takes longer replaces what was
+  typed since, except an empty one, which stays ignored: erasing would lose what is being typed. Leaving the field or
+  sending the form with Enter also ends the wait.
+- WebKit 17.0 and 17.4: the list of the Tag Input closes as soon as it opens. The cause was not found, and these
+  versions cannot be run by the tests.
+
+## Not tested
+
+No defect is known in these. They need a real device, and nobody has checked them yet.
+
+- Phones: the on-screen keyboard with its suggestions, the camera application opened by the Attachment Input, and a
+  signature made with a finger or a pen.
+- Safari on an iPhone. The tests run in WebKit, which is close to it but not the same.
+- Screen readers, such as TalkBack, VoiceOver and NVDA.

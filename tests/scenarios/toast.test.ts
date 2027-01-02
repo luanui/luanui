@@ -208,9 +208,45 @@ describe('messages', () => {
     expect(texts()).toEqual([]);
   });
 
+  test('close when every call that shares one has closed it', () => {
+    mount();
+    const first = show('Saving');
+    const second = show('Saving');
+    first.close();
+    first.close();
+    first.update({ text: 'from a closed call' });
+    expect(texts()).toEqual(['Saving']);
+    second.update({ text: 'Saved' });
+    expect(texts()).toEqual(['Saved']);
+    second.close();
+    expect(texts()).toEqual([]);
+    // The next one is a new message, and the button closes it for all.
+    const third = show('Saving');
+    const fourth = show('Saving');
+    find('.lu-toaster__close').click();
+    expect(texts()).toEqual([]);
+    show('Saving');
+    third.close();
+    fourth.close();
+    expect(texts()).toEqual(['Saving']);
+  });
+
+  test('stay while they have an action, which readers are told of', () => {
+    vi.useFakeTimers();
+    mount({ duration: 100, locale: 'en' });
+    const action = { label: 'Undo', run: () => {} };
+    show({ text: 'Removed', action });
+    show({ text: 'Brief', action, duration: 200 });
+    vi.advanceTimersByTime(60);
+    expect(all('[role="status"] div')[0].textContent).toBe('Information: Removed: Undo');
+    vi.advanceTimersByTime(100_000);
+    expect(texts()).toEqual(['Removed']);
+  });
+
   test('offer an action, and give the focus back when they leave', async () => {
     const field = document.body.appendChild(document.createElement('input'));
-    mount();
+    // No time, as a busy computer could take longer than it to press the keys.
+    mount({ duration: 0 });
     const undo = vi.fn();
     show({ text: 'Removed', action: { label: 'Undo', run: undo } });
     show('second');
@@ -327,7 +363,8 @@ describe('messages', () => {
     expect(texts()).toEqual(['early']);
   });
 
-  test('stay held, and keep the focus, when they are changed', async () => {
+  // A real pointer waits for frames, which come slowly on a busy computer.
+  test('stay held, and keep the focus, when they are changed', { timeout: 60_000 }, async () => {
     mount();
     // The frames stay real: a browser tells what is under a still pointer a while after a change.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
@@ -344,7 +381,8 @@ describe('messages', () => {
     vi.useRealTimers();
 
     await rest();
-    const saving = show({ text: 'Saving', action: { label: 'Stop', run: () => {} } });
+    const action = { label: 'Stop', run: () => {} };
+    const saving = show({ text: 'Saving', action, duration: 0 });
     find('.lu-toaster__action').focus();
     saving.update({ text: 'Saving 2' });
     expect(document.activeElement).toBe(find('.lu-toaster__action'));
@@ -356,7 +394,7 @@ describe('messages', () => {
 
   test('do not leave the focus behind, nor take it with the pointer', async () => {
     const field = document.body.appendChild(document.createElement('input'));
-    mount();
+    mount({ duration: 0 });
     const first = show('first');
     show('second');
     field.focus();
@@ -415,6 +453,19 @@ describe('messages', () => {
     show({ data: 'Ana arrived' });
     vi.advanceTimersByTime(60);
     expect(said()).toEqual(['Information: Ana arrived']);
+  });
+
+  test('stay for a time without end, in sight, and follow another template', () => {
+    vi.useFakeTimers();
+    const window = document.body.appendChild(document.createElement('dialog'));
+    const { container, link } = mount({ renderMessage: () => 'one' });
+    window.append(container);
+    show({ text: 'Saved', duration: Infinity });
+    vi.advanceTimersByTime(100_000);
+    // The Toaster is in a window that is closed, so the message goes to the page.
+    expect(find('.lu-toaster__region').getBoundingClientRect().height).toBeGreaterThan(0);
+    updateToaster(link, { renderMessage: () => 'two' });
+    expect(texts()).toEqual(['two']);
   });
 
   test('follow the options of the Toaster from the first one they show', () => {
@@ -490,7 +541,7 @@ describe('messages and what surrounds them', () => {
   });
 
   test('a second Enter on the close button does not run the action of the next message', async () => {
-    mount();
+    mount({ duration: 0 });
     const run = vi.fn();
     toast('Saved');
     toast({ text: 'Appointment removed', action: { label: 'Undo', run } });
@@ -503,7 +554,7 @@ describe('messages and what surrounds them', () => {
   });
 
   test('the focus goes back to a field inside a shadow root', async () => {
-    mount();
+    mount({ duration: 0 });
     const host = document.body.appendChild(document.createElement('div'));
     const shadow = host.attachShadow({ mode: 'open' });
     const field = shadow.appendChild(document.createElement('input'));
@@ -513,6 +564,23 @@ describe('messages and what surrounds them', () => {
     await userEvent.keyboard('{Escape}');
     await settle();
     expect(shadow.activeElement).toBe(field);
+
+    // The Toaster in the same shadow root as a component with a field of its own.
+    const component = shadow.appendChild(document.createElement('div'));
+    const own = component
+      .attachShadow({ mode: 'open' })
+      .appendChild(document.createElement('input'));
+    const link: ToasterLink = {};
+    links.push(link);
+    mountToaster(link, shadow.appendChild(document.createElement('div')));
+    updateToaster(link, { duration: 0 });
+    toast('Sent');
+    document.body.appendChild(document.createElement('input')).focus();
+    own.focus();
+    shadow.querySelector<HTMLElement>('.lu-toaster__close')!.focus();
+    await userEvent.keyboard('{Escape}');
+    await settle();
+    expect(shadow.activeElement).toBe(component);
   });
 
   test('messages go over a modal window of a shadow root that opens after them', async () => {

@@ -1,4 +1,4 @@
-﻿import {
+import {
   onMount,
   onUnMount,
   onUpdate,
@@ -36,6 +36,7 @@ import {
   noteKept,
   noteShown,
   followFocus,
+  holdComposition,
   hasLeft,
   isFilled,
   momentOf,
@@ -56,6 +57,7 @@ import { draftOf, timePicking } from '../core/time';
 import type { FormatContext } from '../core/codec';
 import type { DateTimeRules } from '../core/date-time';
 import type { Link } from '../core/field';
+import type { Reason } from '../core/reading';
 import type { AddonsLink, PickerLink, PickerState } from '../core/picker';
 import type { DateTimeInputChange, DateTimeInputProps } from './types';
 
@@ -121,6 +123,12 @@ export default function DateTimeInput(props: DateTimeInputProps) {
     // Written without a value in a template, it arrives as an empty text.
     get isZoneVisible(): boolean {
       return isOn(props.showZone);
+    },
+    // The zone on screen is part of what describes the field. Its id is made on the page.
+    zoneId: '',
+    get described(): string | undefined {
+      const zone = isOn(props.showZone) && state.zoneId;
+      return [props.describedBy, zone].filter(Boolean).join(' ') || undefined;
     },
     get keyboard(): 'text' | 'numeric' {
       // The half of the day needs letters.
@@ -288,6 +296,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
 
   onMount(() => {
     state.ready = true;
+    state.zoneId = 'lu-zone-' + Math.random().toString(36).slice(2);
     // A reset gives the initial value back as ISO text, which the input accepts like a paste.
     let initial = '';
     try {
@@ -300,6 +309,7 @@ export default function DateTimeInput(props: DateTimeInputProps) {
     applyStyle(container, props.rootStyle);
     applyStyle(field, props.fieldStyle);
     followFocus(container, field);
+    holdComposition(container);
     state.refreshPicker();
     if (props.fieldRef) props.fieldRef(field);
     // After the framework has put the input on the page.
@@ -324,7 +334,8 @@ export default function DateTimeInput(props: DateTimeInputProps) {
         : receive(props.value, props.valueFormat, props.valueZone, state.formatting);
     } catch (error) {
       incoming = '?';
-      if (props.onError) props.onError(error);
+      // Once: a format written in the markup is new at each update.
+      if (props.onError && state.received !== '?') props.onError(error);
     }
     const isNew = incoming !== state.received && incoming !== state.known;
     const current = isNew ? incoming : state.known;
@@ -366,13 +377,26 @@ export default function DateTimeInput(props: DateTimeInputProps) {
       // A value of the application leaves nothing of the user to report.
       state.sent = '';
       noteChange(state.link, undefined);
-    } else if (!current && (isRuleReason(state.reason) || state.reason === 'impossible') && field) {
-      // What the user wrote was refused by a rule, which may have changed.
-      const reading = readDateTime(state.text, fields, { ...state.rules, onError: undefined });
-      if (reading.reason !== state.reason) {
-        state.take(field, state.text, null);
-        state.handleCommit();
+    } else if (
+      !current &&
+      (state.reason === 'failed' || state.reason === 'impossible' || isRuleReason(state.reason)) &&
+      field
+    ) {
+      // What the user wrote was refused by a rule, which may have changed, also with the format.
+      const draft = dateOf(state.link);
+      const rewritten = draft[10] ? writeDateTime(draft, fields) : state.text;
+      let now: Reason | null = 'failed';
+      try {
+        const reading = readDateTime(rewritten, fields, { ...state.rules, onError: undefined });
+        deliver(reading.moment, props.outputFormat, props.outputZone, state.formatting);
+        now = reading.reason;
+      } catch {
+        // Reported when the text is taken.
       }
+      if (now !== state.reason) {
+        state.take(field, rewritten, null);
+        state.handleCommit();
+      } else state.text = rewritten;
     }
     state.refreshPicker();
   }, [
@@ -442,14 +466,16 @@ export default function DateTimeInput(props: DateTimeInputProps) {
         readOnly={state.isReadOnly}
         required={state.isRequired}
         aria-invalid={state.isWrong ? 'true' : undefined}
-        aria-describedby={props.describedBy}
+        aria-describedby={state.described}
         onInput={(event) => state.handleInput(event)}
         onKeyDown={(event) => state.handleKey(event)}
         onFocus={(event) => state.handleFocus(event)}
         onBlur={(event) => state.handleBlur(event)}
       />
       <Show when={state.isZoneVisible}>
-        <span class="lu-date-input__zone">{state.zoneShown}</span>
+        <span class="lu-date-input__zone" id={state.zoneId}>
+          {state.zoneShown}
+        </span>
       </Show>
       <input type="hidden" name={props.name} value={state.submitted} disabled={state.isDisabled} />
     </div>

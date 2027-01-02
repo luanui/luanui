@@ -139,10 +139,12 @@ A saved signature is given back as `value`, as the same object or as the address
 is not drawn over: **Clear** removes it, and then a new one can be made. A form reset brings it back when it is the value the component started with. One given later, such as by a request that had not answered yet, is cleared by the reset, as in the other components. With Angular forms, the reset leaves what the form gives.
 
 Give `null` to empty the input: `undefined` changes nothing. An image delivered by the component and given back after a
-newer one is ignored, so a slow application does not undo what was drawn. Use one component for each record, such as with
+newer one is ignored, so a slow application does not undo what was drawn. This holds for ten seconds after the last
+change; later it is shown, and only a late empty value is still ignored while the person is in the component, so that
+nothing drawn is erased. Use one component for each record, such as with
 a `key` in React, so that a signature never passes from one person to another.
 
-The image is a long text, tens of thousands of characters.
+The image is a long text: often tens of thousands of characters, and more than 150,000 for a busy drawing.
 
 The image is personal data. The component never sends or keeps it, and your application must protect it.
 
@@ -172,7 +174,8 @@ A new signature is sent with `name` as the file `signature.png`, so the form nee
 the [Date Input](date-input.md).
 
 The label of `inputId` names the component. It belongs to a hidden file input, which takes the image to the form and is
-where the browser points when the signature is missing.
+where the browser points when the signature is missing. Screen readers are not offered that input: the focus goes to the
+drawing area, which says whether it is signed, after a line, a button or a click on the label.
 
 ## Events
 

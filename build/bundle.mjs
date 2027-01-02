@@ -14,9 +14,12 @@ export const entries = {
   webcomponent: 'output/webcomponent/src/index.ts',
 };
 
-/** Joins the generated files of a target into one, leaving the framework out. */
+/**
+ * Joins the generated files of a target into one, leaving the framework out. With `also` alone, which
+ * names other entries, what they have in common with the first goes to files of its own.
+ */
 export async function bundle(entry, options = {}) {
-  const { minify = false, banner = '', define = {}, treeshake, separate, also = [] } = options;
+  const { minify = false, banner = '', define = {}, treeshake, separate, also } = options;
   // The plugins read this to tell a production build apart. A test runner sets it to `test`, which
   // would leave development code and paths of this computer in the packages.
   process.env.NODE_ENV = 'production';
@@ -31,10 +34,19 @@ export async function bundle(entry, options = {}) {
         write: false,
         minify,
         lib: {
-          // With separate files, others may be entries too, which keeps all they give.
-          entry: separate ? [entry, ...also].map((file) => root + file) : root + entry,
+          // Others may be entries too, which keeps all they give.
+          entry: separate
+            ? [entry, ...(also || [])].map((file) => root + file)
+            : also
+              ? Object.fromEntries(
+                  Object.entries({ index: entry, ...also }).map(([name, file]) => [
+                    name,
+                    root + file,
+                  ]),
+                )
+              : root + entry,
           formats: ['es'],
-          fileName: separate ? (...[, name]) => `${name}.js` : 'index',
+          fileName: separate || also ? (...[, name]) => `${name}.js` : 'index',
         },
         rolldownOptions: {
           external: (id) => /^@?[a-z][\w-]+(\/|$)/i.test(id),
@@ -42,12 +54,14 @@ export async function bundle(entry, options = {}) {
           // Keeps each file of the generated code as a file.
           output: {
             banner,
+            // Named as the entries are, which the extension of the package does not do for these.
+            ...(also && !separate && { chunkFileNames: 'shared/[name].js' }),
             ...(separate && { preserveModules: true, preserveModulesRoot: separate }),
           },
         },
       },
     }),
   ].flat();
-  // With separate files, gives each one with its name.
-  return separate ? result.output : result.output[0].code;
+  // With several files, gives each one with its name.
+  return separate || also ? result.output : result.output[0].code;
 }

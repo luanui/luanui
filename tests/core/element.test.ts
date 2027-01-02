@@ -259,3 +259,29 @@ describe('a fieldRef', () => {
     expect(next).not.toHaveBeenCalled();
   });
 });
+
+test('the value given last is drawn again after another was delivered, and later if drawing', async () => {
+  const seen: unknown[] = [];
+  class Redrawn extends Sample {
+    owed?: string[];
+    pendingUpdate = false;
+    state: Record<string, unknown> = { known: '10:00', received: '09:00' };
+    constructor() {
+      super();
+      this.update = vi.fn(() => void seen.push(this.props.value));
+    }
+  }
+  define('lu-redrawn', Redrawn, ['value']);
+  const element = document.body.appendChild(document.createElement('lu-redrawn')) as Redrawn &
+    Record<string, unknown>;
+  element.value = '09:00';
+  element.owed = ['10:00'];
+  element.value = '09:00';
+  expect(seen).toEqual(['09:00', undefined, '09:00']);
+  // One set while the element draws itself, which would ignore it, waits for the end.
+  element.pendingUpdate = true;
+  element.value = '08:00';
+  expect(seen).toHaveLength(3);
+  await Promise.resolve();
+  expect(seen.at(-1)).toBe('08:00');
+});

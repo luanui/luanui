@@ -171,11 +171,29 @@ prepared.
 When `value` changes to another list, files that are still on their way, failed or canceled stay in it. An empty
 `value` clears them too.
 
+## Emptying with `resetKey`
+
+`value = null` empties the input only when it is news. While a file is being sent or has failed, the delivered `value` is
+already `null`, so an application that keeps it has `null` there, and giving `null` again changes nothing: frameworks do
+not even tell a component about it. To empty the input at any moment, such as after saving or when another record is
+shown, change `resetKey`, with a number or a text. Keys are compared as text, so `1` and `"1"` are the same:
+
+```jsx
+<AttachmentInput resetKey={saves} upload={upload} />
+```
+
+Every file leaves, canceled and failed ones included, and uploads in progress are aborted. `onValueChange` is told when
+the delivered value changes. The `value` that is there is not read again, and a list delivered before the change and
+written back late does not bring its files back. Give another `value` together with the new key to show other files.
+The first key, given as the component appears, empties nothing. In the Web Component, whose properties are set one at a
+time, set `resetKey` (or `reset-key`) before `value`.
+
 ## Options
 
 | Option | Default | Meaning |
 |--------|---------|---------|
 | `value` | None | The files already saved: `{ id, name, size, type, url, removable }` |
+| `resetKey` | None | When it changes, the input is emptied |
 | `multiple` | `false` | More than one file. Without it, an accepted file replaces the other |
 | `accept` | Any | As in the native input |
 | `maxSize`, `maxTotalSize`, `maxFiles` | None | Limits, in bytes and files |

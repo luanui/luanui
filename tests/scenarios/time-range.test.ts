@@ -562,6 +562,14 @@ describe('a time range', () => {
     partial.form.reset();
     await after();
     expect(partial.values()).toEqual(['08:00', '']);
+
+    // An application that writes nothing back empties the first value later with `null`.
+    const kept = open({ value: { start: '08:00', end: null } });
+    await kept.type(kept.end, '1700');
+    kept.form.reset();
+    await after();
+    kept.set({ value: null });
+    expect(kept.values()).toEqual(['', '']);
   });
 
   test('has the names, states and styles of a field, and leaves nothing behind', async () => {

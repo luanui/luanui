@@ -58,6 +58,14 @@
   .lu-wheels__columns:has(> :nth-child(4)) .lu-wheels__item[aria-selected='true'] {
     font-size: 1rem;
   }
+  /* A time reads from the hour on, also where the page runs from right to left. */
+  .lu-wheels__wheel--m:dir(rtl) {
+    order: 1;
+  }
+  .lu-wheels__wheel--h:dir(rtl),
+  .lu-wheels__wheel--H:dir(rtl) {
+    order: 2;
+  }
   .lu-wheels__item {
     height: 44px;
     line-height: 44px;

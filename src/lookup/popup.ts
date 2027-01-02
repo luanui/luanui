@@ -2,7 +2,7 @@
 // mode a list under the input, and on phones the whole screen.
 import { accessors, fold, searchList, type LookupRecord, type Search } from '../core/lookup';
 import { createQuery, type QueryState } from '../core/query';
-import { button, element } from '../pickers/dom';
+import { button, element, hearOutside } from '../pickers/dom';
 import { createList } from './list';
 import { lookupTexts } from './texts';
 import type { ChooserConfig } from './types';
@@ -67,10 +67,14 @@ export function createPopup(host: PopupHost) {
   panel.id = `lu-panel-${Math.random().toString(36).slice(2, 8)}`;
   panel.append(header, box, status, retry, footer);
   container.append(panel);
+  if (host.multiple) box.setAttribute('aria-multiselectable', 'true');
 
   let shown = false;
   let inline = false;
   let composing = false;
+  let deaf: () => void;
+  // Set until the first results after opening.
+  let starting = false;
   // The list of the application that was searched.
   let searched: LookupRecord[] = [];
 
@@ -157,6 +161,11 @@ export function createPopup(host: PopupHost) {
     retry.textContent = texts.retry;
     retry.hidden = now !== 'failed';
     place();
+    // The chosen record becomes active, also when a server takes a while.
+    if (starting && now === 'ready') {
+      starting = false;
+      list.start();
+    }
     // A part too small to scroll has no end to reach.
     const scrolls = /auto|scroll/.test(getComputedStyle(box).overflowY);
     if (more && scrolls && box.clientHeight && box.scrollHeight <= box.clientHeight) query.more();
@@ -170,7 +179,10 @@ export function createPopup(host: PopupHost) {
     const below = innerHeight - at.bottom - 8;
     const above = at.top - 8;
     const up = below < 260 && above > below;
-    const left = Math.max(4, Math.min(at.left, innerWidth - panel.offsetWidth - 4));
+    const width = panel.offsetWidth;
+    // From right to left, the right sides line up.
+    const start = getComputedStyle(container).direction === 'rtl' ? at.right - width : at.left;
+    const left = Math.max(4, Math.min(start, innerWidth - width - 4));
     panel.style.setProperty('--lu-lookup-top', up ? 'auto' : `${at.bottom + 4}px`);
     panel.style.setProperty('--lu-lookup-bottom', up ? `${innerHeight - at.top + 4}px` : 'auto');
     panel.style.setProperty('--lu-lookup-room', `${up ? above : below}px`);
@@ -220,10 +232,11 @@ export function createPopup(host: PopupHost) {
       search.focus();
     }
     field.setAttribute('aria-expanded', 'true');
+    starting = true;
     ask(text);
-    list.start();
     addEventListener('scroll', place, true);
     addEventListener('resize', place);
+    deaf = hearOutside(container, close);
     config.onOpen?.();
   }
 
@@ -240,6 +253,7 @@ export function createPopup(host: PopupHost) {
     field.setAttribute('aria-expanded', 'false');
     removeEventListener('scroll', place, true);
     removeEventListener('resize', place);
+    deaf();
     host.config().onClose?.();
   }
 

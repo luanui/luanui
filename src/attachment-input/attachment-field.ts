@@ -50,7 +50,10 @@ export function sizeText(bytes: number, locale?: string): string {
 }
 
 /** Addresses of the application that are safe to follow. */
-const safe = (url?: string) => !!url && /^(https?:|blob:|\/|\.|[^:/]*(\/|$))/i.test(url);
+const safe = (url?: string) => !!url && /^(https?:|blob:|\/|\.|[^:/?#]*([/?#]|$))/i.test(url);
+
+/** A file that an input made and gave, or a copy of it, and not a record of the application. */
+const ours = (item: Attachment) => item.file instanceof File || item.saved?.id === item.id;
 
 // Unique in the page, as the files of one input may be given to another.
 let count = 0;
@@ -63,6 +66,15 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
   let delivered: Attachment[] | null | undefined;
   let started = false;
   let initial: AttachmentConfig['value'];
+  // As a text, which is what an attribute of HTML gives.
+  let resetKey = '';
+  // An emptying that the application is still to be told of.
+  let untold = false;
+  // What a form of Angular has just written, which a key given in the same turn does not empty.
+  let formed: AttachmentConfig['value'];
+  // The lists delivered since `resetKey` last changed, and before it did.
+  let told = new Set<string>();
+  let stale = new Set<string>();
   let inside = false;
   // Of each file: its preview, what stops its upload, its row, the file as chosen and a pending question.
   const previews = new Map<Attachment, string>();
@@ -115,10 +127,14 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
     return { value: reason ? null : kept(), files: [...files], reason: reason || null };
   }
 
+  const ids = (list?: readonly { id: string | number }[] | null) =>
+    list && String(list.map((file) => file.id));
+
   function emit(): void {
     paint();
     const next = change();
     delivered = next.value;
+    if (next.value) told.add(ids(next.value)!);
     config.onValueChange?.(next);
     config.onChange?.(next);
   }
@@ -562,8 +578,9 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
       originals.set(entry, file);
       files.push(entry);
       added.push([entry, file]);
-      announce(`${file.name}: ${texts().added}`);
     }
+    // All at once, or only the last would be heard.
+    announce(added.map(([, file]) => `${file.name}: ${texts().added}`).join('. '));
     emit();
     added.forEach(([entry, file]) => admit(entry, file));
   }
@@ -573,7 +590,6 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
     const given = value || [];
     // What was delivered may come back as copies, such as the state objects of Vue and Svelte.
     // A record of the application, whatever its fields, is not taken for one.
-    const ours = (item: Attachment) => item.file instanceof File || item.saved?.id === item.id;
     // The application giving back what it received changes nothing. A `null` that is not such an
     // echo empties everything, also what was canceled.
     const echoed = given.map((item) => ours(item as Attachment) && item.id);
@@ -611,8 +627,13 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
   // Its label would still open the chooser of a read-only input.
   on(field, 'click', (event) => locked() && event.preventDefault());
   on(container, 'paste', (event) => {
-    const pasted = Array.from((event as ClipboardEvent).clipboardData?.files || []);
-    if (!pasted.length) return;
+    const data = (event as ClipboardEvent).clipboardData;
+    const pasted = Array.from(data?.files || []);
+    // Text pasted into a field that the application draws stays a paste of text.
+    const typing = (event.target as Element).closest(
+      'textarea, input:not([type=file]), [contenteditable]',
+    );
+    if (!pasted.length || (typing && data!.types.includes('text/plain'))) return;
     event.preventDefault();
     take(pasted);
   });
@@ -671,7 +692,9 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
     write(value: AttachmentConfig['value']): void {
       received = keyOf(value) ?? 'null';
       // A reset of the form writes its default before the input resets itself.
-      initial = value;
+      initial = formed = value;
+      // Forgotten once the framework has given the options of this turn.
+      setTimeout(() => setTimeout(() => (formed = undefined)));
       set(value);
       paint();
     },
@@ -694,14 +717,41 @@ export function createAttachmentInput(container: HTMLElement, field: HTMLInputEl
         labelled = label;
         detach = photo?.attach({ container, field, zone, label, take });
       }
-      if (!started) initial = next.value;
+      if (!started) {
+        initial = next.value;
+        resetKey = String(next.resetKey ?? '');
+      }
       started = true;
+      // Another key empties the input, also of what was canceled or is on its way.
+      const key = String(next.resetKey ?? '');
+      const emptied = key !== resetKey;
+      const had = emptied && ids(change().value);
+      if (emptied) {
+        resetKey = key;
+        stale = told;
+        told = new Set();
+        [...files].forEach(drop);
+        refused.replaceChildren();
+      }
       const incoming = next.value === undefined ? undefined : (keyOf(next.value) ?? 'null');
       // The application giving back what it received changes nothing.
-      if (incoming !== undefined && incoming !== received && next.value !== delivered)
-        set(next.value);
+      // Nor does a list from before the key changed, written back late, bring its files again.
+      const list = next.value as Attachment[] | null | undefined;
+      const late = !!list?.length && list.every(ours) && stale.has(ids(list)!);
+      const news = incoming !== undefined && incoming !== received && next.value !== delivered;
+      const given = news && !late;
+      if (given) set(next.value);
+      else if (emptied && formed !== undefined) set(formed);
       received = incoming;
       paint();
+      // Told as any change, unless the application gives the new list itself: also right after the
+      // key, as the Web Component receives one property at a time.
+      if (given) untold = false;
+      else if (emptied && formed === undefined && had !== ids(change().value)) {
+        untold = true;
+        // After the framework has finished giving the options.
+        queueMicrotask(() => untold && !removed.signal.aborted && emit());
+      }
     },
     destroy(): void {
       removed.abort();

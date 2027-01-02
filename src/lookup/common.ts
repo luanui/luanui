@@ -1,5 +1,6 @@
 // What the controllers of Lookup and Tag Input share: state of the field, focus, form, buttons of
 // the application and the sub-search.
+import { stillOwed } from '../core/codec';
 import { hearReset, isOn } from '../core/field';
 import { keyOf, type LookupRecord } from '../core/lookup';
 import { detachAddons, syncAddons, type AddonsLink, type PickerState } from '../core/picker';
@@ -46,6 +47,7 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
   let classes: string[] = [];
   // Delivered to the application and not written back by it, from the oldest.
   let owed: string[] = [];
+  let owedAt = 0;
   const written = () => host.written?.() ?? field.value;
 
   type Own = () => Pick<ActionContext, 'text' | 'search' | 'close'>;
@@ -124,6 +126,8 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
     accessOf: () => accessOf(host.config()),
     /** Called before the application is told of a value. */
     told(key: string, received?: string): void {
+      owed = stillOwed(owed, owedAt);
+      owedAt = Date.now();
       if (key !== (owed.length ? owed[owed.length - 1] : received)) owed.push(key);
     },
     /**
@@ -132,7 +136,8 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
      */
     late(key?: string): boolean {
       const inside = container.contains((container.getRootNode() as Document).activeElement);
-      const at = inside ? owed.indexOf(key!) : -1;
+      const fresh = inside && stillOwed(owed, owedAt).includes(key!);
+      const at = fresh ? owed.indexOf(key!) : -1;
       owed = at < 0 ? [] : owed.slice(at + 1);
       return !!owed.length;
     },
@@ -180,7 +185,9 @@ export function createChooser<Config extends ChooserConfig>(host: ChooserHost<Co
           multiple: host.multiple,
           config: host.config,
           search: (query) => searchOf(host.config())(query),
-          text: () => popup.text() || (config.mode === 'lookup' ? written() : ''),
+          text: (typed) =>
+            popup.text() ||
+            (host.config().mode === 'lookup' && !(typed && host.context().record) ? written() : ''),
           choose: host.take,
           actions: (act) => actionButtons('search', act),
           opening: popup.close,

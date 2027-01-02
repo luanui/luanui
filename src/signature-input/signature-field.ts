@@ -1,4 +1,5 @@
 // The Signature Input: lines drawn on a canvas, or a typed name, taken to forms by a file input.
+import { stillOwed } from '../core/codec';
 import { createReport } from '../core/entry';
 import { hearReset, isOn } from '../core/field';
 import { applyStyle } from '../core/style';
@@ -42,6 +43,13 @@ function fileOf(address: string): File | undefined {
   }
 }
 
+/** Stands for an address, which may be very long, when only its identity matters. */
+function mark(address: string): number {
+  let sum = 0;
+  for (let at = 0; at < address.length; at++) sum = (sum * 31 + address.charCodeAt(at)) | 0;
+  return sum;
+}
+
 const attribute = (node: Element, name: string, value?: string) =>
   value ? node.setAttribute(name, value) : node.removeAttribute(name);
 
@@ -60,7 +68,8 @@ export function createSignatureInput(container: HTMLElement) {
   let received: string | undefined;
   // Delivered since the application last gave a value, in order: one of them coming back late is
   // not new. An empty text is a signature taken away.
-  const told: string[] = [];
+  let told: number[] = [];
+  let toldAt = 0;
   // The value it began with, for the reset of the form.
   let initial: unknown;
   let started = false;
@@ -75,11 +84,13 @@ export function createSignatureInput(container: HTMLElement) {
     height: HEIGHT * DENSITY,
   });
   const picture = element('img', { class: part('saved'), alt: '' });
-  // It carries the image into the form, and is where the browser points when it is missing.
+  // It carries the image into the form, and is where the browser points when it is missing. It is
+  // not read out as a button to choose a file: the canvas takes the focus.
   const field = element('input', {
     class: part('field'),
     type: 'file',
     tabindex: -1,
+    'aria-hidden': 'true',
   });
   const nameField = element('input', {
     class: part('name'),
@@ -106,7 +117,7 @@ export function createSignatureInput(container: HTMLElement) {
   const current = (): Given => saved ?? made;
   const reasonOf = () => (isOn(config.required) && !locked() && !current() ? 'required' : null);
   const change = (): SignatureInputChange => ({ value: current(), reason: reasonOf() });
-  const focusTarget = () => (typing ? nameField : field);
+  const focusTarget = () => (typing ? nameField : canvas);
 
   /** A dot or a very short line is not a signature. */
   function longEnough(): boolean {
@@ -226,8 +237,8 @@ export function createSignatureInput(container: HTMLElement) {
     // The message goes to what the person can act on.
     field.setCustomValidity(reason && !typing ? text.required : '');
     nameField.setCustomValidity(reason && typing ? text.type : '');
-    for (const node of [field, nameField]) attribute(node, 'aria-invalid', invalid);
-    for (const node of [container, field, nameField]) {
+    for (const node of [canvas, field, nameField]) attribute(node, 'aria-invalid', invalid);
+    for (const node of [container, canvas, field, nameField]) {
       attribute(node, 'aria-describedby', config.describedBy);
     }
 
@@ -236,7 +247,14 @@ export function createSignatureInput(container: HTMLElement) {
     container.setAttribute('aria-label', label);
     canvas.setAttribute('aria-label', `${label}: ${value ? text.signed : text.empty}`);
     // The page must not scroll under a finger that draws, and may everywhere else.
-    canvas.style.touchAction = drawable() ? 'none' : '';
+    canvas.style.touchAction = drawable() && !field.matches(':disabled') ? 'none' : '';
+    // A click would focus it also while disabled.
+    attribute(canvas, 'tabindex', field.matches(':disabled') ? undefined : '-1');
+    // A `fieldset` disables without telling what is in it.
+    let box = container.closest('fieldset');
+    for (; box; box = box.parentElement!.closest('fieldset')) {
+      watch.observe(box, { attributeFilter: ['disabled'] });
+    }
 
     container.toggleAttribute('data-invalid', !!invalid);
     container.toggleAttribute('data-disabled', disabled);
@@ -291,7 +309,9 @@ export function createSignatureInput(container: HTMLElement) {
     paint();
     const after = imageOf(current());
     if (after === before) return;
-    told.push(after || '');
+    told = stillOwed(told, toldAt);
+    toldAt = Date.now();
+    told.push(mark(after || ''));
     report.change(change());
   }
 
@@ -306,7 +326,9 @@ export function createSignatureInput(container: HTMLElement) {
     if (!inside || node.disabled) focusTarget().focus();
   }
 
+  const watch = new MutationObserver(() => paint());
   const removed = new AbortController();
+  removed.signal.addEventListener('abort', () => watch.disconnect());
   function on<Name extends keyof HTMLElementEventMap>(
     target: EventTarget,
     type: Name,
@@ -316,17 +338,15 @@ export function createSignatureInput(container: HTMLElement) {
   }
 
   function pointOf(event: PointerEvent): SignaturePoint {
-    const box = canvas.getBoundingClientRect();
-    // The canvas keeps its proportion in any box, with space left at the sides.
-    const scale = Math.min(box.width / WIDTH, box.height / HEIGHT);
+    // The canvas keeps its proportion in any box, with space left at the sides. The places are
+    // those of the canvas itself, also when something around it is rotated.
+    const { clientWidth, clientHeight } = canvas;
+    const scale = Math.min(clientWidth / WIDTH, clientHeight / HEIGHT);
     const place = (position: number, space: number, units: number) => {
       const at = (position - (space - units * scale) / 2) / scale;
       return Math.round(Math.max(0, Math.min(units, at)));
     };
-    return [
-      place(event.clientX - box.left, box.width, WIDTH),
-      place(event.clientY - box.top, box.height, HEIGHT),
-    ];
+    return [place(event.offsetX, clientWidth, WIDTH), place(event.offsetY, clientHeight, HEIGHT)];
   }
 
   on(canvas, 'pointerdown', (event) => {
@@ -337,7 +357,7 @@ export function createSignatureInput(container: HTMLElement) {
     if (stroke && !(stroke.touch && event.pointerType === 'pen')) return;
     event.preventDefault();
     // So that leaving the component is noticed.
-    field.focus({ preventScroll: true });
+    canvas.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
     const touch = event.pointerType === 'touch';
     stroke = { pointer: event.pointerId, touch, line: [pointOf(event)] };
     canvas.setPointerCapture(event.pointerId);
@@ -358,6 +378,8 @@ export function createSignatureInput(container: HTMLElement) {
     // The system may take the pointer, as for a palm: what it drew is not kept.
     edit(() => event.type === 'pointercancel' || lines.push(line));
   };
+  // A finger held still would open the menu of the system, which takes the pointer and the line.
+  on(canvas, 'contextmenu', (event) => stroke && event.preventDefault());
   // On the window too: a release is heard even if the browser let go of the pointer silently.
   on(window, 'pointerup', finish);
   on(window, 'pointercancel', finish);
@@ -388,7 +410,8 @@ export function createSignatureInput(container: HTMLElement) {
   // A click on the label must not open the chooser of files.
   on(field, 'click', (event) => {
     event.preventDefault();
-    focusTarget().focus();
+    // Later: WebKit gives the focus to the field after this.
+    setTimeout(() => focusTarget().focus());
   });
   on(picture, 'error', (event) => config.onError?.(event));
   on(container, 'focusin', (event) => {
@@ -438,8 +461,10 @@ export function createSignatureInput(container: HTMLElement) {
         // Giving back what was received changes nothing, not even a line too short to count. From
         // outside the component, an empty value is the application clearing, not a late echo.
         const root = container.getRootNode() as Document;
-        const at = told.indexOf(given!);
-        const echo = at >= 0 && (!!given || container.contains(root.activeElement));
+        told = stillOwed(told, toldAt);
+        const at = told.indexOf(mark(given || ''));
+        const echo =
+          given !== undefined && at >= 0 && (!!given || container.contains(root.activeElement));
         // The older ones will not come anymore.
         if (echo) told.splice(0, at + 1);
         const news = !echo && given !== (imageOf(current()) || '');

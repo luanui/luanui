@@ -27,6 +27,12 @@ describe('the parts already typed', () => {
     expect(draftOf(text, day)).toBe(draft);
   });
 
+  test('an hour that 12 do not have is not turned into another one', () => {
+    const twelve = parseDateTimeFormat('dd/MM/yyyy hh:mm a');
+    expect(draftOf('24/12/2026 13:00 PM', twelve)).toBe('2026-12-24');
+    expect(draftOf('24/12/2026 00:00 AM', twelve)).toBe('2026-12-24');
+  });
+
   test('with a short year and the half of the day', () => {
     const century = (year: number) => 2000 + year;
     expect(draftOf('24/12/26 02:30 PM', twelve, century)).toBe('2026-12-24T14:30:00');

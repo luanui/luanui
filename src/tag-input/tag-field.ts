@@ -90,14 +90,25 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
       },
     }),
     take(records) {
-      if (records.filter((record) => add(record)).length) report();
+      refusal = '';
+      const added = records.filter((record) => add(record)).length;
+      // What was refused is said after what was added.
+      if (refusal) announce(refusal);
+      if (added) report();
     },
     // Nothing drawn changes, and a tag being pressed must not be replaced.
     focus: () => {},
     leave() {
-      expanded = false;
       touched = true;
-      paint();
+      const shrink = () => {
+        expanded = false;
+        paint();
+      };
+      // With something being pressed, the box shrinks after it is released, or what is under the
+      // box would move away before the click lands.
+      if (document.documentElement.matches(':active')) {
+        addEventListener('pointerup', () => setTimeout(shrink), { once: true });
+      } else shrink();
     },
     reset() {
       touched = false;
@@ -245,7 +256,11 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
 
   function draw(): void {
     const texts = chooser.texts();
-    const at = Array.from(list.children).indexOf(document.activeElement!);
+    const active = (list.getRootNode() as Document).activeElement as HTMLElement;
+    const at = Array.from(list.children).indexOf(active);
+    // Moving or removing what is focused would leave the component, so the field holds the focus
+    // while the tags are made again, also when it is inside the content of a tag.
+    if (list.contains(active) || active === more) field.focus();
     const limit = Number(config.maxVisible) || 0;
     const shown = limit && !expanded ? items.slice(0, limit) : items;
     const nodes = shown.map((item, index) => {
@@ -279,10 +294,9 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
     });
     list.setAttribute('aria-label', texts.selected);
     list.hidden = !items.length;
-    // Removing the focused tag would leave the component, so the field holds the focus meanwhile.
-    if (at >= 0 || (more && document.activeElement === more)) field.focus();
     list.replaceChildren(...nodes);
     if (at >= 0) (nodes[at] || field).focus();
+    else if (list.contains(active)) active.focus();
     more?.remove();
     more = undefined;
     if (shown.length < items.length) {
@@ -408,7 +422,7 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
     paint();
     try {
       const ids = missing.map((item) => item.id as string);
-      Promise.resolve(config.find(ids, controller.signal)).then((records) => {
+      const answer = Promise.resolve(config.find(ids, controller.signal)).then((records) => {
         if (controller.signal.aborted) return;
         finding = undefined;
         for (const item of missing) {
@@ -419,7 +433,9 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
           } else Object.assign(item, recordItem(record));
         }
         verdict();
-      }, fail);
+      });
+      // Also an answer that is not a list.
+      answer.catch(fail);
     } catch (error) {
       fail(error);
     }
@@ -631,6 +647,8 @@ export function createTagInput(container: HTMLElement, field: HTMLInputElement) 
       finding?.abort();
       removed.abort();
       chooser.destroy();
+      // A record chosen later tells the application nothing.
+      config = {};
       list.remove();
       more?.remove();
       clearTimeout(fading);

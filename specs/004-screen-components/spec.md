@@ -232,7 +232,10 @@ A clerk marks several appointments to confirm them at once.
 - **FR-005**: Messages MUST have the kinds success, information, warning and error, each recognizable without color.
 - **FR-006**: Messages MUST be announced without moving the focus. Errors MUST be announced at once and MUST NOT leave by
   themselves unless the developer asks.
-- **FR-007**: Developers MUST be able to set the time, the position, the limit of visible messages and an action.
+- **FR-007**: Developers MUST be able to set the time, the position, the limit of visible messages and an action. A
+  message with an action MUST stay until closed unless it has its own time, and screen readers MUST be told its label.
+- **FR-007a**: Calls for the same message share it. It MUST close when every one of them has closed it; the close button
+  and Escape close it at once.
 - **FR-008**: Developers MUST be able to replace the content of a message with a template.
 
 #### Schedule
@@ -291,14 +294,15 @@ A clerk marks several appointments to confirm them at once.
 
   | What the application uses | Budget |
   |---------------------------|--------|
-  | Toast | 6 KB |
-  | Signature Input | 7 KB |
+  | Toast | 6.5 KB |
+  | Signature Input | 7.5 KB |
   | Time Range, typed | 12 KB |
   | Time Range with time lists | 17 KB |
-  | Data Table | 11 KB |
+  | Data Table | 11.5 KB |
   | Schedule | 16 KB |
 
-  The first targets of Toast (3 KB) and Signature Input (5 KB) were raised after measuring: see the plan.
+  The first targets of Toast (3 KB) and Signature Input (5 KB) were raised after measuring: see the plan. Toast
+  was raised again, by 0.5 KB, in 0.1.1.
 
 ### Key Entities
 

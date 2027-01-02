@@ -47,7 +47,8 @@ export function createQuery(
       if (mine !== turn) return;
       const records = Array.isArray(result) ? result : result.records;
       state.records = next ? state.records.concat(records) : records;
-      state.more = !Array.isArray(result) && !!result.more;
+      // An empty part is the end, or a server that always says there is more is asked in a loop.
+      state.more = !!records.length && !Array.isArray(result) && !!result.more;
       if (state.more && state.records.length < keep) return load(page + 1);
       state.status = state.records.length ? 'ready' : 'empty';
       changed(state);
