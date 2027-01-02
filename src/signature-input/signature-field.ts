@@ -136,9 +136,15 @@ export function createSignatureInput(container: HTMLElement) {
     return lines.length > 0 && length >= (config.minLength ?? 60);
   }
 
-  function draw(): void {
+  function draw(paper = true): void {
     context.setTransform(DENSITY, 0, 0, DENSITY, 0, 0);
     context.clearRect(0, 0, WIDTH, HEIGHT);
+    // Some browsers darken a page by themselves, its background but not what is on a canvas: dark ink
+    // on dark paper. So the paper is on the canvas too, except in the image that is delivered.
+    if (paper) {
+      context.fillStyle = getComputedStyle(pad).backgroundColor;
+      context.fillRect(0, 0, WIDTH, HEIGHT);
+    }
     if (saved) return;
     const style = getComputedStyle(canvas);
     context.strokeStyle = context.fillStyle = style.color;
@@ -198,7 +204,9 @@ export function createSignatureInput(container: HTMLElement) {
     const name = typed.trim();
     made = null;
     if (typing ? !name : !longEnough()) return;
+    draw(false);
     const image = canvas.toDataURL();
+    draw();
     if (typing) made = { image, method: 'typed', name };
     else {
       made = { image, method: 'drawn' };
@@ -385,7 +393,7 @@ export function createSignatureInput(container: HTMLElement) {
   on(window, 'pointercancel', finish);
   on(canvas, 'lostpointercapture', finish);
   // The browser may throw away what is on a canvas, and give it back empty.
-  on(canvas, 'contextrestored', draw);
+  on(canvas, 'contextrestored', () => draw());
 
   on(undo, 'click', () => press(undo, () => lines.pop()));
   on(clear, 'click', () =>

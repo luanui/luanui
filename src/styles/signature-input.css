@@ -17,6 +17,8 @@
   /* Paper, in both themes: the ink goes with the image to documents. */
   .lu-signature-input__pad {
     position: relative;
+    /* The paper of the canvas keeps within the round corners. */
+    overflow: hidden;
     aspect-ratio: 5 / 2;
     min-height: 0;
     border: 1px solid var(--lu-signature-line);
@@ -25,6 +27,8 @@
     color: var(--lu-signature-ink, #1b1b2b);
     /* High contrast would turn the ink white, also in the image. */
     forced-color-adjust: none;
+    /* Nor may a browser that darkens pages by itself darken the paper. */
+    color-scheme: only light;
   }
   .lu-signature-input__pad > * {
     position: absolute;

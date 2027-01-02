@@ -6,6 +6,8 @@ The packages are on npm as `@luanui/<framework>`.
 
 ### Fixed
 
+- Signature Input: a browser that darkens pages by itself, as some phones do at night, showed dark ink on dark paper, so
+  the signature could not be seen. The paper now stays as it is. The image that is delivered is still transparent.
 - Angular: using one component in a form no longer brings the code of the others to the application. A Date Input with
   the calendar adds about 16 KB compressed instead of 30, and a Lookup about 17 KB instead of 42.
 

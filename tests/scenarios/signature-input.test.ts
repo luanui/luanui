@@ -584,7 +584,8 @@ describe('a signature input', () => {
     draw(screen, ...LINE);
     const [before] = screen.sent() as File[];
     const context = screen.canvas.getContext('2d')! as CanvasRenderingContext2D;
-    const ink = () => context.getImageData(400, 240, 1, 1).data[3];
+    // Dark, and not the white of the paper.
+    const ink = () => context.getImageData(400, 240, 1, 1).data[0] < 128;
     context.isContextLost = () => true;
     // A lost canvas takes no drawing.
     const lost = vi.spyOn(context, 'stroke').mockImplementation(() => {});
@@ -593,13 +594,29 @@ describe('a signature input', () => {
     lost.mockRestore();
     context.isContextLost = () => false;
     screen.canvas.dispatchEvent(new Event('contextrestored'));
-    expect(ink()).toBeGreaterThan(0);
+    expect(ink()).toBe(true);
 
     // High contrast must not turn the ink into the color of the paper.
     const paper = getComputedStyle(screen.canvas.parentElement!);
     if (CSS.supports('forced-color-adjust', 'none')) {
       expect(paper.getPropertyValue('forced-color-adjust')).toBe('none');
     }
+  });
+
+  // A browser that darkens pages by itself changes the background, but not what is on a canvas.
+  test('has its paper on the canvas too, but not in the image', async () => {
+    const screen = open();
+    const context = screen.canvas.getContext('2d')!;
+    const corner = () => [...context.getImageData(1000, 400, 1, 1).data];
+    expect(corner()).toEqual([255, 255, 255, 255]);
+    draw(screen, ...LINE);
+    expect(corner()).toEqual([255, 255, 255, 255]);
+    const { image } = screen.last().value;
+    expect([await inked(image, [200, 120]), await inked(image, [500, 200])]).toEqual([true, false]);
+    // Under a saved image, which is as transparent.
+    screen.set({ value: image, rootStyle: '--lu-signature-background: rgb(255, 250, 200)' });
+    expect(corner()).toEqual([255, 250, 200, 255]);
+    expect(getComputedStyle(screen.canvas).colorScheme).toContain('only');
   });
 
   test('works before any option is given, as a Web Component does', () => {
