@@ -19,7 +19,15 @@ export const entries = {
  * names other entries, what they have in common with the first goes to files of its own.
  */
 export async function bundle(entry, options = {}) {
-  const { minify = false, banner = '', define = {}, treeshake, separate, also } = options;
+  const {
+    minify = false,
+    banner = '',
+    define = {},
+    treeshake,
+    separate,
+    also,
+    plugins = [],
+  } = options;
   // The plugins read this to tell a production build apart. A test runner sets it to `test`, which
   // would leave development code and paths of this computer in the packages.
   process.env.NODE_ENV = 'production';
@@ -29,7 +37,7 @@ export async function bundle(entry, options = {}) {
       configFile: false,
       define,
       logLevel: 'error',
-      plugins: [vue(), svelte({ configFile: false, onwarn: () => {} })],
+      plugins: [vue(), svelte({ configFile: false, onwarn: () => {} }), ...plugins],
       build: {
         write: false,
         minify,

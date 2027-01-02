@@ -2,6 +2,13 @@
 
 The packages are on npm as `@luanui/<framework>`.
 
+## 0.1.2 (unreleased)
+
+### Fixed
+
+- Angular: using one component in a form no longer brings the code of the others to the application. A Date Input with
+  the calendar adds about 16 KB compressed instead of 30, and a Lookup about 17 KB instead of 42.
+
 ## 0.1.1 (2027-01-01)
 
 ### Added

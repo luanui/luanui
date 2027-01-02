@@ -135,6 +135,21 @@ const read = (styles) =>
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\s+/g, ' ');
 
+// A production build of Angular leaves out the classes that are not used, even from a file that is. It
+// does so by removing what only serves development and writing the rest as free of effects.
+const unusedClasses = {
+  name: 'unused-angular-classes',
+  transform: (code, id) =>
+    id.endsWith('/forms.js')
+      ? code
+          .replace(/^\(\(\) => \{ \(typeof ngDevMode [^]*?\}\)\(\);\n/gm, '')
+          .replace(
+            /^(export )?(class (\w+) [^]*?\n\}\n)/gm,
+            '$1const $3 = /* @__PURE__ */ (() => {\n$2return $3;\n})();\n',
+          )
+      : null,
+};
+
 /** Compressed size, in bytes, of the code and styles an application adds to its own. */
 export async function measure(target, { names, styles }) {
   // Only what is imported, so unused formats and extras are left out.
@@ -148,6 +163,7 @@ export async function measure(target, { names, styles }) {
     minify: true,
     define,
     treeshake: { moduleSideEffects: false },
+    plugins: [unusedClasses],
   });
   return gzipSync(code + read(styles)).length;
 }

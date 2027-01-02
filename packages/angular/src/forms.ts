@@ -60,21 +60,14 @@ function watchReason(input: { reason: string }, revalidate: () => void): void {
   });
 }
 
-@Directive({
-  selector: 'lu-date-input[ngModel], lu-date-input[formControl], lu-date-input[formControlName]',
-  standalone: true,
-  providers: [
-    { provide: NG_VALUE_ACCESSOR, useExisting: itself, multi: true },
-    { provide: NG_VALIDATORS, useExisting: itself, multi: true },
-  ],
-})
-export class DateInputForms implements ControlValueAccessor, Validator {
-  protected readonly input: DateInput | DateTimeInput | TimeInput | TimeSelect | DateRangeInput =
-    inject(DateInput, { self: true, optional: true }) ??
-    inject(DateTimeInput, { self: true, optional: true }) ??
-    inject(TimeInput, { self: true, optional: true }) ??
-    inject(TimeSelect, { self: true, optional: true }) ??
-    inject(DateRangeInput, { self: true });
+/**
+ * What the dates and times have in common. It names no component: each one is asked for only by its own
+ * directive, or an application that uses one in a form would receive all of them.
+ */
+@Directive()
+abstract class DateForms implements ControlValueAccessor, Validator {
+  protected abstract readonly input:
+    DateInput | DateTimeInput | TimeInput | TimeSelect | DateRangeInput;
   private readonly view = inject(ChangeDetectorRef);
 
   writeValue(value: unknown): void {
@@ -115,6 +108,19 @@ export class DateInputForms implements ControlValueAccessor, Validator {
   }
 }
 
+/** Connects the Date Input to `ngModel` and to reactive forms. */
+@Directive({
+  selector: 'lu-date-input[ngModel], lu-date-input[formControl], lu-date-input[formControlName]',
+  standalone: true,
+  providers: [
+    { provide: NG_VALUE_ACCESSOR, useExisting: itself, multi: true },
+    { provide: NG_VALIDATORS, useExisting: itself, multi: true },
+  ],
+})
+export class DateInputForms extends DateForms {
+  protected readonly input = inject(DateInput, { self: true });
+}
+
 /** The same for the Date Time Input. */
 @Directive({
   selector:
@@ -125,7 +131,9 @@ export class DateInputForms implements ControlValueAccessor, Validator {
     { provide: NG_VALIDATORS, useExisting: itselfWithTime, multi: true },
   ],
 })
-export class DateTimeInputForms extends DateInputForms {}
+export class DateTimeInputForms extends DateForms {
+  protected readonly input = inject(DateTimeInput, { self: true });
+}
 
 /** The same for the Time Input. */
 @Directive({
@@ -136,7 +144,9 @@ export class DateTimeInputForms extends DateInputForms {}
     { provide: NG_VALIDATORS, useExisting: itselfForTime, multi: true },
   ],
 })
-export class TimeInputForms extends DateInputForms {}
+export class TimeInputForms extends DateForms {
+  protected readonly input = inject(TimeInput, { self: true });
+}
 
 /** The same for the Time Select. */
 @Directive({
@@ -147,7 +157,9 @@ export class TimeInputForms extends DateInputForms {}
     { provide: NG_VALIDATORS, useExisting: itselfForSelect, multi: true },
   ],
 })
-export class TimeSelectForms extends DateInputForms {}
+export class TimeSelectForms extends DateForms {
+  protected readonly input = inject(TimeSelect, { self: true });
+}
 
 /** The same for the Date Range Input. */
 @Directive({
@@ -159,9 +171,11 @@ export class TimeSelectForms extends DateInputForms {}
     { provide: NG_VALIDATORS, useExisting: itselfForRange, multi: true },
   ],
 })
-export class DateRangeInputForms extends DateInputForms {}
+export class DateRangeInputForms extends DateForms {
+  protected readonly input = inject(DateRangeInput, { self: true });
+}
 
-/** What the forms need from a Lookup or a Tag Input. */
+/** What the forms need from the other components. */
 interface Chooser {
   value: unknown;
   disabled: boolean;
@@ -177,24 +191,12 @@ const write = (input: Chooser, value: unknown) => {
   link.controller?.write(value);
 };
 
-@Directive({
-  selector: 'lu-lookup[ngModel], lu-lookup[formControl], lu-lookup[formControlName]',
-  standalone: true,
-  providers: [
-    { provide: NG_VALUE_ACCESSOR, useExisting: itselfForLookup, multi: true },
-    { provide: NG_VALIDATORS, useExisting: itselfForLookup, multi: true },
-  ],
-})
-export class LookupForms implements ControlValueAccessor, Validator {
+/** What the others have in common, without naming any of them, as above. */
+@Directive()
+abstract class ChooserForms implements ControlValueAccessor, Validator {
   /** Name of the error of the control. */
   protected readonly error: string = 'lookup';
-  protected readonly input = (inject(Lookup, { self: true, optional: true }) ??
-    inject(TagInput, { self: true, optional: true }) ??
-    inject(MaskedInput, { self: true, optional: true }) ??
-    inject(NumberInput, { self: true, optional: true }) ??
-    inject(AttachmentInput, { self: true, optional: true }) ??
-    inject(TimeRange, { self: true, optional: true }) ??
-    inject(SignatureInput, { self: true })) as unknown as Chooser;
+  protected abstract readonly input: Chooser;
   private readonly view = inject(ChangeDetectorRef);
   private resetting = false;
   private readonly host = inject(ElementRef).nativeElement as HTMLElement;
@@ -257,6 +259,19 @@ export class LookupForms implements ControlValueAccessor, Validator {
   }
 }
 
+/** Connects the Lookup to `ngModel` and to reactive forms. */
+@Directive({
+  selector: 'lu-lookup[ngModel], lu-lookup[formControl], lu-lookup[formControlName]',
+  standalone: true,
+  providers: [
+    { provide: NG_VALUE_ACCESSOR, useExisting: itselfForLookup, multi: true },
+    { provide: NG_VALIDATORS, useExisting: itselfForLookup, multi: true },
+  ],
+})
+export class LookupForms extends ChooserForms {
+  protected readonly input = inject(Lookup, { self: true }) as unknown as Chooser;
+}
+
 /** The same for the Tag Input. */
 @Directive({
   selector: 'lu-tag-input[ngModel], lu-tag-input[formControl], lu-tag-input[formControlName]',
@@ -266,7 +281,9 @@ export class LookupForms implements ControlValueAccessor, Validator {
     { provide: NG_VALIDATORS, useExisting: itselfForTags, multi: true },
   ],
 })
-export class TagInputForms extends LookupForms {}
+export class TagInputForms extends ChooserForms {
+  protected readonly input = inject(TagInput, { self: true }) as unknown as Chooser;
+}
 
 /** The same for the Masked Input. */
 @Directive({
@@ -278,7 +295,8 @@ export class TagInputForms extends LookupForms {}
     { provide: NG_VALIDATORS, useExisting: itselfForMask, multi: true },
   ],
 })
-export class MaskedInputForms extends LookupForms {
+export class MaskedInputForms extends ChooserForms {
+  protected readonly input = inject(MaskedInput, { self: true }) as unknown as Chooser;
   protected override readonly error = 'mask';
 }
 /** The same for the Number Input. */
@@ -291,7 +309,8 @@ export class MaskedInputForms extends LookupForms {
     { provide: NG_VALIDATORS, useExisting: itselfForNumber, multi: true },
   ],
 })
-export class NumberInputForms extends LookupForms {
+export class NumberInputForms extends ChooserForms {
+  protected readonly input = inject(NumberInput, { self: true }) as unknown as Chooser;
   protected override readonly error = 'number';
 }
 /** The same for the Attachment Input. */
@@ -304,7 +323,8 @@ export class NumberInputForms extends LookupForms {
     { provide: NG_VALIDATORS, useExisting: itselfForFiles, multi: true },
   ],
 })
-export class AttachmentInputForms extends LookupForms {
+export class AttachmentInputForms extends ChooserForms {
+  protected readonly input = inject(AttachmentInput, { self: true }) as unknown as Chooser;
   protected override readonly error = 'attachment';
 }
 /** The same for the Time Range. */
@@ -316,7 +336,8 @@ export class AttachmentInputForms extends LookupForms {
     { provide: NG_VALIDATORS, useExisting: itselfForTimeRange, multi: true },
   ],
 })
-export class TimeRangeForms extends LookupForms {
+export class TimeRangeForms extends ChooserForms {
+  protected readonly input = inject(TimeRange, { self: true }) as unknown as Chooser;
   protected override readonly error = 'time';
 }
 
@@ -330,6 +351,7 @@ export class TimeRangeForms extends LookupForms {
     { provide: NG_VALIDATORS, useExisting: itselfForSignatureInput, multi: true },
   ],
 })
-export class SignatureInputForms extends LookupForms {
+export class SignatureInputForms extends ChooserForms {
+  protected readonly input = inject(SignatureInput, { self: true }) as unknown as Chooser;
   protected override readonly error = 'signature';
 }

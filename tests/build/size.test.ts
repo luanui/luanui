@@ -11,3 +11,25 @@ describe.each(Object.entries(cases))('%s', (name, imported) => {
     expect(size).toBeLessThanOrEqual(imported.budget);
   });
 });
+
+// What connects a component to the forms of Angular must not bring the other components along.
+test.each([
+  'DateInput',
+  'DateTimeInput',
+  'TimeInput',
+  'TimeSelect',
+  'DateRangeInput',
+  'Lookup',
+  'TagInput',
+  'MaskedInput',
+  'NumberInput',
+  'AttachmentInput',
+  'TimeRange',
+  'SignatureInput',
+])('%sForms adds little to its component in Angular', async (name) => {
+  const alone = await measure('angular', { names: [name], styles: [] });
+  const inForms = await measure('angular', { names: [name, `${name}Forms`], styles: [] });
+  console.log(`${name}Forms: ${((inForms - alone) / 1024).toFixed(2)} KB`);
+  expect(inForms).toBeGreaterThan(alone);
+  expect(inForms - alone).toBeLessThanOrEqual(1.5 * 1024);
+});
