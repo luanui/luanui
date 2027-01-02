@@ -207,7 +207,7 @@ The area is white in both themes, like paper, because the ink goes with the imag
 | `--lu-signature-ink` | Color of the line, on the screen and in the image |
 | `--lu-signature-line-width` | Width of the line, a number in the units of the lines. `3` by default |
 | `--lu-signature-typed-font` | Font family of a typed name |
-| `--lu-signature-background` | The area |
+| `--lu-signature-background` | The area. Changed later, it shows when the signature is next drawn |
 | `--lu-signature-width` | Largest width. The height follows it |
 | `--lu-signature-border-color`, `--lu-signature-radius` | Borders |
 | `--lu-signature-text-color`, `--lu-signature-font` | Buttons and name field |

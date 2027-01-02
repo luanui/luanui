@@ -22,6 +22,8 @@ for 0.1.1.
   sending the form with Enter also ends the wait.
 - WebKit 17.0 and 17.4: the list of the Tag Input closes as soon as it opens. The cause was not found, and these
   versions cannot be run by the tests.
+- Signature Input, since 0.1.2: a `--lu-signature-background` changed while it is on the page shows only when the
+  signature is drawn again, as after a stroke or a change of an option. The ink was already so.
 
 ## Not tested
 
