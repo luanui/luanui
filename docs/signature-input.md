@@ -217,5 +217,5 @@ Parts: `lu-signature-input__pad`, `__canvas`, `__saved`, `__name`, `__actions`, 
 
 ## Not checked yet
 
-- Use on a real phone or tablet, with a finger, a pen and a resting palm, and with a screen reader.
+- Use on a real phone or tablet with a pen, a resting palm or a screen reader. A finger was tried on one phone.
 - Windows high contrast on a real device.

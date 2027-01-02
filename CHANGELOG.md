@@ -2,7 +2,7 @@
 
 The packages are on npm as `@luanui/<framework>`.
 
-## 0.1.2 (unreleased)
+## 0.1.2 (2027-01-01)
 
 ### Fixed
 

@@ -28,6 +28,7 @@ for 0.1.1.
 No defect is known in these. They need a real device, and nobody has checked them yet.
 
 - Phones: the on-screen keyboard with its suggestions, the camera application opened by the Attachment Input, and a
-  signature made with a finger or a pen.
+  signature made with a pen. One made with a finger was seen to work on a Galaxy S22, in the browser of Samsung with its
+  dark mode.
 - Safari on an iPhone. The tests run in WebKit, which is close to it but not the same.
 - Screen readers, such as TalkBack, VoiceOver and NVDA.
